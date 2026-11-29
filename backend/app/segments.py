@@ -17,18 +17,19 @@ class Segment:
     title: str
     weight: int
     description: str
+    conversion: float  # допущение: доля вернувшихся после контакта (для расчёта экономики)
 
 
 SEGMENTS: dict[str, Segment] = {s.code: s for s in [
-    Segment("unfinished", "Незавершённое лечение", 100, "Лечение начато или план озвучен, но пациент не вернулся"),
-    Segment("implant_control", "Контроль после имплантации", 90, "Полгода и больше после импланта, гигиены после не было"),
-    Segment("ortho_missed", "Пропуск ортодонтической коррекции", 85, "Пациент с брекетами пропустил плановую коррекцию"),
-    Segment("vip_cooling", "Ценный пациент остывает", 80, "Топ-10% по LTV, не был больше 3 месяцев"),
-    Segment("kids_checkup", "Детский профосмотр", 65, "Ребёнок не был на осмотре больше 4 месяцев"),
-    Segment("hygiene_due", "Пора на гигиену", 55, "С последней профгигиены прошло больше полугода"),
-    Segment("hygiene_only", "Только гигиена", 50, "Был только на гигиене и осмотрах — предложить проверку на кариес"),
-    Segment("one_time", "Пришёл один раз", 40, "Один визит и больше двух месяцев тишины"),
-    Segment("lapsed", "Давно не был", 30, "Больше полугода без визитов"),
+    Segment("unfinished", "Незавершённое лечение", 100, "Лечение начато или план озвучен, но пациент не вернулся", 0.30),
+    Segment("implant_control", "Контроль после имплантации", 90, "Полгода и больше после импланта, гигиены после не было", 0.35),
+    Segment("ortho_missed", "Пропуск ортодонтической коррекции", 85, "Пациент с брекетами пропустил плановую коррекцию", 0.40),
+    Segment("vip_cooling", "Ценный пациент остывает", 80, "Топ-10% по LTV, не был больше 3 месяцев", 0.30),
+    Segment("kids_checkup", "Детский профосмотр", 65, "Ребёнок не был на осмотре больше 4 месяцев", 0.30),
+    Segment("hygiene_due", "Пора на гигиену", 55, "С последней профгигиены прошло больше полугода", 0.25),
+    Segment("hygiene_only", "Только гигиена", 50, "Был только на гигиене и осмотрах — предложить проверку на кариес", 0.15),
+    Segment("one_time", "Пришёл один раз", 40, "Один визит и больше двух месяцев тишины", 0.10),
+    Segment("lapsed", "Давно не был", 30, "Больше полугода без визитов", 0.08),
 ]}
 
 MIN_DAYS_SINCE_VISIT = 21  # был недавно — не беспокоим
@@ -71,6 +72,7 @@ class Profile:
     patient_id: int
     sex: str | None
     visits: int
+    paid_visits: int
     ltv: float
     first_visit: date
     last_visit: date
@@ -116,6 +118,7 @@ def build_profile(h: History, as_of: date, vip_threshold: float) -> Profile:
         patient_id=h.patient_id,
         sex=h.sex,
         visits=len(visits),
+        paid_visits=len(paid),
         ltv=ltv,
         first_visit=visits[0].visit_date,
         last_visit=visits[-1].visit_date,
