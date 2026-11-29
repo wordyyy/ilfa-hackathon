@@ -1,0 +1,59 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { StatusBadge } from '../components/patient/CommunicationHistory'
+import { Card, ErrorBox, PageHeader, Pager, Skeleton, Stat } from '../components/ui'
+import { api } from '../lib/api'
+import { dateTime, number } from '../lib/format'
+
+const PAGE = 25
+
+export default function Journal() {
+  const [page, setPage] = useState(0)
+  const { data, error } = useQuery({
+    queryKey: ['journal', page],
+    queryFn: () => api.journal({ limit: PAGE, offset: page * PAGE }),
+    placeholderData: keepPreviousData,
+  })
+  if (error) return <ErrorBox error={error} />
+  if (!data) return <Skeleton className="h-96" />
+  const { stats } = data
+
+  return (
+    <>
+      <PageHeader title="Журнал коммуникаций"
+        subtitle="Пациент считается вернувшимся, когда после сообщения в выгрузке появляется его новый визит" />
+      <div className="mb-4 grid grid-cols-4 gap-4">
+        <Stat label="Отправлено" value={number(stats.sent)} />
+        <Stat label="Вернулись" value={number(stats.returned)} />
+        <Stat label="Конверсия" value={`${(stats.conversion * 100).toFixed(1)}%`} />
+        <Stat label="Ошибки отправки" value={number(stats.failed)} />
+      </div>
+      <Card className="overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs text-slate-500">
+              {['Когда', 'Пациент', 'Повод', 'Шаблон', 'Канал', 'Статус'].map((h) => <th key={h} className="px-5 py-3 font-medium">{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((c) => (
+              <tr key={c.id} className="border-b border-slate-100 last:border-0">
+                <td className="px-5 py-3 whitespace-nowrap text-slate-500">{dateTime(c.created_at)}</td>
+                <td className="px-5 py-3"><Link to={`/patients/${c.patient_id}`} className="font-medium text-slate-900 hover:text-brand-700">{c.patient_name}</Link></td>
+                <td className="px-5 py-3 text-slate-600">{c.segment_title ?? '—'}</td>
+                <td className="px-5 py-3 text-slate-600">{c.template_title ?? 'Своё сообщение'}</td>
+                <td className="px-5 py-3 text-slate-600">{c.channel === 'telegram' ? 'Telegram' : 'Вручную'}</td>
+                <td className="px-5 py-3"><StatusBadge c={c} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {data.items.length === 0 && (
+          <div className="px-6 py-12 text-center text-sm text-slate-500">Пока пусто — отправьте первое сообщение из очереди возврата.</div>
+        )}
+        <Pager page={page} pages={Math.ceil(data.total / PAGE)} onChange={setPage} />
+      </Card>
+    </>
+  )
+}
