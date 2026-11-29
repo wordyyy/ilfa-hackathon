@@ -7,6 +7,7 @@
 """
 
 import argparse
+from datetime import date
 import getpass
 import os
 import sys
@@ -14,8 +15,9 @@ import time
 from pathlib import Path
 
 from .auth import ROLES, disable_user, upsert_user
-from .db import SessionLocal, init_db
+from .db import DEFAULT_DB, SessionLocal, init_db
 from .demo import reset_demo, seed_demo
+from .features import build_dataset, write_csv
 from .importer import import_files, iter_dir, iter_xls
 
 
@@ -41,6 +43,11 @@ def main() -> None:
     usr.add_argument("name", nargs="?", help="имя сотрудника (не нужно с --disable)")
     usr.add_argument("--disable", action="store_true", help="закрыть доступ и завершить все сессии")
     usr.add_argument("--role", choices=sorted(ROLES), default="manager")
+    feat = sub.add_parser("export-features", help="CSV для обучения модели: признаки на дату среза и метка возврата")
+    feat.add_argument("--cutoff", type=date.fromisoformat,
+                      help="дата среза ГГГГ-ММ-ДД (по умолчанию последняя дата − горизонт)")
+    feat.add_argument("--horizon", type=int, default=90, help="за сколько дней после среза считать возврат")
+    feat.add_argument("--out", type=Path, default=DEFAULT_DB.parent / "features.csv")
     demo = sub.add_parser("demo", help="тестовые телефоны и согласия у первых пациентов очереди")
     demo.add_argument("--count", type=int, default=30)
     demo.add_argument("--reset", action="store_true", help="убрать демо-контакты, их сообщения и задачи")
@@ -68,6 +75,16 @@ def main() -> None:
                 print(f"Сброшено демо-контактов: {reset_demo(session)}")
             else:
                 print(f"Демо-контакты заполнены у {seed_demo(session, args.count)} пациентов")
+    elif args.cmd == "export-features":
+        with SessionLocal() as session:
+            rows = build_dataset(session, args.cutoff, args.horizon)
+        write_csv(rows, args.out)
+        if rows:
+            positive = sum(r[f"returned_{args.horizon}d"] for r in rows)
+            print(f"{len(rows)} пациентов → {args.out}; вернулись за {args.horizon} дн.: "
+                  f"{positive} ({positive / len(rows):.0%})")
+        else:
+            print("Нет визитов до даты среза — файл пустой")
 
 
 if __name__ == "__main__":
