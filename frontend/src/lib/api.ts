@@ -117,6 +117,9 @@ export interface Task {
 /** Что обновить после изменения задачи: списки задач, счётчик, очередь (задача может отложить контакт). */
 export const TASK_KEYS = ['tasks', 'task-summary', 'patient-tasks', 'queue', 'segments']
 
+export interface EconomicsSegment { code: string; title: string; count: number; avg_check: number; conversion: number }
+export interface Economics { as_of: string; monthly_revenue: number; segments: EconomicsSegment[] }
+
 type Params = Record<string, string | number | boolean | null | undefined>
 const qs = (params: Params) =>
   new URLSearchParams(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))
@@ -162,6 +165,7 @@ export const api = {
   patientTasks: (id: number) => request<Task[]>(`/api/patients/${id}/tasks`),
   createTask: (id: number, body: { title: string; due_date: string }) => send<Task>(`/api/patients/${id}/tasks`, 'POST', body),
   updateTask: (id: number, done: boolean) => send<Task>(`/api/tasks/${id}`, 'PATCH', { done }),
+  economics: () => request<Economics>('/api/economics'),
   importFiles: (files: File[]) => {
     const form = new FormData()
     files.forEach((f) => form.append('files', f))

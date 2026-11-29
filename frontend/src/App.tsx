@@ -5,6 +5,7 @@ import { ErrorBox } from './components/ui'
 import { api, AuthError } from './lib/api'
 import { UserContext } from './lib/auth'
 import Dashboard from './pages/Dashboard'
+import Economics from './pages/Economics'
 import Import from './pages/Import'
 import Journal from './pages/Journal'
 import Login from './pages/Login'
@@ -43,6 +44,7 @@ function AuthGate() {
             <Route path="patients/:id" element={<PatientCard />} />
             <Route path="templates" element={<Templates />} />
             <Route path="journal" element={<Journal />} />
+            <Route path="economics" element={<Economics />} />
             <Route path="import" element={<Import />} />
           </Route>
         </Routes>

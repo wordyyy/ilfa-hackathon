@@ -1,0 +1,115 @@
+import { useQuery } from '@tanstack/react-query'
+import { Calculator, TrendingUp, Users, Wallet } from 'lucide-react'
+import { useState } from 'react'
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Card, CardHeader, ErrorBox, Field, inputClass, PageHeader, Skeleton, Stat } from '../components/ui'
+import { api, type Economics as EconomicsData } from '../lib/api'
+import { money, moneyCompact, number } from '../lib/format'
+
+export default function Economics() {
+  const { data, error } = useQuery({ queryKey: ['economics'], queryFn: api.economics })
+  if (error) return <ErrorBox error={error} />
+  if (!data) return <Skeleton className="h-96" />
+  return <EconomicsView data={data} />
+}
+
+function EconomicsView({ data }: { data: EconomicsData }) {
+  const [conv, setConv] = useState<Record<string, number>>(() => Object.fromEntries(data.segments.map((s) => [s.code, s.conversion])))
+  const [minutes, setMinutes] = useState(3)
+  const [hourly, setHourly] = useState(400)
+  const [fixed, setFixed] = useState(3000)
+  const [margin, setMargin] = useState(40)
+
+  const rows = data.segments.filter((s) => s.count > 0).map((s) => {
+    const returned = Math.round(s.count * conv[s.code])
+    return { ...s, rate: conv[s.code], returned, revenue: returned * s.avg_check }
+  })
+  const patients = rows.reduce((a, r) => a + r.count, 0)
+  const returned = rows.reduce((a, r) => a + r.returned, 0)
+  const revenue = rows.reduce((a, r) => a + r.revenue, 0)
+  const cost = (patients * minutes / 60) * hourly + fixed
+  const profit = revenue * (margin / 100) - cost  // считаем от маржи, а не от всей выручки
+  const roi = cost > 0 ? profit / cost : 0
+  const uplift = data.monthly_revenue > 0 ? Math.round((revenue / data.monthly_revenue) * 100) : 0
+  const num = (v: number, set: (n: number) => void) => (
+    <input type="number" min={0} value={v} onChange={(e) => set(Math.max(0, Number(e.target.value) || 0))} className={inputClass} />
+  )
+
+  return (
+    <>
+      <PageHeader title="Экономика возврата"
+        subtitle="Сколько принесёт одна волна контактов по текущей базе. Конверсии — допущения, их можно двигать" />
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Stat label="Ожидаемая выручка" value={moneyCompact(revenue)} hint={`+${uplift}% к среднему месяцу`} icon={<TrendingUp className="size-4" />} />
+        <Stat label="Вернутся пациентов" value={number(returned)} hint={`из ${number(patients)} в сегментах`} icon={<Users className="size-4" />} />
+        <Stat label="Затраты на волну" value={moneyCompact(cost)} hint="время администраторов и сервис" icon={<Wallet className="size-4" />} />
+        <Stat label="Окупаемость (ROI)" value={`×${roi.toFixed(1)}`} hint={`прибыль ${moneyCompact(profit)} при марже ${margin}%`} icon={<Calculator className="size-4" />} />
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <Card className="overflow-x-auto xl:col-span-2">
+          <CardHeader title="По сегментам" hint="Средний чек — средняя оплата за визит у пациентов сегмента" />
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-y border-slate-100 bg-slate-50/60 text-left text-xs text-slate-500">
+                <th className="px-5 py-2.5 font-medium">Сегмент</th>
+                <th className="px-3 py-2.5 text-right font-medium">Пациентов</th>
+                <th className="px-3 py-2.5 text-right font-medium">Средний чек</th>
+                <th className="px-3 py-2.5 font-medium">Конверсия</th>
+                <th className="px-3 py-2.5 text-right font-medium">Вернутся</th>
+                <th className="px-5 py-2.5 text-right font-medium">Выручка</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.code} className="border-b border-slate-100 last:border-0">
+                  <td className="px-5 py-2.5 text-slate-800">{r.title}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-slate-600">{number(r.count)}</td>
+                  <td className="tabular px-3 py-2.5 text-right whitespace-nowrap text-slate-600">{money(r.avg_check)}</td>
+                  <td className="px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <input type="range" min={0} max={0.6} step={0.01} value={r.rate} aria-label={`Конверсия: ${r.title}`}
+                        onChange={(e) => setConv((c) => ({ ...c, [r.code]: Number(e.target.value) }))} className="w-24 accent-brand-600" />
+                      <span className="tabular w-9 text-right text-slate-700">{Math.round(r.rate * 100)}%</span>
+                    </div>
+                  </td>
+                  <td className="tabular px-3 py-2.5 text-right text-slate-600">{number(r.returned)}</td>
+                  <td className="tabular px-5 py-2.5 text-right font-medium whitespace-nowrap text-slate-900">{moneyCompact(r.revenue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader title="Допущения" />
+            <div className="space-y-3 px-6 pb-5">
+              <Field label="Минут на один контакт">{num(minutes, setMinutes)}</Field>
+              <Field label="Стоимость часа администратора, ₽">{num(hourly, setHourly)}</Field>
+              <Field label="Постоянные расходы на волну, ₽ (сервер, поддержка)">{num(fixed, setFixed)}</Field>
+              <Field label="Маржинальность услуг, % (прибыль с рубля выручки)">{num(margin, (n) => setMargin(Math.min(100, n)))}</Field>
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Выручка по сегментам" />
+            <div className="px-3 pb-4" style={{ height: rows.length * 34 + 16 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 12 }}>
+                  <XAxis type="number" hide />
+                  <YAxis type="category" dataKey="title" width={120} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <Tooltip formatter={(v) => [money(Number(v)), 'Выручка']} contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }} />
+                  <Bar dataKey="revenue" fill="#14b8a6" radius={[0, 6, 6, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        </div>
+      </div>
+      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+        Средний месяц клиники — {money(data.monthly_revenue)} (последние три месяца данных). Конверсии — стартовые допущения;
+        через месяц работы их заменит фактическая доля вернувшихся из журнала коммуникаций.
+      </p>
+    </>
+  )
+}
