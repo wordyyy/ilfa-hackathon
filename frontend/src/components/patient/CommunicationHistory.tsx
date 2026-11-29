@@ -1,0 +1,32 @@
+import { useQuery } from '@tanstack/react-query'
+import { api, type Communication } from '../../lib/api'
+import { dateTime } from '../../lib/format'
+import { Badge, Card, CardHeader } from '../ui'
+
+export function StatusBadge({ c }: { c: Communication }) {
+  if (c.status === 'failed') return <span title={c.error ?? undefined}><Badge tone="red">ошибка</Badge></span>
+  if (c.returned) return <Badge tone="green">вернулся</Badge>
+  return <Badge tone="brand">отправлено</Badge>
+}
+
+export function CommunicationHistory({ patientId }: { patientId: number }) {
+  const { data } = useQuery({ queryKey: ['communications', patientId], queryFn: () => api.patientCommunications(patientId) })
+  if (!data?.length) return null
+  return (
+    <Card>
+      <CardHeader title="Коммуникации" hint="Что и когда отправляли пациенту" />
+      <ul className="space-y-4 px-6 pb-5">
+        {data.map((c) => (
+          <li key={c.id} className="text-[13px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">{c.template_title ?? 'Своё сообщение'}</span>
+              <StatusBadge c={c} />
+            </div>
+            <div className="text-xs text-slate-400">{dateTime(c.created_at)} · {c.channel === 'telegram' ? 'Telegram' : 'вручную'}</div>
+            <p className="mt-1 line-clamp-3 whitespace-pre-line text-slate-600">{c.text}</p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}

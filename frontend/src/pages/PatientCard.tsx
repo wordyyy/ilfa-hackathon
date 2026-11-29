@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, MessageCircle, Phone, Sparkles, Stethoscope } from 'lucide-react'
+import { ArrowLeft, Phone, Stethoscope } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
+import { CommunicationHistory } from '../components/patient/CommunicationHistory'
+import { ContactCard } from '../components/patient/ContactCard'
+import { OutreachPanel } from '../components/patient/OutreachPanel'
 import { Avatar, Badge, Card, CardHeader, ErrorBox, RecencyBadge, Skeleton } from '../components/ui'
 import { api, type Visit } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
@@ -58,24 +61,9 @@ export default function PatientCard() {
         </Card>
 
         <div className="space-y-4">
-          <Card className="overflow-hidden">
-            <div className="bg-gradient-to-br from-brand-600 to-brand-700 px-5 py-4 text-white">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Sparkles className="size-4" /> Рекомендация
-              </div>
-              <p className="mt-1 text-[13px] text-brand-100">Повод для связи и шаблон сообщения</p>
-            </div>
-            <div className="p-5 text-sm text-slate-500">
-              Здесь появится подобранный локальной моделью шаблон: повод, текст с подстановками и причина выбора.
-              Менеджер сможет отредактировать текст и отметить отправку.
-              <button
-                disabled
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-100 py-2.5 text-sm font-medium text-slate-400"
-              >
-                <MessageCircle className="size-4" /> Подобрать сообщение
-              </button>
-            </div>
-          </Card>
+          <OutreachPanel patient={p} />
+          <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
+          <CommunicationHistory patientId={p.id} />
         </div>
       </div>
     </>
