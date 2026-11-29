@@ -4,6 +4,8 @@
   uv run python -m app.cli user <логин> "<Имя>" --role admin|manager   (пароль спросит или возьмёт из ILFA_PASSWORD)
   uv run python -m app.cli user <логин> --disable
   uv run python -m app.cli demo [--count 30] | demo --reset
+  uv run python -m app.cli prepare-demo ../data/raw [--count 30]      (пароли из ILFA_DEMO_ADMIN/MANAGER_PASSWORD)
+  uv run python -m app.cli export-features [--cutoff ГГГГ-ММ-ДД] [--horizon 90] [--out ../data/features.csv]
 """
 
 import argparse
@@ -19,6 +21,10 @@ from .db import DEFAULT_DB, SessionLocal, init_db
 from .demo import reset_demo, seed_demo
 from .features import build_dataset, write_csv
 from .importer import import_files, iter_dir, iter_xls
+
+
+DEMO_USERS = [("ILFA_DEMO_ADMIN_PASSWORD", "admin", "Администратор", "admin"),
+              ("ILFA_DEMO_MANAGER_PASSWORD", "manager", "Менеджер", "manager")]
 
 
 def _import(path: Path) -> None:
@@ -48,6 +54,9 @@ def main() -> None:
                       help="дата среза ГГГГ-ММ-ДД (по умолчанию последняя дата − горизонт)")
     feat.add_argument("--horizon", type=int, default=90, help="за сколько дней после среза считать возврат")
     feat.add_argument("--out", type=Path, default=DEFAULT_DB.parent / "features.csv")
+    prep = sub.add_parser("prepare-demo", help="подготовить базу к показу: импорт, демо-контакты, пользователи")
+    prep.add_argument("path", type=Path, help="папка или архив с выгрузками")
+    prep.add_argument("--count", type=int, default=30)
     demo = sub.add_parser("demo", help="тестовые телефоны и согласия у первых пациентов очереди")
     demo.add_argument("--count", type=int, default=30)
     demo.add_argument("--reset", action="store_true", help="убрать демо-контакты, их сообщения и задачи")
@@ -75,6 +84,20 @@ def main() -> None:
                 print(f"Сброшено демо-контактов: {reset_demo(session)}")
             else:
                 print(f"Демо-контакты заполнены у {seed_demo(session, args.count)} пациентов")
+    elif args.cmd == "prepare-demo":
+        passwords = {env: os.environ.get(env) for env, *_ in DEMO_USERS}
+        for env, pw in passwords.items():
+            if pw and len(pw) < 8:
+                sys.exit(f"{env}: пароль короче 8 символов")
+        _import(args.path)
+        with SessionLocal() as session:
+            reset_demo(session)
+            filled = seed_demo(session, args.count)
+            for env, login, name, role in DEMO_USERS:
+                if passwords[env]:
+                    upsert_user(session, login, name, role, passwords[env])
+                    print(f"Пользователь {login} ({ROLES[role]}) готов")
+        print(f"Демо-контакты: {filled}. База готова к показу.")
     elif args.cmd == "export-features":
         with SessionLocal() as session:
             rows = build_dataset(session, args.cutoff, args.horizon)
