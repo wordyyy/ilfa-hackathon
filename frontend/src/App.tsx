@@ -11,6 +11,7 @@ import Login from './pages/Login'
 import PatientCard from './pages/PatientCard'
 import Patients from './pages/Patients'
 import Queue from './pages/Queue'
+import Tasks from './pages/Tasks'
 import Templates from './pages/Templates'
 
 const queryClient: QueryClient = new QueryClient({
@@ -37,6 +38,7 @@ function AuthGate() {
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="queue" element={<Queue />} />
+            <Route path="tasks" element={<Tasks />} />
             <Route path="patients" element={<Patients />} />
             <Route path="patients/:id" element={<PatientCard />} />
             <Route path="templates" element={<Templates />} />

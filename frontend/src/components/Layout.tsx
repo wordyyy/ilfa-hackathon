@@ -1,14 +1,16 @@
+import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { FileText, HeartHandshake, History, LayoutDashboard, LogOut, Upload, Users } from 'lucide-react'
+import { FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Upload, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useUser } from '../lib/auth'
 
-type NavItem = { to: string; label: string; icon: typeof Users; end?: boolean; adminOnly?: boolean }
+type NavItem = { to: string; label: string; icon: typeof Users; end?: boolean; adminOnly?: boolean; badge?: boolean }
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Обзор', icon: LayoutDashboard, end: true },
   { to: '/queue', label: 'Возврат пациентов', icon: HeartHandshake },
+  { to: '/tasks', label: 'Задачи', icon: ListTodo, badge: true },
   { to: '/patients', label: 'Пациенты', icon: Users },
   { to: '/templates', label: 'Шаблоны', icon: FileText },
   { to: '/journal', label: 'Журнал', icon: History },
@@ -17,6 +19,7 @@ const NAV: NavItem[] = [
 
 export default function Layout() {
   const user = useUser()
+  const summary = useQuery({ queryKey: ['task-summary'], queryFn: api.taskSummary, refetchInterval: 60_000 })
   const logout = async () => {
     await api.logout().catch(() => undefined)
     window.location.assign('/')
@@ -32,7 +35,7 @@ export default function Layout() {
           </div>
         </div>
         <nav className="flex flex-col gap-0.5">
-          {NAV.filter((n) => !n.adminOnly || user.role === 'admin').map(({ to, label, icon: Icon, end }) => (
+          {NAV.filter((n) => !n.adminOnly || user.role === 'admin').map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink
               key={to}
               to={to}
@@ -46,6 +49,9 @@ export default function Layout() {
             >
               <Icon className="size-[18px]" strokeWidth={2} />
               {label}
+              {badge && summary.data?.due ? (
+                <span className="tabular ml-auto rounded-full bg-rose-500 px-1.5 text-xs font-semibold text-white">{summary.data.due}</span>
+              ) : null}
             </NavLink>
           ))}
         </nav>

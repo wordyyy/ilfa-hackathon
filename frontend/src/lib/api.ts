@@ -109,6 +109,14 @@ export interface Meta {
   telegram: boolean
 }
 
+export interface Task {
+  id: number; patient_id: number; patient_name: string; title: string; due_date: string
+  done: boolean; done_at: string | null; created_at: string; author: string | null; overdue: boolean
+}
+
+/** Что обновить после изменения задачи: списки задач, счётчик, очередь (задача может отложить контакт). */
+export const TASK_KEYS = ['tasks', 'task-summary', 'patient-tasks', 'queue', 'segments']
+
 type Params = Record<string, string | number | boolean | null | undefined>
 const qs = (params: Params) =>
   new URLSearchParams(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))
@@ -148,6 +156,11 @@ export const api = {
   createTemplate: (body: TemplateInput) => send<Template>('/api/templates', 'POST', body),
   updateTemplate: (id: number, body: TemplateInput) => send<Template>(`/api/templates/${id}`, 'PUT', body),
   deleteTemplate: (id: number) => send<void>(`/api/templates/${id}`, 'DELETE'),
+  tasks: (status: 'open' | 'done') => request<Task[]>(`/api/tasks?status=${status}`),
+  taskSummary: () => request<{ due: number }>('/api/tasks/summary'),
+  patientTasks: (id: number) => request<Task[]>(`/api/patients/${id}/tasks`),
+  createTask: (id: number, body: { title: string; due_date: string }) => send<Task>(`/api/patients/${id}/tasks`, 'POST', body),
+  updateTask: (id: number, done: boolean) => send<Task>(`/api/tasks/${id}`, 'PATCH', { done }),
   importFiles: (files: File[]) => {
     const form = new FormData()
     files.forEach((f) => form.append('files', f))

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { CommunicationHistory } from '../components/patient/CommunicationHistory'
 import { ContactCard } from '../components/patient/ContactCard'
 import { OutreachPanel } from '../components/patient/OutreachPanel'
+import { TaskCard } from '../components/patient/TaskCard'
 import { Avatar, Badge, Card, CardHeader, ErrorBox, RecencyBadge, Skeleton } from '../components/ui'
 import { api, type Visit } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
@@ -63,6 +64,7 @@ export default function PatientCard() {
         <div className="space-y-4">
           <OutreachPanel key={p.id} patient={p} />
           <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
+          <TaskCard patientId={p.id} />
           <CommunicationHistory patientId={p.id} />
         </div>
       </div>
