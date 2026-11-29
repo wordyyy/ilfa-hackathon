@@ -1,0 +1,154 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import clsx from 'clsx'
+import { Plus, Trash2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Badge, Button, Card, CardHeader, ErrorBox, Field, inputClass, PageHeader, Skeleton } from '../components/ui'
+import { api, type Meta, type Template, type TemplateInput } from '../lib/api'
+
+const SAMPLE: Record<string, string> = {
+  имя: 'Анна', фамилия: 'Смирнова', врач: 'Арина Романовна', давность: '3 месяца',
+  услуга: 'Профессиональная гигиена', клиника: 'Ильфа',
+}
+const preview = (body: string) => body.replace(/\{([^{}]+)\}/g, (m, k: string) => SAMPLE[k.trim()] ?? m)
+
+export default function Templates() {
+  const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta })
+  const list = useQuery({ queryKey: ['templates'], queryFn: api.templates })
+  const [selected, setSelected] = useState<number | 'new' | null>(null)
+
+  if (meta.error || list.error) return <ErrorBox error={meta.error ?? list.error} />
+  if (!meta.data || !list.data) return <Skeleton className="h-96" />
+
+  const templates = list.data
+  const editing = selected === 'new' ? null : templates.find((t) => t.id === selected)
+  const audience = (code: string) => meta.data.audiences.find((a) => a.code === code)?.title ?? code
+
+  return (
+    <>
+      <PageHeader
+        title="Шаблоны сообщений"
+        subtitle="Тексты пишут люди, модель выбирает подходящий под пациента"
+        action={<Button onClick={() => setSelected('new')}><Plus className="size-4" /> Новый шаблон</Button>}
+      />
+      <div className="grid grid-cols-5 gap-4">
+        <div className="col-span-2 space-y-4">
+          {meta.data.segments.map((s) => {
+            const group = templates.filter((t) => t.segment === s.code)
+            return (
+              <Card key={s.code}>
+                <div className="px-5 pt-4 pb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">{s.title}</div>
+                <ul className="px-2 pb-2">
+                  {group.map((t) => (
+                    <li key={t.id}>
+                      <button onClick={() => setSelected(t.id)}
+                        className={clsx('flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors',
+                          selected === t.id ? 'bg-brand-50 text-brand-800' : 'hover:bg-slate-50', !t.active && 'opacity-50')}>
+                        <span className="truncate">{t.title}</span>
+                        <Badge>{audience(t.audience)}</Badge>
+                      </button>
+                    </li>
+                  ))}
+                  {group.length === 0 && <li className="px-3 py-2 text-[13px] text-amber-700">Нет шаблонов — пациенты сегмента останутся без рекомендации</li>}
+                </ul>
+              </Card>
+            )
+          })}
+        </div>
+        <div className="col-span-3">
+          {selected === null ? (
+            <Card className="p-10 text-center text-sm text-slate-500">Выберите шаблон слева или создайте новый</Card>
+          ) : (
+            <div className="sticky top-8">
+              <TemplateEditor key={String(selected)} template={editing ?? null} meta={meta.data}
+                onSaved={(t) => setSelected(t.id)} onDeleted={() => setSelected(null)} />
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function TemplateEditor({ template, meta, onSaved, onDeleted }: {
+  template: Template | null; meta: Meta; onSaved: (t: Template) => void; onDeleted: () => void
+}) {
+  const qc = useQueryClient()
+  const body = useRef<HTMLTextAreaElement>(null)
+  const [form, setForm] = useState<TemplateInput>(template
+    ? { title: template.title, segment: template.segment, audience: template.audience, body: template.body, active: template.active }
+    : { title: '', segment: meta.segments[0].code, audience: 'any', body: '', active: true })
+  const set = <K extends keyof TemplateInput>(k: K, v: TemplateInput[K]) => setForm((f) => ({ ...f, [k]: v }))
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['templates'] })
+    qc.invalidateQueries({ queryKey: ['recommendations'] })
+  }
+  const save = useMutation({
+    mutationFn: () => (template ? api.updateTemplate(template.id, form) : api.createTemplate(form)),
+    onSuccess: (t) => { refresh(); onSaved(t) },
+  })
+  const remove = useMutation({
+    mutationFn: () => api.deleteTemplate(template!.id),
+    onSuccess: () => { refresh(); onDeleted() },
+  })
+
+  const insert = (key: string) => {
+    const el = body.current
+    const token = `{${key}}`
+    const start = el?.selectionStart ?? form.body.length
+    const end = el?.selectionEnd ?? form.body.length
+    set('body', form.body.slice(0, start) + token + form.body.slice(end))
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(start + token.length, start + token.length) })
+  }
+
+  return (
+    <Card>
+      <CardHeader title={template ? 'Редактирование шаблона' : 'Новый шаблон'} />
+      <div className="space-y-4 px-6 pb-6">
+        <Field label="Название"><input value={form.title} onChange={(e) => set('title', e.target.value)} className={inputClass} /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Повод">
+            <select value={form.segment} onChange={(e) => set('segment', e.target.value)} className={inputClass}>
+              {meta.segments.map((s) => <option key={s.code} value={s.code}>{s.title}</option>)}
+            </select>
+          </Field>
+          <Field label="Аудитория">
+            <select value={form.audience} onChange={(e) => set('audience', e.target.value)} className={inputClass}>
+              {meta.audiences.map((a) => <option key={a.code} value={a.code}>{a.title}</option>)}
+            </select>
+          </Field>
+        </div>
+        <Field label="Текст">
+          <textarea ref={body} value={form.body} onChange={(e) => set('body', e.target.value)} rows={7} className={clsx(inputClass, 'leading-relaxed')} />
+        </Field>
+        <div className="flex flex-wrap gap-1.5">
+          {meta.placeholders.map((p) => (
+            <button key={p.key} type="button" onClick={() => insert(p.key)} title={p.title}
+              className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 hover:bg-brand-50 hover:text-brand-700">
+              {`{${p.key}}`}
+            </button>
+          ))}
+        </div>
+        <div className="rounded-xl bg-slate-50 p-4">
+          <div className="mb-1 text-xs font-medium text-slate-500">Предпросмотр</div>
+          <p className="text-[13px] leading-relaxed whitespace-pre-line text-slate-800">{preview(form.body) || '—'}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} className="size-4 accent-brand-600" />
+          Активен — участвует в подборе
+        </label>
+        {(save.error || remove.error) && <p className="text-sm text-rose-600">{(save.error ?? remove.error)?.message}</p>}
+        <div className="flex items-center justify-between">
+          {template ? (
+            <Button variant="danger" onClick={() => confirm('Удалить шаблон?') && remove.mutate()} disabled={remove.isPending}>
+              <Trash2 className="size-4" /> Удалить
+            </Button>
+          ) : <span />}
+          <Button onClick={() => save.mutate()} disabled={!form.title.trim() || !form.body.trim() || save.isPending}>
+            {save.isPending ? 'Сохраняем…' : 'Сохранить'}
+          </Button>
+        </div>
+      </div>
+    </Card>
+  )
+}
