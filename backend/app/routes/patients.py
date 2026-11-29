@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import re
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, selectinload
+
+from ..db import Patient, Visit, VisitItem, get_session
+from ..profiles import as_of
+
+router = APIRouter()
+
+def _patient_stats():
+    """Подзапрос с агрегатами по пациенту: визиты, даты, выручка."""
+    revenue = (select(Visit.patient_id, func.sum(VisitItem.amount).label("ltv"))
+               .join(VisitItem, VisitItem.visit_id == Visit.id)
+               .group_by(Visit.patient_id).subquery())
+    visits = (select(Visit.patient_id,
+                     func.count(Visit.id).label("visits"),
+                     func.min(Visit.visit_date).label("first_visit"),
+                     func.max(Visit.visit_date).label("last_visit"))
+              .group_by(Visit.patient_id).subquery())
+    return visits, revenue
+
+
+SortKey = Literal["last_visit", "ltv", "visits", "name"]
+
+
+@router.get("/api/patients")
+def list_patients(q: str | None = None, sort: SortKey = "last_visit", desc: bool = True,
+                  limit: int = Query(50, le=500), offset: int = 0,
+                  session: Session = Depends(get_session)):
+    visits, revenue = _patient_stats()
+    ltv = func.coalesce(revenue.c.ltv, 0)
+    stmt = (select(Patient, visits.c.visits, visits.c.first_visit, visits.c.last_visit, ltv.label("ltv"))
+            .join(visits, visits.c.patient_id == Patient.id)
+            .outerjoin(revenue, revenue.c.patient_id == Patient.id))
+    if q:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Patient.last_name.ilike(like), Patient.first_name.ilike(like),
+                              Patient.phone.ilike(like)))
+    order = {"last_visit": visits.c.last_visit, "ltv": ltv, "visits": visits.c.visits,
+             "name": Patient.last_name}[sort]
+    total = session.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = session.execute(stmt.order_by(order.desc() if desc else order.asc())
+                           .limit(limit).offset(offset)).all()
+    today = as_of(session)
+    return {
+        "total": total,
+        "as_of": today,
+        "items": [{
+            "id": p.id, "last_name": p.last_name, "first_name": p.first_name, "sex": p.sex,
+            "phone": p.phone, "visits": n, "first_visit": first, "last_visit": last,
+            "days_since_last": (today - last).days, "ltv": round(value, 2),
+        } for p, n, first, last, value in rows],
+    }
+
+
+@router.get("/api/patients/{patient_id}")
+def get_patient(patient_id: int, session: Session = Depends(get_session)):
+    p = session.scalar(select(Patient).where(Patient.id == patient_id)
+                       .options(selectinload(Patient.visits).selectinload(Visit.items)))
+    if p is None:
+        raise HTTPException(404, "Пациент не найден")
+    today = as_of(session)
+    visits = [{
+        "id": v.id, "number": v.number, "date": v.visit_date, "author": v.author,
+        "comment": v.comment, "total": round(sum(i.amount for i in v.items), 2),
+        "items": [{"service": i.service, "doctor": i.doctor, "qty": i.qty,
+                   "price": i.price, "amount": i.amount} for i in v.items],
+    } for v in p.visits]
+    last = p.visits[-1].visit_date if p.visits else None
+    doctors = sorted({i["doctor"] for v in visits for i in v["items"] if i["doctor"]})
+    return {
+        "id": p.id, "last_name": p.last_name, "first_name": p.first_name, "sex": p.sex,
+        "phone": p.phone, "marketing_consent": p.marketing_consent, "note": p.note,
+        "ltv": round(sum(v["total"] for v in visits), 2),
+        "visits_count": len(visits),
+        "first_visit": p.visits[0].visit_date if p.visits else None,
+        "last_visit": last,
+        "days_since_last": (today - last).days if last else None,
+        "doctors": doctors,
+        "visits": visits[::-1],  # новые сверху
+    }
+
+
+class PatientUpdate(BaseModel):
+    phone: str | None = None
+    marketing_consent: bool | None = None
+    note: str | None = None
+
+
+def normalize_phone(raw: str | None) -> str | None:
+    if raw is None or not raw.strip():
+        return None
+    digits = re.sub(r"\D", "", raw)
+    if len(digits) == 11 and digits[0] in "78":
+        digits = digits[1:]
+    if len(digits) != 10:
+        raise HTTPException(422, "Телефон: нужно 10 цифр после +7")
+    return "+7" + digits
+
+
+@router.patch("/api/patients/{patient_id}")
+def update_patient(patient_id: int, body: PatientUpdate, session: Session = Depends(get_session)):
+    p = session.get(Patient, patient_id)
+    if p is None:
+        raise HTTPException(404, "Пациент не найден")
+    data = body.model_dump(exclude_unset=True)
+    if "phone" in data:
+        p.phone = normalize_phone(data["phone"])
+    if data.get("marketing_consent") is not None:
+        p.marketing_consent = data["marketing_consent"]
+    if "note" in data:
+        p.note = (data["note"] or "").strip() or None
+    session.commit()
+    return get_patient(patient_id, session)

@@ -1,7 +1,11 @@
 """Смоук-тесты на реальной базе (сначала: uv run python -m app.cli import ../data/raw)."""
+import pytest
 from fastapi.testclient import TestClient
 
+from app.db import DEFAULT_DB
 from app.main import app
+
+pytestmark = pytest.mark.skipif(not DEFAULT_DB.exists(), reason="нет data/ilfa.db — сначала импорт")
 
 client = TestClient(app)
 
