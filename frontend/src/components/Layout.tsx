@@ -27,7 +27,7 @@ export default function Layout() {
   }
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white px-4 py-5">
+      <aside className="sticky top-0 flex h-screen w-60 shrink-0 xl:w-64 flex-col border-r border-slate-200/80 bg-white px-4 py-5">
         <div className="mb-8 flex items-center gap-2.5 px-2">
           <img src="/favicon.svg" alt="" className="size-8" />
           <div className="leading-tight">
@@ -71,7 +71,7 @@ export default function Layout() {
           </div>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-10 py-8">
+      <main className="min-w-0 flex-1 px-6 py-6 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-[1200px]">
           <Outlet />
         </div>

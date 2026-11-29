@@ -64,7 +64,7 @@ export default function Patients() {
       />
 
       {error ? <ErrorBox error={error} /> : (
-        <Card className={clsx('overflow-hidden transition-opacity', isFetching && 'opacity-70')}>
+        <Card className={clsx('overflow-x-auto transition-opacity', isFetching && 'opacity-70')}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs font-medium text-slate-500">

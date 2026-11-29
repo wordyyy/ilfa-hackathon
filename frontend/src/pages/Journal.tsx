@@ -23,13 +23,13 @@ export default function Journal() {
     <>
       <PageHeader title="Журнал коммуникаций"
         subtitle="Пациент считается вернувшимся, когда после сообщения в выгрузке появляется его новый визит" />
-      <div className="mb-4 grid grid-cols-4 gap-4">
+      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Отправлено" value={number(stats.sent)} hint={`${number(stats.contacted)} пациентам`} />
         <Stat label="Вернулись" value={number(stats.returned)} hint="пациентов с визитом после сообщения" />
         <Stat label="Конверсия" value={`${(stats.conversion * 100).toFixed(1)}%`} />
         <Stat label="Ошибки отправки" value={number(stats.failed)} />
       </div>
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs text-slate-500">

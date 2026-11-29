@@ -18,7 +18,7 @@ export default function Dashboard() {
     <>
       <PageHeader title="Обзор клиники" subtitle={`Данные по ${date(data.as_of)} включительно`} />
 
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Stat label="Выручка" value={moneyCompact(data.revenue)} hint="за весь период" icon={<Wallet className="size-4" />} />
         <Stat label="Пациентов" value={number(data.patients)} hint="уникальных ФИО" icon={<Users className="size-4" />} />
         <Stat label="Визитов" value={number(data.visits)} hint="карточек в базе" icon={<CalendarCheck className="size-4" />} />
@@ -62,8 +62,8 @@ export default function Dashboard() {
         </div>
       </Card>
 
-      <div className="mt-4 grid grid-cols-5 gap-4">
-        <Card className="col-span-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
+        <Card className="xl:col-span-3">
           <CardHeader title="Самые прибыльные услуги" hint="Топ-10 по выручке" />
           <ul className="px-6 pb-5">
             {data.top_services.map((s) => (
@@ -80,7 +80,7 @@ export default function Dashboard() {
           </ul>
         </Card>
 
-        <Card className="col-span-2">
+        <Card className="xl:col-span-2">
           <CardHeader title="Врачи" hint="Выручка и число визитов" />
           <table className="w-full text-sm">
             <tbody>
@@ -103,7 +103,7 @@ function DashboardSkeleton() {
   return (
     <>
       <Skeleton className="mb-6 h-8 w-64" />
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[118px]" />)}
       </div>
       <Skeleton className="mt-4 h-80" />

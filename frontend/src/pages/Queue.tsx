@@ -52,7 +52,7 @@ export default function Queue() {
             </p>
           )}
           {!queue.data ? <Skeleton className="h-96" /> : (
-            <Card className={clsx('overflow-hidden transition-opacity', queue.isFetching && 'opacity-70')}>
+            <Card className={clsx('overflow-x-auto transition-opacity', queue.isFetching && 'opacity-70')}>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs text-slate-500">

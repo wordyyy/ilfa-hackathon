@@ -32,8 +32,8 @@ export default function Templates() {
         subtitle="Тексты пишут люди, модель выбирает подходящий под пациента"
         action={canEdit && <Button onClick={() => setSelected('new')}><Plus className="size-4" /> Новый шаблон</Button>}
       />
-      <div className="grid grid-cols-5 gap-4">
-        <div className="col-span-2 space-y-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className="space-y-4 lg:col-span-2">
           {meta.data.segments.map((s) => {
             const group = templates.filter((t) => t.segment === s.code)
             return (
@@ -56,11 +56,11 @@ export default function Templates() {
             )
           })}
         </div>
-        <div className="col-span-3">
+        <div className="lg:col-span-3">
           {selected === null ? (
             <Card className="p-10 text-center text-sm text-slate-500">Выберите шаблон слева или создайте новый</Card>
           ) : (
-            <div className="sticky top-8">
+            <div className="lg:sticky lg:top-8">
               <TemplateEditor key={String(selected)} template={editing ?? null} meta={meta.data} readOnly={!canEdit}
                 onSaved={(t) => setSelected(t.id)} onDeleted={() => setSelected(null)} />
             </div>

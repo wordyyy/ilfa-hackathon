@@ -66,7 +66,7 @@ export default function Import() {
           <div className="flex items-center gap-2 font-medium text-slate-900">
             <CheckCircle2 className="size-5 text-emerald-600" /> Загрузка завершена
           </div>
-          <div className="mt-4 grid grid-cols-4 gap-4">
+          <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Result label="Файлов обработано" value={r.files} />
             <Result label="Новых визитов" value={r.created} />
             <Result label="Обновлено" value={r.updated} />

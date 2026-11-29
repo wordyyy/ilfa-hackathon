@@ -42,7 +42,7 @@ export default function PatientCard() {
           </div>
         </div>
 
-        <dl className="mt-6 grid grid-cols-4 divide-x divide-slate-100 rounded-xl bg-slate-50/70 py-4">
+        <dl className="mt-6 grid grid-cols-2 gap-y-3 divide-x divide-slate-100 rounded-xl md:grid-cols-4 bg-slate-50/70 py-4">
           <Metric label="LTV" value={money(p.ltv)} />
           <Metric label="Визитов" value={number(p.visits_count)} />
           <Metric label="Первый визит" value={date(p.first_visit)} />
@@ -50,8 +50,8 @@ export default function PatientCard() {
         </dl>
       </Card>
 
-      <div className="mt-4 grid grid-cols-3 gap-4">
-        <Card className="col-span-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
           <CardHeader
             title="История лечения"
             hint={`${p.visits_count} ${plural(p.visits_count, 'визит', 'визита', 'визитов')}, новые сверху`}
