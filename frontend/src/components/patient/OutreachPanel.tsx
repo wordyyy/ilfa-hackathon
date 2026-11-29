@@ -4,6 +4,15 @@ import { CircleCheck, Copy, Send, Sparkles, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type Channel, type PatientCard } from '../../lib/api'
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false  // нет доступа к буферу (http не на localhost) — скажем менеджеру
+  }
+}
 import { Button, Card, Skeleton } from '../ui'
 
 export function OutreachPanel({ patient }: { patient: PatientCard }) {
@@ -15,14 +24,16 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const [channel, setChannel] = useState<Channel>('manual')
   const current = recs.data?.recommendations[active]
 
-  useEffect(() => { setText(current?.text ?? '') }, [current?.template_id, current?.text])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- правки менеджера не затираем при обновлении данных
+  useEffect(() => { setText(current?.text ?? '') }, [current?.template_id])
 
   const send = useMutation({
     mutationFn: async () => {
-      if (channel === 'manual') await navigator.clipboard?.writeText(text).catch(() => undefined)
-      return api.sendCommunication(patient.id, {
+      const copied = channel === 'manual' ? await copyText(text) : true
+      const result = await api.sendCommunication(patient.id, {
         template_id: current?.template_id ?? null, segment: current?.segment ?? null, channel, text,
       })
+      return { ...result, copied }
     },
     onSuccess: () => {
       for (const key of [['communications', patient.id], ['queue'], ['segments'], ['journal']]) {
@@ -32,6 +43,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   })
 
   const choose = (i: number) => { setActive(i); send.reset() }
+  const blocker = !patient.marketing_consent
+    ? 'Нет согласия пациента на сообщения — отметьте его в контактах ниже.'
+    : channel === 'manual' && !patient.phone ? 'Телефон не указан — добавьте его в контактах ниже.' : null
 
   return (
     <Card className="overflow-hidden">
@@ -81,14 +95,19 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                     </button>
                   ))}
                 </div>
-                {!patient.phone && channel === 'manual' && (
-                  <p className="flex gap-2 text-xs text-amber-700"><TriangleAlert className="size-4 shrink-0" /> Телефон не указан — добавьте его в контактах ниже.</p>
+                {blocker && (
+                  <p className="flex gap-2 text-xs text-amber-700"><TriangleAlert className="size-4 shrink-0" /> {blocker}</p>
                 )}
-                <Button className="w-full" disabled={!text.trim() || send.isPending} onClick={() => send.mutate()}>
+                <Button className="w-full" disabled={!text.trim() || !!blocker || send.isPending} onClick={() => send.mutate()}>
                   {channel === 'manual' ? <><Copy className="size-4" /> Скопировать и отметить отправку</> : <><Send className="size-4" /> Отправить</>}
                 </Button>
                 {send.data?.status === 'sent' && (
-                  <p className="flex items-center gap-2 text-[13px] text-emerald-700"><CircleCheck className="size-4" /> Записано в журнал</p>
+                  <p className="flex items-center gap-2 text-[13px] text-emerald-700">
+                    <CircleCheck className="size-4" /> {channel === 'manual' && send.data.copied ? 'Текст скопирован, отправка записана в журнал' : 'Записано в журнал'}
+                  </p>
+                )}
+                {send.data?.status === 'sent' && !send.data.copied && (
+                  <p className="text-[13px] text-amber-700">Скопировать автоматически не удалось — выделите текст выше и скопируйте вручную.</p>
                 )}
                 {(send.data?.status === 'failed' || send.error) && (
                   <p className="text-[13px] text-rose-700">{send.data?.error ?? send.error?.message}</p>

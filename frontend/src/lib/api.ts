@@ -94,7 +94,7 @@ export interface Communication {
   status: 'sent' | 'failed'; error: string | null; created_at: string
   patient_name?: string; returned?: boolean
 }
-export interface Journal { total: number; stats: { sent: number; failed: number; returned: number; conversion: number }; items: Communication[] }
+export interface Journal { total: number; stats: { sent: number; failed: number; contacted: number; returned: number; conversion: number }; items: Communication[] }
 
 export interface Template { id: number; code: string | null; title: string; segment: string; audience: string; body: string; active: boolean }
 export type TemplateInput = Omit<Template, 'id' | 'code'>

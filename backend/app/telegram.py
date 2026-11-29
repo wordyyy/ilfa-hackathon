@@ -22,5 +22,9 @@ def send(text: str) -> None:
                        json={"chat_id": chat, "text": text}, timeout=10)
     except httpx.HTTPError as e:
         raise TelegramError(f"Telegram недоступен: {e.__class__.__name__}") from e
-    if r.status_code != 200 or not r.json().get("ok"):
+    try:
+        ok = r.status_code == 200 and bool(r.json().get("ok"))
+    except ValueError:
+        ok = False
+    if not ok:
         raise TelegramError(f"Telegram ответил {r.status_code}: {r.text[:200]}")

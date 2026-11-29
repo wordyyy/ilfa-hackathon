@@ -61,7 +61,7 @@ export default function PatientCard() {
         </Card>
 
         <div className="space-y-4">
-          <OutreachPanel patient={p} />
+          <OutreachPanel key={p.id} patient={p} />
           <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
           <CommunicationHistory patientId={p.id} />
         </div>

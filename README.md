@@ -42,7 +42,7 @@ docker compose up -d --build
 docker compose run --rm backend uv run --no-dev python -m app.cli import /app/data/raw
 ```
 
-Интерфейс: http://localhost:8080. База лежит в `data/ilfa.db` на хосте и переживает перезапуск.
+Интерфейс: http://localhost:8080 — порт открыт только для этого компьютера, потому что авторизации пока нет. База лежит в `data/ilfa.db` на хосте и переживает перезапуск.
 
 ## API
 

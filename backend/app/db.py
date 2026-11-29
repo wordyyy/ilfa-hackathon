@@ -5,7 +5,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from sqlalchemy import (Date, DateTime, Float, ForeignKey, Integer, String, Text,
-                        UniqueConstraint, create_engine, func)
+                        UniqueConstraint, create_engine, func, inspect)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 DEFAULT_DB = Path(__file__).resolve().parents[2] / "data" / "ilfa.db"
@@ -99,10 +99,12 @@ class Communication(Base):
 def init_db() -> None:
     if DATABASE_URL.startswith("sqlite"):
         DEFAULT_DB.parent.mkdir(parents=True, exist_ok=True)
+    fresh = not inspect(engine).has_table("templates")
     Base.metadata.create_all(engine)
-    from .default_templates import seed_templates
-    with SessionLocal() as session:
-        seed_templates(session)
+    if fresh:  # только при первом создании: удалённые командой шаблоны не возвращаются после перезапуска
+        from .default_templates import seed_templates
+        with SessionLocal() as session:
+            seed_templates(session)
 
 
 def get_session():

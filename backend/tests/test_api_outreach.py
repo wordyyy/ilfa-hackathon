@@ -12,6 +12,10 @@ def ivanov(add_visit):
                      comment="Презентация плана лечения", sex="M")
 
 
+def allow_contact(client, pid):
+    client.patch(f"/api/patients/{pid}", json={"phone": "+7 916 000 00 00", "marketing_consent": True})
+
+
 def test_update_patient_normalizes_phone(client, ivanov):
     r = client.patch(f"/api/patients/{ivanov}", json={"phone": "8 (916) 123-45-67", "marketing_consent": True})
     assert r.status_code == 200
@@ -36,6 +40,7 @@ def test_recommendations_render_text(client, ivanov):
 
 
 def test_manual_communication_leaves_queue_and_lands_in_journal(client, ivanov):
+    allow_contact(client, ivanov)
     r = client.post(f"/api/patients/{ivanov}/communications",
                     json={"channel": "manual", "text": "Здравствуйте!", "segment": "unfinished"})
     assert r.status_code == 201 and r.json()["status"] == "sent"
@@ -46,6 +51,7 @@ def test_manual_communication_leaves_queue_and_lands_in_journal(client, ivanov):
 
 
 def test_telegram_not_configured_records_failure(client, ivanov, monkeypatch):
+    allow_contact(client, ivanov)
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
     r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": "telegram", "text": "Привет"})
@@ -66,6 +72,7 @@ def test_telegram_sends(client, ivanov, monkeypatch):
         sent.update(url=url, **json)
         return Resp()
 
+    allow_contact(client, ivanov)
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
     monkeypatch.setattr(telegram.httpx, "post", fake_post)
@@ -91,3 +98,43 @@ def test_meta(client):
     assert "unfinished" in [s["code"] for s in m["segments"]]
     assert "имя" in [p["key"] for p in m["placeholders"]]
     assert "telegram" in m
+
+
+def test_contact_requires_consent_and_phone(client, ivanov):
+    body = {"channel": "manual", "text": "Здравствуйте!"}
+    r = client.post(f"/api/patients/{ivanov}/communications", json=body)
+    assert r.status_code == 422 and "согласия" in r.json()["detail"]
+    client.patch(f"/api/patients/{ivanov}", json={"marketing_consent": True})
+    r = client.post(f"/api/patients/{ivanov}/communications", json=body)
+    assert r.status_code == 422 and "телефон" in r.json()["detail"].lower()
+    assert client.get("/api/queue").json()["total"] == 1
+
+
+def test_blank_text_rejected(client, ivanov):
+    allow_contact(client, ivanov)
+    assert client.post(f"/api/patients/{ivanov}/communications", json={"text": "   "}).status_code == 422
+
+
+def test_telegram_non_json_answer_is_recorded_as_failure(client, ivanov, monkeypatch):
+    class Resp:
+        status_code, text = 200, "<html>proxy</html>"
+
+        def json(self):
+            raise ValueError("not json")
+
+    allow_contact(client, ivanov)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "1")
+    monkeypatch.setattr(telegram.httpx, "post", lambda *a, **k: Resp())
+    r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": "telegram", "text": "Привет"})
+    assert r.status_code == 201 and r.json()["status"] == "failed"
+
+
+def test_return_counted_only_for_later_visit(client, ivanov, add_visit):
+    allow_contact(client, ivanov)
+    client.post(f"/api/patients/{ivanov}/communications", json={"text": "Первое"})
+    client.post(f"/api/patients/{ivanov}/communications", json={"text": "Второе"})
+    assert client.get("/api/communications").json()["stats"]["returned"] == 0
+    add_visit("Иванов Иван", "2099-01-01", [("Лечение кариеса", DOC, 5000)])
+    stats = client.get("/api/communications").json()["stats"]
+    assert stats["returned"] == 1 and stats["conversion"] == 1.0  # считаем по пациентам, а не по сообщениям

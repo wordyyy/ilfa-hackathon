@@ -89,3 +89,9 @@ def test_hygiene_only():
 def test_priority_adds_ltv_bonus():
     p = build_profile(hist(("2026-08-01", [("Лечение кариеса", 100_000)], "Презентация плана")), AS_OF, NO_VIP)
     assert p.priority == SEGMENTS["unfinished"].weight + 5
+
+
+def test_implant_word_is_not_a_plan():
+    h = hist(("2026-08-01", [], "конс. по имплантации/ раньше по вр. неудобно"),
+             ("2026-08-02", [], "что-то с имплантом, планирует прийти"))
+    assert "unfinished" not in codes(h)

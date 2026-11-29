@@ -24,8 +24,8 @@ export default function Journal() {
       <PageHeader title="Журнал коммуникаций"
         subtitle="Пациент считается вернувшимся, когда после сообщения в выгрузке появляется его новый визит" />
       <div className="mb-4 grid grid-cols-4 gap-4">
-        <Stat label="Отправлено" value={number(stats.sent)} />
-        <Stat label="Вернулись" value={number(stats.returned)} />
+        <Stat label="Отправлено" value={number(stats.sent)} hint={`${number(stats.contacted)} пациентам`} />
+        <Stat label="Вернулись" value={number(stats.returned)} hint="пациентов с визитом после сообщения" />
         <Stat label="Конверсия" value={`${(stats.conversion * 100).toFixed(1)}%`} />
         <Stat label="Ошибки отправки" value={number(stats.failed)} />
       </div>

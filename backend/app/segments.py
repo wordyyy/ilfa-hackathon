@@ -32,7 +32,7 @@ SEGMENTS: dict[str, Segment] = {s.code: s for s in [
 ]}
 
 MIN_DAYS_SINCE_VISIT = 21  # был недавно — не беспокоим
-_UNFINISHED_COMMENT = re.compile(r"план(?!ов)|этап|жд[её]м заказ|продолжени|следующ|не законч|временн")
+_UNFINISHED_COMMENT = re.compile(r"\bплан(?!ов|ир)|этап|жд[её]м заказ|продолжени|следующ|не законч|временн")
 _TEMPORARY = re.compile(r"временн")
 _ORTHO_DONE = re.compile(r"снятие брекет")
 _SIMPLE_CATEGORIES = {"hygiene", "diagnostics", "other"}

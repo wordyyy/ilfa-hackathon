@@ -41,7 +41,7 @@ export default function Layout() {
           ))}
         </nav>
         <div className="mt-auto rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
-          Все данные хранятся и обрабатываются локально — без внешних API.
+          Данные пациентов хранятся и анализируются локально. Наружу уходит только сообщение, которое менеджер отправил сам.
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">
