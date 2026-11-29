@@ -26,7 +26,7 @@ export default function Journal() {
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Отправлено" value={number(stats.sent)} hint={`${number(stats.contacted)} пациентам`} />
         <Stat label="Вернулись" value={number(stats.returned)} hint="пациентов с визитом после сообщения" />
-        <Stat label="Конверсия" value={`${(stats.conversion * 100).toFixed(1)}%`} />
+        <Stat label="Конверсия" value={`${(stats.conversion * 100).toFixed(1).replace('.', ',')} %`} />
         <Stat label="Ошибки отправки" value={number(stats.failed)} />
       </div>
       <Card className="overflow-x-auto">

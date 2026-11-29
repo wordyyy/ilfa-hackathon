@@ -56,7 +56,7 @@ export default function Dashboard() {
                 formatter={(v, name) => (name === 'revenue' ? [money(Number(v)), 'Выручка'] : [v, name])}
                 labelFormatter={(l) => l}
               />
-              <Area type="monotone" dataKey="revenue" stroke="#0d9488" strokeWidth={2.5} fill="url(#rev)" />
+              <Area type="monotone" dataKey="revenue" stroke="#0d9488" strokeWidth={2.5} fill="url(#rev)" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

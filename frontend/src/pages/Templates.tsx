@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Plus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, CardHeader, ErrorBox, Field, inputClass, PageHeader, Skeleton } from '../components/ui'
 import { api, type Meta, type Template, type TemplateInput } from '../lib/api'
 import { useUser } from '../lib/auth'
@@ -15,7 +16,11 @@ const preview = (body: string) => body.replace(/\{([^{}]+)\}/g, (m, k: string) =
 export default function Templates() {
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta })
   const list = useQuery({ queryKey: ['templates'], queryFn: api.templates })
-  const [selected, setSelected] = useState<number | 'new' | null>(null)
+  // выбранный шаблон живёт в адресе (?id=12) — на него можно дать ссылку
+  const [params, setParams] = useSearchParams()
+  const raw = params.get('id')
+  const selected: number | 'new' | null = raw === 'new' ? 'new' : raw && Number.isFinite(Number(raw)) ? Number(raw) : null
+  const setSelected = (v: number | 'new' | null) => setParams(v === null ? {} : { id: String(v) })
   const canEdit = useUser().role === 'admin'
 
   if (meta.error || list.error) return <ErrorBox error={meta.error ?? list.error} />

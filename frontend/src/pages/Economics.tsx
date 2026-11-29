@@ -44,7 +44,7 @@ function EconomicsView({ data }: { data: EconomicsData }) {
         <Stat label="Ожидаемая выручка" value={moneyCompact(revenue)} hint={`+${uplift}% к среднему месяцу`} icon={<TrendingUp className="size-4" />} />
         <Stat label="Вернутся пациентов" value={number(returned)} hint={`из ${number(patients)} в сегментах`} icon={<Users className="size-4" />} />
         <Stat label="Затраты на волну" value={moneyCompact(cost)} hint="время администраторов и сервис" icon={<Wallet className="size-4" />} />
-        <Stat label="Окупаемость (ROI)" value={`×${roi.toFixed(1)}`} hint={`прибыль ${moneyCompact(profit)} при марже ${margin}%`} icon={<Calculator className="size-4" />} />
+        <Stat label="Окупаемость (ROI)" value={`×${roi.toFixed(1).replace('.', ',')}`} hint={`прибыль ${moneyCompact(profit)} при марже ${margin}%`} icon={<Calculator className="size-4" />} />
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -100,7 +100,7 @@ function EconomicsView({ data }: { data: EconomicsData }) {
                   <XAxis type="number" hide />
                   <YAxis type="category" dataKey="title" width={120} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                   <Tooltip formatter={(v) => [money(Number(v)), 'Выручка']} contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }} />
-                  <Bar dataKey="revenue" fill="#14b8a6" radius={[0, 6, 6, 0]} />
+                  <Bar dataKey="revenue" fill="#14b8a6" radius={[0, 6, 6, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
