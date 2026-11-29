@@ -16,10 +16,13 @@
 
 ## Быстрый старт
 
-Нужны [uv](https://docs.astral.sh/uv/) и Node.js 20+.
+Нужны [uv](https://docs.astral.sh/uv/) (Python 3.12 он поставит сам) и Node.js 20.19+ или 22.12+ — более ранние версии Vite не запустят.
 
 ```bash
-# 1. Данные: распаковать anonymized.rar в data/raw/
+# 1. Данные (из корня репозитория). macOS и Windows 10+: встроенный tar умеет rar;
+#    на Linux — `unar anonymized.rar -o data/raw` или `7z x anonymized.rar -odata/raw`
+mkdir -p data/raw && tar -xf /путь/к/anonymized.rar -C data/raw
+
 # 2. Бэкенд
 cd backend
 uv sync
@@ -27,7 +30,7 @@ uv run python -m app.cli import ../data/raw   # ~5 секунд, 8652 визит
 uv run python -m app.cli user admin "Администратор" --role admin   # спросит пароль
 uv run uvicorn app.main:app --reload --port 8000
 
-# 3. Фронтенд (в другом терминале)
+# 3. Фронтенд (в другом терминале, из корня репозитория)
 cd frontend
 npm install
 npm run dev        # http://localhost:5173, /api проксируется на :8000
