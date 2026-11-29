@@ -10,7 +10,21 @@ async function copyText(text: string) {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    return false  // нет доступа к буферу (http не на localhost) — скажем менеджеру
+    // Clipboard API недоступен (http не на localhost, запрет браузера) — пробуем старый способ через выделение
+  }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  } catch {
+    return false  // не вышло и так — интерфейс попросит скопировать вручную
   }
 }
 import { Button, Card, Skeleton } from '../ui'
