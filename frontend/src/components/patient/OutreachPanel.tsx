@@ -12,19 +12,21 @@ async function copyText(text: string) {
   } catch {
     // Clipboard API недоступен (http не на localhost, запрет браузера) — пробуем старый способ через выделение
   }
+  const focused = document.activeElement as HTMLElement | null
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
   try {
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    document.body.appendChild(area)
     area.select()
-    const ok = document.execCommand('copy')
-    area.remove()
-    return ok
+    return document.execCommand('copy')
   } catch {
     return false  // не вышло и так — интерфейс попросит скопировать вручную
+  } finally {
+    area.remove()
+    focused?.focus()  // возвращаем фокус туда, где работал менеджер
   }
 }
 import { Button, Card, Skeleton } from '../ui'
