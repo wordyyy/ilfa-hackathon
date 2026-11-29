@@ -36,6 +36,11 @@ def round_half_up(x: float) -> int:
     return math.floor(x + 0.5)
 
 
+def month_closed(day) -> bool:
+    """Закончился ли месяц, в который попадает день (последний день месяца → да)."""
+    return (day + timedelta(days=1)).month != day.month
+
+
 def economics_base(session: Session) -> dict:
     """Размер сегментов, средний чек пациентов сегмента, допущения конверсии и затрат, средний месяц."""
     by_segment = defaultdict(list)
@@ -50,10 +55,9 @@ def economics_base(session: Session) -> dict:
     today = as_of(session)
     month = func.strftime("%Y-%m", Visit.visit_date)
     # месяц последней даты берём, только если он закончился — иначе неполный месяц занизит базу
-    month_closed = (today + timedelta(days=1)).month != today.month
     stmt = (select(month, func.coalesce(func.sum(VisitItem.amount), 0))
             .outerjoin(VisitItem, VisitItem.visit_id == Visit.id))
-    if not month_closed:
+    if not month_closed(today):
         stmt = stmt.where(month < today.strftime("%Y-%m"))
     last_months = session.execute(stmt.group_by(month).order_by(month.desc()).limit(3)).all()
     return {

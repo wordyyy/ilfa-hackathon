@@ -21,7 +21,6 @@ from .auth import ROLES, disable_user, upsert_user
 from .db import DEFAULT_DB, SessionLocal, init_db
 from .demo import reset_demo, seed_demo
 from .features import build_dataset, write_csv
-from .report import build_report
 from .importer import import_files, iter_dir, iter_xls
 
 
@@ -112,6 +111,7 @@ def main() -> None:
                     print(f"Пользователь {login} ({ROLES[role]}) готов")
         print(f"Демо-контакты: {filled}. База готова к показу.")
     elif args.cmd == "report":
+        from .report import build_report  # matplotlib грузим только для отчёта
         with SessionLocal() as session:
             info = build_report(session, args.out)
         print(f"Отчёт: {args.out} — {len(info['files'])} файлов, пациентов {info['patients']}, "

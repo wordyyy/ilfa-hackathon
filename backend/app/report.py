@@ -17,7 +17,7 @@ from sqlalchemy import func, select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from .db import Visit, VisitItem  # noqa: E402
-from .economics import DEFAULT_ASSUMPTIONS, economics_base, forecast  # noqa: E402
+from .economics import DEFAULT_ASSUMPTIONS, economics_base, forecast, month_closed  # noqa: E402
 from .profiles import compute_profiles  # noqa: E402
 from .segments import SEGMENTS  # noqa: E402
 
@@ -94,6 +94,9 @@ def build_report(session: Session, out: Path) -> dict:
     top_services = session.execute(
         select(VisitItem.service, func.sum(VisitItem.amount))
         .group_by(VisitItem.service).order_by(func.sum(VisitItem.amount).desc()).limit(10)).all()
+    base = economics_base(session)
+    if by_month and not month_closed(base["as_of"]):
+        by_month = by_month[:-1]  # незаконченный месяц на графике выглядел бы обвалом выручки
     profiles = list(compute_profiles(session).values())
     patients, visits = len(profiles), sum(p.visits for p in profiles)
     revenue = sum(p.ltv for p in profiles)
@@ -104,7 +107,6 @@ def build_report(session: Session, out: Path) -> dict:
 
     bucket_counts = [sum(1 for p in profiles if lo <= p.visits <= hi) for _, lo, hi in BUCKETS]
     seg_counts = Counter(p.segment for p in profiles if p.segment)
-    base = economics_base(session)
     fc = forecast(base)
 
     # 1. Выручка по месяцам
@@ -131,7 +133,7 @@ def build_report(session: Session, out: Path) -> dict:
     _barh(out / FILES[2], "Топ-10 услуг по выручке",
           [_short(s) for s, _ in top_services], [float(v) for _, v in top_services], money_short)
     seg_items = [(SEGMENTS[c].title, seg_counts[c]) for c in SEGMENTS if seg_counts[c]]
-    _barh(out / FILES[3], "Кому пора написать: пациенты по поводам",
+    _barh(out / FILES[3], "Поводы для возврата: пациентов во всей базе",
           [t for t, _ in seg_items], [float(v) for _, v in seg_items], lambda v: f"{v:.0f}")
     _barh(out / FILES[4], "Прогноз выручки от одной волны контактов",
           [r["title"] for r in fc["rows"]], [r["revenue"] for r in fc["rows"]], money_short)
@@ -164,11 +166,12 @@ def build_report(session: Session, out: Path) -> dict:
         "- Конверсии — стартовые допущения; через месяц работы их заменит фактическая доля вернувшихся из журнала.", "",
         "## Графики", "",
         "| Файл | Что показывает |", "|---|---|",
-        f"| `{FILES[0]}` | Выручка клиники по месяцам |",
+        f"| `{FILES[0]}` | Выручка клиники по закончившимся месяцам |",
         f"| `{FILES[1]}` | Сколько раз приходят пациенты; красным — пришедшие один раз |",
         f"| `{FILES[2]}` | Самые прибыльные услуги |",
-        f"| `{FILES[3]}` | Сколько пациентов по каждому поводу для возврата |",
+        f"| `{FILES[3]}` | Сколько пациентов по каждому поводу во всей базе (очередь в CRM меньше: без тех, кому уже написали или отложили) |",
         f"| `{FILES[4]}` | Ожидаемая выручка от одной волны контактов по поводам |", "",
     ]
     (out / FILES[5]).write_text("\n".join(lines), encoding="utf-8")
-    return {"patients": patients, "visits": visits, "revenue": revenue, "files": FILES}
+    return {"patients": patients, "visits": visits, "revenue": revenue, "files": FILES,
+            "months": [m for m, _ in by_month]}

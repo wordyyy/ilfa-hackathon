@@ -16,12 +16,15 @@
 
 ## Быстрый старт
 
-Нужны [uv](https://docs.astral.sh/uv/) (Python 3.12 он поставит сам) и Node.js 20.19+ или 22.12+ — более ранние версии Vite не запустят.
+Нужны [uv](https://docs.astral.sh/uv/) (Python 3.12 он поставит сам) и Node.js 20.19+ (ветка 20) или 22.12+; Node 21 и версии ниже 20.19 Vite не поддерживает.
 
 ```bash
 # 1. Данные (из корня репозитория). macOS и Windows 10+: встроенный tar умеет rar;
 #    на Linux — `unar anonymized.rar -o data/raw` или `7z x anonymized.rar -odata/raw`
 mkdir -p data/raw && tar -xf /путь/к/anonymized.rar -C data/raw
+#    Windows (cmd или PowerShell) — двумя командами:
+#      mkdir data\raw
+#      tar -xf C:\путь\к\anonymized.rar -C data\raw
 
 # 2. Бэкенд
 cd backend

@@ -14,4 +14,11 @@ data/
 mkdir -p data/raw && tar -xf /путь/к/anonymized.rar -C data/raw
 ```
 
+Windows (cmd или PowerShell):
+
+```bat
+mkdir data\raw
+tar -xf C:\путь\к\anonymized.rar -C data\raw
+```
+
 Собрать базу: `cd backend && uv run python -m app.cli import ../data/raw`
