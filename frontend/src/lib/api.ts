@@ -118,7 +118,8 @@ export interface Task {
 export const TASK_KEYS = ['tasks', 'task-summary', 'patient-tasks', 'queue', 'segments']
 
 export interface EconomicsSegment { code: string; title: string; count: number; avg_check: number; conversion: number }
-export interface Economics { as_of: string; monthly_revenue: number; segments: EconomicsSegment[] }
+export interface EconomicsAssumptions { minutes_per_contact: number; hourly_cost: number; fixed_cost: number; margin: number }
+export interface Economics { as_of: string; monthly_revenue: number; assumptions: EconomicsAssumptions; segments: EconomicsSegment[] }
 
 type Params = Record<string, string | number | boolean | null | undefined>
 const qs = (params: Params) =>

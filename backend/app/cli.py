@@ -5,6 +5,7 @@
   uv run python -m app.cli user <логин> --disable
   uv run python -m app.cli demo [--count 30] | demo --reset
   uv run python -m app.cli prepare-demo ../data/raw [--count 30]      (пароли из ILFA_DEMO_ADMIN/MANAGER_PASSWORD)
+  uv run python -m app.cli report [--out ../data/report]
   uv run python -m app.cli export-features [--cutoff ГГГГ-ММ-ДД] [--horizon 90] [--out ../data/features.csv]
 """
 
@@ -20,6 +21,7 @@ from .auth import ROLES, disable_user, upsert_user
 from .db import DEFAULT_DB, SessionLocal, init_db
 from .demo import reset_demo, seed_demo
 from .features import build_dataset, write_csv
+from .report import build_report
 from .importer import import_files, iter_dir, iter_xls
 
 
@@ -66,6 +68,8 @@ def main() -> None:
     prep = sub.add_parser("prepare-demo", help="подготовить базу к показу: импорт, демо-контакты, пользователи")
     prep.add_argument("path", type=Path, help="папка или архив с выгрузками")
     prep.add_argument("--count", type=int, default=30)
+    rep = sub.add_parser("report", help="графики PNG и сводка для презентации")
+    rep.add_argument("--out", type=Path, default=DEFAULT_DB.parent / "report")
     demo = sub.add_parser("demo", help="тестовые телефоны и согласия у первых пациентов очереди")
     demo.add_argument("--count", type=int, default=30)
     demo.add_argument("--reset", action="store_true", help="убрать демо-контакты, их сообщения и задачи")
@@ -107,6 +111,11 @@ def main() -> None:
                     upsert_user(session, login, name, role, passwords[env])
                     print(f"Пользователь {login} ({ROLES[role]}) готов")
         print(f"Демо-контакты: {filled}. База готова к показу.")
+    elif args.cmd == "report":
+        with SessionLocal() as session:
+            info = build_report(session, args.out)
+        print(f"Отчёт: {args.out} — {len(info['files'])} файлов, пациентов {info['patients']}, "
+              f"визитов {info['visits']}")
     elif args.cmd == "export-features":
         with SessionLocal() as session:
             try:

@@ -1,3 +1,5 @@
+from app.economics import Assumptions, forecast
+
 DOC = "Миловзорова Арина Романовна"
 
 
@@ -18,3 +20,22 @@ def test_monthly_baseline_skips_partial_month(client, add_visit):
     add_visit("Сидоров Сидор", "2026-07-01", [("Лечение кариеса", DOC, 1000)])
     add_visit("Петров Пётр", "2026-10-10", [("Лечение кариеса", DOC, 900)])  # октябрь ещё не закончился
     assert client.get("/api/economics").json()["monthly_revenue"] == 3000.0  # (3000 + 5000 + 1000) / 3
+
+
+
+def test_forecast_matches_frontend_formula():
+    base = {"monthly_revenue": 10000, "segments": [
+        {"code": "a", "title": "A", "count": 10, "avg_check": 1000, "conversion": 0.3},
+        {"code": "b", "title": "B", "count": 5, "avg_check": 2000, "conversion": 0.5},
+        {"code": "c", "title": "C", "count": 0, "avg_check": 0, "conversion": 0.2},
+    ]}
+    f = forecast(base, Assumptions(minutes_per_contact=6, hourly_cost=100, fixed_cost=500, margin=0.5))
+    assert [r["returned"] for r in f["rows"]] == [3, 3]  # 2.5 → 3, как Math.round во фронте
+    assert f["patients"] == 15 and f["revenue"] == 9000
+    assert f["cost"] == 650 and f["profit"] == 3850
+    assert abs(f["roi"] - 3850 / 650) < 1e-9 and f["uplift"] == 0.9
+
+
+def test_api_exposes_default_assumptions(client):
+    a = client.get("/api/economics").json()["assumptions"]
+    assert a == {"minutes_per_contact": 3, "hourly_cost": 400, "fixed_cost": 3000, "margin": 0.4}

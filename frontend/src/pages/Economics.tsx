@@ -15,13 +15,14 @@ export default function Economics() {
 
 function EconomicsView({ data }: { data: EconomicsData }) {
   const [conv, setConv] = useState<Record<string, number>>(() => Object.fromEntries(data.segments.map((s) => [s.code, s.conversion])))
-  const [minutes, setMinutes] = useState(3)
-  const [hourly, setHourly] = useState(400)
-  const [fixed, setFixed] = useState(3000)
-  const [margin, setMargin] = useState(40)
+  // допущения по умолчанию приходят с бэкенда — те же, что в отчёте для презентации (app.cli report)
+  const [minutes, setMinutes] = useState(data.assumptions.minutes_per_contact)
+  const [hourly, setHourly] = useState(data.assumptions.hourly_cost)
+  const [fixed, setFixed] = useState(data.assumptions.fixed_cost)
+  const [margin, setMargin] = useState(Math.round(data.assumptions.margin * 100))
 
   const rows = data.segments.filter((s) => s.count > 0).map((s) => {
-    const returned = Math.round(s.count * conv[s.code])
+    const returned = Math.round(s.count * conv[s.code]) // как round_half_up в backend/app/economics.py
     return { ...s, rate: conv[s.code], returned, revenue: returned * s.avg_check }
   })
   const patients = rows.reduce((a, r) => a + r.count, 0)
