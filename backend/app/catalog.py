@@ -15,6 +15,7 @@ _RULES: list[tuple[str, re.Pattern[str]]] = [
     ("therapy", re.compile(r"кариес|пульпит|пломб|канал|эндо|реставрац|препарирован")),
     ("diagnostics", re.compile(r"томограф|рентген|сканирован|диагност|при[её]м|консультац|осмотр")),
 ]
+CATEGORIES: tuple[str, ...] = tuple(c for c, _ in _RULES) + ("other",)
 _CHILD = re.compile(r"молочн|детск|прикус|до 6 лет|с 6 до 12")
 _IMPLANT_INSTALL = re.compile(r"установка имплантат")
 

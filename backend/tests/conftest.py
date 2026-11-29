@@ -64,7 +64,7 @@ def add_visit(session_factory):
             if p is None:
                 p = db.Patient(last_name=last, first_name=first, sex=sex)
                 s.add(p)
-            s.add(db.Visit(number=next(numbers), patient=p, visit_date=date.fromisoformat(day), comment=comment,
+            s.add(db.Visit(number=next(numbers), patient=p, visit_date=date.fromisoformat(day), comment=comment, sex=sex,
                            items=[db.VisitItem(service=srv, doctor=doc, qty=1, price=amt, amount=amt)
                                   for srv, doc, amt in items]))
             s.commit()

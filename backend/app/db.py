@@ -46,6 +46,7 @@ class Visit(Base):
     visit_date: Mapped[date] = mapped_column(Date, index=True)
     author: Mapped[str | None] = mapped_column(String(200))
     comment: Mapped[str | None] = mapped_column(Text)
+    sex: Mapped[str | None] = mapped_column(String(1))  # пол из карточки этого визита (для датасета без утечек)
     source: Mapped[str] = mapped_column(String(20), default="xls")  # xls / receipt / manual
     imported_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

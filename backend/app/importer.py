@@ -65,6 +65,7 @@ def _upsert(session: Session, pv: ParsedVisit, patients: dict, visits: dict, rep
     visit.visit_date = pv.visit_date
     visit.author = pv.author
     visit.comment = pv.comment
+    visit.sex = pv.sex
     visit.items = [VisitItem(service=i.service, doctor=i.doctor, qty=i.qty,
                              price=i.price, amount=i.amount) for i in pv.items]
 

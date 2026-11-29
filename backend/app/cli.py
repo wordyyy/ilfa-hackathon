@@ -27,7 +27,16 @@ DEMO_USERS = [("ILFA_DEMO_ADMIN_PASSWORD", "admin", "Администратор"
               ("ILFA_DEMO_MANAGER_PASSWORD", "manager", "Менеджер", "manager")]
 
 
+def _positive_int(value: str) -> int:
+    n = int(value)
+    if n < 1:
+        raise argparse.ArgumentTypeError("нужно целое число не меньше 1")
+    return n
+
+
 def _import(path: Path) -> None:
+    if not path.exists():
+        sys.exit(f"Папка или файл с выгрузками не найдены: {path}")
     files = iter_dir(path) if path.is_dir() else iter_xls(path.name, path.read_bytes())
     t = time.time()
     with SessionLocal() as session:
@@ -52,7 +61,7 @@ def main() -> None:
     feat = sub.add_parser("export-features", help="CSV для обучения модели: признаки на дату среза и метка возврата")
     feat.add_argument("--cutoff", type=date.fromisoformat,
                       help="дата среза ГГГГ-ММ-ДД (по умолчанию последняя дата − горизонт)")
-    feat.add_argument("--horizon", type=int, default=90, help="за сколько дней после среза считать возврат")
+    feat.add_argument("--horizon", type=_positive_int, default=90, help="за сколько дней после среза считать возврат")
     feat.add_argument("--out", type=Path, default=DEFAULT_DB.parent / "features.csv")
     prep = sub.add_parser("prepare-demo", help="подготовить базу к показу: импорт, демо-контакты, пользователи")
     prep.add_argument("path", type=Path, help="папка или архив с выгрузками")
@@ -100,12 +109,16 @@ def main() -> None:
         print(f"Демо-контакты: {filled}. База готова к показу.")
     elif args.cmd == "export-features":
         with SessionLocal() as session:
-            rows = build_dataset(session, args.cutoff, args.horizon)
+            try:
+                rows = build_dataset(session, args.cutoff, args.horizon)
+            except ValueError as e:
+                sys.exit(str(e))
         write_csv(rows, args.out)
         if rows:
             positive = sum(r[f"returned_{args.horizon}d"] for r in rows)
+            paid = sum(r[f"returned_paid_{args.horizon}d"] for r in rows)
             print(f"{len(rows)} пациентов → {args.out}; вернулись за {args.horizon} дн.: "
-                  f"{positive} ({positive / len(rows):.0%})")
+                  f"{positive} ({positive / len(rows):.0%}), из них с оплатой: {paid} ({paid / len(rows):.0%})")
         else:
             print("Нет визитов до даты среза — файл пустой")
 

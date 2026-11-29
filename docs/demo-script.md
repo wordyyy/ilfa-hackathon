@@ -4,8 +4,10 @@
 
 ```bash
 cd backend
-ILFA_DEMO_ADMIN_PASSWORD='…' ILFA_DEMO_MANAGER_PASSWORD='…' \
-  uv run python -m app.cli prepare-demo ../data/raw --count 30
+read -s ILFA_DEMO_ADMIN_PASSWORD      # ввести пароль admin и Enter — на экране и в истории его не будет
+read -s ILFA_DEMO_MANAGER_PASSWORD    # то же для manager
+export ILFA_DEMO_ADMIN_PASSWORD ILFA_DEMO_MANAGER_PASSWORD
+uv run python -m app.cli prepare-demo ../data/raw --count 30
 uv run uvicorn app.main:app --port 8000          # в одном терминале
 cd ../frontend && npm run dev                     # в другом: http://localhost:5173
 ```
@@ -26,7 +28,7 @@ cd ../frontend && npm run dev                     # в другом: http://loca
 | 6 | Задача | «Перезвонить через неделю» | «Пациент выпадет из очереди до срока — никто не напишет ему раньше времени» |
 | 7 | Журнал | Запись с менеджером и статусом | «Каждый контакт учитывается, возврат считается автоматически по новой выгрузке» |
 | 8 | Экономика | Двигаем ползунок конверсии | «Одна волна контактов — около 3 млн ₽ при наших допущениях; все допущения на виду» |
-| 9 | Excel | «Скачать Excel» | «Список на обзвон для администраторов — только пациенты с согласием» |
+| 9 | Excel | «Скачать Excel» | «Список на обзвон для администраторов; телефоны — только у пациентов с согласием» |
 
 ## Если что-то пошло не так
 

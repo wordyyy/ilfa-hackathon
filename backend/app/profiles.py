@@ -27,7 +27,7 @@ def vip_threshold(session: Session) -> float:
 
 
 def load_histories(session: Session, patient_ids: Collection[int] | None = None) -> list[History]:
-    vq = select(Visit.id, Visit.patient_id, Visit.visit_date, Visit.comment).order_by(Visit.visit_date, Visit.number)
+    vq = select(Visit.id, Visit.patient_id, Visit.visit_date, Visit.comment, Visit.sex).order_by(Visit.visit_date, Visit.number)
     iq = select(VisitItem.visit_id, VisitItem.service, VisitItem.doctor, VisitItem.amount).order_by(VisitItem.id)
     if patient_ids is not None:
         vq = vq.where(Visit.patient_id.in_(patient_ids))
@@ -37,9 +37,9 @@ def load_histories(session: Session, patient_ids: Collection[int] | None = None)
         items.setdefault(visit_id, []).append(ItemRec(service, doctor, amount))
     sex = dict(session.execute(select(Patient.id, Patient.sex)).all())
     histories: dict[int, History] = {}
-    for visit_id, patient_id, visit_date, comment in session.execute(vq):
+    for visit_id, patient_id, visit_date, comment, visit_sex in session.execute(vq):
         h = histories.setdefault(patient_id, History(patient_id, sex.get(patient_id), []))
-        h.visits.append(VisitRec(visit_date, comment, items.get(visit_id, [])))
+        h.visits.append(VisitRec(visit_date, comment, items.get(visit_id, []), visit_sex))
     return list(histories.values())
 
 

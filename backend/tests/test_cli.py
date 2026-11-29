@@ -36,3 +36,10 @@ def test_prepare_demo_and_export(tmp_path):
 def test_short_demo_password_rejected(tmp_path):
     r = run(tmp_path, "prepare-demo", str(RAW), "--count", "1", ILFA_DEMO_ADMIN_PASSWORD="short")
     assert r.returncode != 0 and "короче 8" in (r.stdout + r.stderr)
+
+
+def test_missing_path_and_bad_horizon(tmp_path):
+    r = run(tmp_path, "prepare-demo", str(tmp_path / "нет-такой-папки"))
+    assert r.returncode != 0 and "не найден" in (r.stdout + r.stderr) and "Traceback" not in r.stderr
+    r = run(tmp_path, "export-features", "--horizon", "0")
+    assert r.returncode != 0 and "Traceback" not in r.stderr

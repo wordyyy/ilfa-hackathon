@@ -51,6 +51,7 @@ class VisitRec:
     visit_date: date
     comment: str | None
     items: list[ItemRec] = field(default_factory=list)
+    sex: str | None = None  # пол из карточки визита
 
 
 @dataclass

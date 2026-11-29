@@ -67,7 +67,9 @@ uv run python -m app.cli user ivanova --disable                        # зак�
 Вся подготовка одной командой — импорт, демо-контакты и пользователи `admin` / `manager` (если заданы пароли); запускать можно повторно. Порядок показа — в [docs/demo-script.md](docs/demo-script.md).
 
 ```bash
-ILFA_DEMO_ADMIN_PASSWORD='…' ILFA_DEMO_MANAGER_PASSWORD='…' uv run python -m app.cli prepare-demo ../data/raw --count 30
+read -s ILFA_DEMO_ADMIN_PASSWORD && read -s ILFA_DEMO_MANAGER_PASSWORD   # пароли не попадут в историю команд
+export ILFA_DEMO_ADMIN_PASSWORD ILFA_DEMO_MANAGER_PASSWORD
+uv run python -m app.cli prepare-demo ../data/raw --count 30
 ```
 
 В выгрузках нет телефонов и согласий, поэтому отправку сообщения без подготовки не показать. Команда проставляет первым пациентам очереди без телефона и заметок номера `+7 900 000-XX-XX` (заведомо несуществующие) и согласие:
