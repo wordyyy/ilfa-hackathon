@@ -1,5 +1,6 @@
 import clsx from 'clsx'
-import type { ReactNode } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { initials } from '../lib/format'
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
@@ -104,5 +105,47 @@ export function ErrorBox({ error }: { error: unknown }) {
       Не удалось загрузить данные: {error instanceof Error ? error.message : String(error)}.
       <span className="block text-rose-700/80">Проверьте, что бэкенд запущен на :8000.</span>
     </Card>
+  )
+}
+
+type ButtonVariant = 'primary' | 'secondary' | 'danger'
+export function Button({ variant = 'primary', className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return (
+    <button
+      {...props}
+      className={clsx(
+        'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        variant === 'primary' && 'bg-brand-600 text-white shadow-sm hover:bg-brand-700',
+        variant === 'secondary' && 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+        variant === 'danger' && 'text-rose-600 hover:bg-rose-50',
+        className,
+      )}
+    />
+  )
+}
+
+export const inputClass =
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10'
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-slate-500">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+export function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
+  if (pages <= 1) return null
+  const btn = 'grid size-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40'
+  return (
+    <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm text-slate-500">
+      <span>Страница {page + 1} из {pages}</span>
+      <div className="flex gap-1">
+        <button className={btn} disabled={page === 0} onClick={() => onChange(page - 1)}><ChevronLeft className="size-4" /></button>
+        <button className={btn} disabled={page + 1 >= pages} onClick={() => onChange(page + 1)}><ChevronRight className="size-4" /></button>
+      </div>
+    </div>
   )
 }

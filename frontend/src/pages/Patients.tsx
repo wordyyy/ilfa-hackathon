@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Avatar, Card, ErrorBox, PageHeader, RecencyBadge } from '../components/ui'
+import { Avatar, Card, ErrorBox, PageHeader, Pager, RecencyBadge } from '../components/ui'
 import { api } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
 
@@ -109,26 +109,10 @@ export default function Patients() {
               ))}
             </tbody>
           </table>
-          {pages > 1 && (
-            <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm text-slate-500">
-              <span>Страница {page + 1} из {pages}</span>
-              <div className="flex gap-1">
-                <PagerButton disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft className="size-4" /></PagerButton>
-                <PagerButton disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}><ChevronRight className="size-4" /></PagerButton>
-              </div>
-            </div>
-          )}
+          <Pager page={page} pages={pages} onChange={setPage} />
         </Card>
       )}
     </>
   )
 }
 
-function PagerButton(props: { disabled: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      {...props}
-      className="grid size-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-    />
-  )
-}

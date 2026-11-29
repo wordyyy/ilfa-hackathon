@@ -72,22 +72,75 @@ export interface ImportReport {
   errors: { file: string; error: string }[]
 }
 
+export interface SegmentInfo { code: string; title: string; description: string; count: number; avg_ltv: number }
+export interface Segments { total: number; segments: SegmentInfo[] }
+
+export interface QueueItem {
+  patient_id: number; last_name: string; first_name: string; sex: Sex; phone: string | null
+  marketing_consent: boolean; segment: string; segment_title: string; reason: string; other_segments: string[]
+  priority: number; days_since_last: number; ltv: number; visits: number; is_child: boolean
+}
+export interface QueuePage { total: number; items: QueueItem[] }
+
+export interface Recommendation {
+  template_id: number; title: string; segment: string; segment_title: string; score: number; reason: string; text: string
+}
+export interface Recommendations { segments: { code: string; title: string; reason: string }[]; recommendations: Recommendation[] }
+
+export type Channel = 'manual' | 'telegram'
+export interface Communication {
+  id: number; patient_id: number; template_id: number | null; template_title: string | null
+  segment: string | null; segment_title: string | null; channel: Channel; text: string
+  status: 'sent' | 'failed'; error: string | null; created_at: string
+  patient_name?: string; returned?: boolean
+}
+export interface Journal { total: number; stats: { sent: number; failed: number; returned: number; conversion: number }; items: Communication[] }
+
+export interface Template { id: number; code: string | null; title: string; segment: string; audience: string; body: string; active: boolean }
+export type TemplateInput = Omit<Template, 'id' | 'code'>
+
+export interface Meta {
+  segments: { code: string; title: string; description: string }[]
+  audiences: { code: string; title: string }[]
+  placeholders: { key: string; title: string }[]
+  telegram: boolean
+}
+
+type Params = Record<string, string | number | boolean | null | undefined>
+const qs = (params: Params) =>
+  new URLSearchParams(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.detail ?? `Ошибка ${res.status}`)
+    const detail = Array.isArray(body.detail) ? body.detail.map((d: { msg: string }) => d.msg).join('; ') : body.detail
+    throw new Error(detail ?? `Ошибка ${res.status}`)
   }
-  return res.json()
+  return res.status === 204 ? (undefined as T) : res.json()
 }
+
+const send = <T>(url: string, method: string, body?: unknown) =>
+  request<T>(url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
 
 export const api = {
   summary: () => request<Summary>('/api/stats/summary'),
-  patients: (params: Record<string, string | number | boolean>) =>
-    request<PatientList>(
-      '/api/patients?' + new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])),
-    ),
+  meta: () => request<Meta>('/api/meta'),
+  patients: (params: Params) => request<PatientList>('/api/patients?' + qs(params)),
   patient: (id: number | string) => request<PatientCard>(`/api/patients/${id}`),
+  updatePatient: (id: number, body: { phone: string; marketing_consent: boolean; note: string }) =>
+    send<PatientCard>(`/api/patients/${id}`, 'PATCH', body),
+  segments: () => request<Segments>('/api/segments'),
+  queue: (params: Params) => request<QueuePage>('/api/queue?' + qs(params)),
+  recommendations: (id: number) => request<Recommendations>(`/api/patients/${id}/recommendations`),
+  patientCommunications: (id: number) => request<Communication[]>(`/api/patients/${id}/communications`),
+  sendCommunication: (id: number, body: { template_id: number | null; segment: string | null; channel: Channel; text: string }) =>
+    send<Communication>(`/api/patients/${id}/communications`, 'POST', body),
+  journal: (params: Params) => request<Journal>('/api/communications?' + qs(params)),
+  templates: () => request<Template[]>('/api/templates'),
+  createTemplate: (body: TemplateInput) => send<Template>('/api/templates', 'POST', body),
+  updateTemplate: (id: number, body: TemplateInput) => send<Template>(`/api/templates/${id}`, 'PUT', body),
+  deleteTemplate: (id: number) => send<void>(`/api/templates/${id}`, 'DELETE'),
   importFiles: (files: File[]) => {
     const form = new FormData()
     files.forEach((f) => form.append('files', f))

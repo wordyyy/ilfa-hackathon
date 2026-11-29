@@ -34,3 +34,9 @@ export const fullName = (p: { last_name: string; first_name: string }) => `${p.l
 
 export const initials = (p: { last_name: string; first_name: string }) =>
   (p.first_name[0] ?? '') + (p.last_name[0] ?? '')
+
+/** Бэкенд отдаёт время в UTC без зоны — помечаем явно, чтобы браузер показал местное. */
+export const dateTime = (iso: string) =>
+  new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z').toLocaleString('ru-RU', {
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+  })
