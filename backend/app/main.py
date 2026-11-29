@@ -10,7 +10,7 @@ from .auth import current_user, require_admin
 from .db import get_session, init_db
 from .importer import import_files, iter_xls
 from .routes import auth as auth_routes
-from .routes import outreach, patients, queue, stats, templates
+from .routes import outreach, patients, queue, stats, tasks, templates
 
 
 @asynccontextmanager
@@ -23,7 +23,7 @@ app = FastAPI(title="Ильфа CRM", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth_routes.router)
-for module in (patients, stats, queue, templates, outreach):
+for module in (patients, stats, queue, templates, outreach, tasks):
     app.include_router(module.router, dependencies=[Depends(current_user)])
 
 

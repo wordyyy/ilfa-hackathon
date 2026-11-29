@@ -1,11 +1,11 @@
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..db import Communication, Patient, get_session
+from ..db import Communication, Patient, Task, get_session
 from ..profiles import compute_profiles
 from ..segments import SEGMENTS, Profile
 
@@ -17,7 +17,9 @@ def _queue(session: Session) -> list[Profile]:
     cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=RECENT_CONTACT_DAYS)
     contacted = set(session.scalars(select(Communication.patient_id).where(
         Communication.status == "sent", Communication.created_at >= cutoff)))
-    return [p for p in compute_profiles(session).values() if p.segment and p.patient_id not in contacted]
+    snoozed = set(session.scalars(select(Task.patient_id).where(Task.done.is_(False), Task.due_date > date.today())))
+    skip = contacted | snoozed
+    return [p for p in compute_profiles(session).values() if p.segment and p.patient_id not in skip]
 
 
 @router.get("/api/segments")

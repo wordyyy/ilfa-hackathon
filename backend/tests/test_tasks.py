@@ -1,0 +1,39 @@
+from datetime import date, timedelta
+
+import pytest
+
+DOC = "Миловзорова Арина Романовна"
+
+
+@pytest.fixture
+def pid(add_visit):
+    add_visit("Петров Пётр", "2026-09-30", [("Лечение кариеса", DOC, 3000)])
+    return add_visit("Иванов Иван", "2026-08-01", [("Лечение кариеса", DOC, 5000)], comment="Презентация плана")
+
+
+def day(n: int) -> str:
+    return (date.today() + timedelta(days=n)).isoformat()
+
+
+def test_future_task_snoozes_patient(client, pid):
+    assert client.get("/api/queue").json()["total"] == 1
+    r = client.post(f"/api/patients/{pid}/tasks", json={"title": "Перезвонить после отпуска", "due_date": day(10)})
+    assert r.status_code == 201 and r.json()["author"] == "Админ Тестовый"
+    assert client.get("/api/queue").json()["total"] == 0
+    assert client.get("/api/tasks/summary").json()["due"] == 0
+
+
+def test_overdue_task_listed_and_completed(client, pid):
+    tid = client.post(f"/api/patients/{pid}/tasks", json={"title": "Позвонить", "due_date": day(-1)}).json()["id"]
+    open_tasks = client.get("/api/tasks", params={"status": "open"}).json()
+    assert open_tasks[0]["overdue"] is True and open_tasks[0]["patient_name"] == "Иванов Иван"
+    assert client.get("/api/tasks/summary").json()["due"] == 1
+    assert client.get("/api/queue").json()["total"] == 1  # просроченная задача контакт не откладывает
+    assert client.patch(f"/api/tasks/{tid}", json={"done": True}).json()["done"] is True
+    assert client.get("/api/tasks/summary").json()["due"] == 0
+    assert [t["id"] for t in client.get("/api/tasks", params={"status": "done"}).json()] == [tid]
+    assert len(client.get(f"/api/patients/{pid}/tasks").json()) == 1
+
+
+def test_blank_title_rejected(client, pid):
+    assert client.post(f"/api/patients/{pid}/tasks", json={"title": "  ", "due_date": day(1)}).status_code == 422
