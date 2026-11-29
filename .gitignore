@@ -1,0 +1,24 @@
+# Данные клиники в репозиторий не попадают
+data/*
+!data/README.md
+*.rar
+*.xls
+*.xlsx
+*.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# Окружение и редакторы
+.env
+.env.*
+.DS_Store
+.idea/
+.vscode/

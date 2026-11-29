@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import os
+from datetime import date, datetime
+from pathlib import Path
+
+from sqlalchemy import (Date, DateTime, Float, ForeignKey, Integer, String, Text,
+                        UniqueConstraint, create_engine, func)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+
+DEFAULT_DB = Path(__file__).resolve().parents[2] / "data" / "ilfa.db"
+DATABASE_URL = os.environ.get("ILFA_DATABASE_URL", f"sqlite:///{DEFAULT_DB}")
+
+engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False}
+                       if DATABASE_URL.startswith("sqlite") else {})
+SessionLocal = sessionmaker(engine, expire_on_commit=False)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Patient(Base):
+    """Пациент. В выгрузках ФИО (фамилия + имя) уникально определяет человека."""
+    __tablename__ = "patients"
+    __table_args__ = (UniqueConstraint("last_name", "first_name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    last_name: Mapped[str] = mapped_column(String(200))
+    first_name: Mapped[str] = mapped_column(String(200))
+    sex: Mapped[str | None] = mapped_column(String(1))  # M / F / None
+    phone: Mapped[str | None] = mapped_column(String(32))  # в выгрузках нет — заполняет менеджер
+    marketing_consent: Mapped[bool] = mapped_column(default=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    visits: Mapped[list[Visit]] = relationship(back_populates="patient", order_by="Visit.visit_date")
+
+
+class Visit(Base):
+    __tablename__ = "visits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, unique=True)  # «Визит № …» из ИС клиники
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    visit_date: Mapped[date] = mapped_column(Date, index=True)
+    author: Mapped[str | None] = mapped_column(String(200))
+    comment: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(20), default="xls")  # xls / receipt / manual
+    imported_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    patient: Mapped[Patient] = relationship(back_populates="visits")
+    items: Mapped[list[VisitItem]] = relationship(back_populates="visit", cascade="all, delete-orphan")
+
+
+class VisitItem(Base):
+    __tablename__ = "visit_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    visit_id: Mapped[int] = mapped_column(ForeignKey("visits.id", ondelete="CASCADE"), index=True)
+    service: Mapped[str] = mapped_column(String(500), index=True)
+    doctor: Mapped[str | None] = mapped_column(String(200), index=True)
+    qty: Mapped[float] = mapped_column(Float, default=1)
+    price: Mapped[float] = mapped_column(Float, default=0)
+    amount: Mapped[float] = mapped_column(Float, default=0)
+
+    visit: Mapped[Visit] = relationship(back_populates="items")
+
+
+def init_db() -> None:
+    if DATABASE_URL.startswith("sqlite"):
+        DEFAULT_DB.parent.mkdir(parents=True, exist_ok=True)
+    Base.metadata.create_all(engine)
+
+
+def get_session():
+    with SessionLocal() as session:
+        yield session

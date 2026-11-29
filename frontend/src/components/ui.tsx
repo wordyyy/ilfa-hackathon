@@ -1,0 +1,108 @@
+import clsx from 'clsx'
+import type { ReactNode } from 'react'
+import { initials } from '../lib/format'
+
+export function Card({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={clsx('rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]', className)}>
+      {children}
+    </div>
+  )
+}
+
+export function CardHeader({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
+      <div>
+        <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
+        {hint && <p className="mt-0.5 text-[13px] text-slate-500">{hint}</p>}
+      </div>
+      {action}
+    </div>
+  )
+}
+
+export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  )
+}
+
+export function Stat({ label, value, hint, icon }: { label: string; value: string; hint?: string; icon?: ReactNode }) {
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between">
+        <span className="text-[13px] font-medium text-slate-500">{label}</span>
+        {icon && <span className="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-600">{icon}</span>}
+      </div>
+      <div className="tabular mt-3 text-[26px] leading-none font-semibold tracking-tight whitespace-nowrap text-slate-900">{value}</div>
+      {hint && <div className="mt-2 text-[13px] text-slate-500">{hint}</div>}
+    </Card>
+  )
+}
+
+const AVATAR_TONES = [
+  'bg-teal-100 text-teal-800',
+  'bg-sky-100 text-sky-800',
+  'bg-violet-100 text-violet-800',
+  'bg-amber-100 text-amber-800',
+  'bg-rose-100 text-rose-800',
+  'bg-emerald-100 text-emerald-800',
+]
+
+export function Avatar({ p, size = 'md' }: { p: { id: number; last_name: string; first_name: string }; size?: 'md' | 'lg' }) {
+  return (
+    <span
+      className={clsx(
+        'inline-grid shrink-0 place-items-center rounded-full font-semibold',
+        AVATAR_TONES[p.id % AVATAR_TONES.length],
+        size === 'lg' ? 'size-14 text-lg' : 'size-9 text-[13px]',
+      )}
+    >
+      {initials(p)}
+    </span>
+  )
+}
+
+type Tone = 'slate' | 'green' | 'amber' | 'red' | 'brand'
+const BADGE: Record<Tone, string> = {
+  slate: 'bg-slate-100 text-slate-700',
+  green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
+  amber: 'bg-amber-50 text-amber-800 ring-amber-600/20',
+  red: 'bg-rose-50 text-rose-700 ring-rose-600/15',
+  brand: 'bg-brand-50 text-brand-700 ring-brand-600/15',
+}
+
+export function Badge({ tone = 'slate', children }: { tone?: Tone; children: ReactNode }) {
+  return (
+    <span className={clsx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-transparent ring-inset', BADGE[tone])}>
+      {children}
+    </span>
+  )
+}
+
+/** Давность последнего визита — цветом, чтобы менеджер сразу видел «остывающих». */
+export function RecencyBadge({ days }: { days: number }) {
+  if (days <= 60) return <Badge tone="green">активен</Badge>
+  if (days <= 180) return <Badge tone="amber">остывает</Badge>
+  return <Badge tone="red">потерян</Badge>
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={clsx('animate-pulse rounded-lg bg-slate-100', className)} />
+}
+
+export function ErrorBox({ error }: { error: unknown }) {
+  return (
+    <Card className="border-rose-200 bg-rose-50/60 p-5 text-sm text-rose-800">
+      Не удалось загрузить данные: {error instanceof Error ? error.message : String(error)}.
+      <span className="block text-rose-700/80">Проверьте, что бэкенд запущен на :8000.</span>
+    </Card>
+  )
+}

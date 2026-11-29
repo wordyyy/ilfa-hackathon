@@ -1,0 +1,36 @@
+const rub = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 })
+const num = new Intl.NumberFormat('ru-RU')
+const compact = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 })
+
+export const money = (v: number) => rub.format(v)
+export const number = (v: number) => num.format(v)
+export const moneyCompact = (v: number) => `${compact.format(v)} ₽`
+
+export const date = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' г.', '') : '—'
+
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+export const monthLabel = (ym: string) => {
+  const [y, m] = ym.split('-')
+  return `${MONTHS[Number(m) - 1]} ${y.slice(2)}`
+}
+
+export function plural(n: number, one: string, few: string, many: string) {
+  const m10 = n % 10, m100 = n % 100
+  if (m10 === 1 && m100 !== 11) return one
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few
+  return many
+}
+
+export function ago(days: number | null) {
+  if (days === null) return '—'
+  if (days === 0) return 'сегодня'
+  if (days < 31) return `${days} ${plural(days, 'день', 'дня', 'дней')} назад`
+  const months = Math.round(days / 30)
+  return `${months} ${plural(months, 'месяц', 'месяца', 'месяцев')} назад`
+}
+
+export const fullName = (p: { last_name: string; first_name: string }) => `${p.last_name} ${p.first_name}`
+
+export const initials = (p: { last_name: string; first_name: string }) =>
+  (p.first_name[0] ?? '') + (p.last_name[0] ?? '')
