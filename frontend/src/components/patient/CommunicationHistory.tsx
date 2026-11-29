@@ -22,7 +22,7 @@ export function CommunicationHistory({ patientId }: { patientId: number }) {
               <span className="font-medium text-slate-800">{c.template_title ?? 'Своё сообщение'}</span>
               <StatusBadge c={c} />
             </div>
-            <div className="text-xs text-slate-400">{dateTime(c.created_at)} · {c.channel === 'telegram' ? 'Telegram' : 'вручную'}</div>
+            <div className="text-xs text-slate-400">{dateTime(c.created_at)} · {c.channel === 'telegram' ? 'Telegram' : 'вручную'}{c.user_name && ` · ${c.user_name}`}</div>
             <p className="mt-1 line-clamp-3 whitespace-pre-line text-slate-600">{c.text}</p>
           </li>
         ))}

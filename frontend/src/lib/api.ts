@@ -1,5 +1,8 @@
 export type Sex = 'M' | 'F' | null
 
+export class AuthError extends Error {}
+export interface User { id: number; login: string; name: string; role: 'admin' | 'manager'; role_title: string }
+
 export interface PatientRow {
   id: number
   last_name: string
@@ -92,7 +95,7 @@ export interface Communication {
   id: number; patient_id: number; template_id: number | null; template_title: string | null
   segment: string | null; segment_title: string | null; channel: Channel; text: string
   status: 'sent' | 'failed'; error: string | null; created_at: string
-  patient_name?: string; returned?: boolean
+  user_name: string | null; patient_name?: string; returned?: boolean
 }
 export interface Journal { total: number; stats: { sent: number; failed: number; contacted: number; returned: number; conversion: number }; items: Communication[] }
 
@@ -115,7 +118,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     const detail = Array.isArray(body.detail) ? body.detail.map((d: { msg: string }) => d.msg).join('; ') : body.detail
-    throw new Error(detail ?? `Ошибка ${res.status}`)
+    const message = detail ?? `Ошибка ${res.status}`
+    throw res.status === 401 ? new AuthError(message) : new Error(message)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }
@@ -124,6 +128,9 @@ const send = <T>(url: string, method: string, body?: unknown) =>
   request<T>(url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
 
 export const api = {
+  me: () => request<User>('/api/auth/me'),
+  login: (login: string, password: string) => send<User>('/api/auth/login', 'POST', { login, password }),
+  logout: () => send<{ ok: boolean }>('/api/auth/logout', 'POST'),
   summary: () => request<Summary>('/api/stats/summary'),
   meta: () => request<Meta>('/api/meta'),
   patients: (params: Params) => request<PatientList>('/api/patients?' + qs(params)),

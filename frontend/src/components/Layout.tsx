@@ -1,17 +1,26 @@
 import clsx from 'clsx'
-import { FileText, HeartHandshake, History, LayoutDashboard, Upload, Users } from 'lucide-react'
+import { FileText, HeartHandshake, History, LayoutDashboard, LogOut, Upload, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { api } from '../lib/api'
+import { useUser } from '../lib/auth'
 
-const NAV = [
+type NavItem = { to: string; label: string; icon: typeof Users; end?: boolean; adminOnly?: boolean }
+
+const NAV: NavItem[] = [
   { to: '/', label: 'Обзор', icon: LayoutDashboard, end: true },
   { to: '/queue', label: 'Возврат пациентов', icon: HeartHandshake },
   { to: '/patients', label: 'Пациенты', icon: Users },
   { to: '/templates', label: 'Шаблоны', icon: FileText },
   { to: '/journal', label: 'Журнал', icon: History },
-  { to: '/import', label: 'Загрузка данных', icon: Upload },
+  { to: '/import', label: 'Загрузка данных', icon: Upload, adminOnly: true },
 ]
 
 export default function Layout() {
+  const user = useUser()
+  const logout = async () => {
+    await api.logout().catch(() => undefined)
+    window.location.assign('/')
+  }
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white px-4 py-5">
@@ -23,7 +32,7 @@ export default function Layout() {
           </div>
         </div>
         <nav className="flex flex-col gap-0.5">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {NAV.filter((n) => !n.adminOnly || user.role === 'admin').map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -40,8 +49,19 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
-          Данные пациентов хранятся и анализируются локально. Наружу уходит только сообщение, которое менеджер отправил сам.
+        <div className="mt-auto space-y-3">
+          <div className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
+            Данные пациентов хранятся и анализируются локально. Наружу уходит только сообщение, которое менеджер отправил сам.
+          </div>
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 px-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium text-slate-900">{user.name}</div>
+              <div className="text-xs text-slate-500">{user.role_title}</div>
+            </div>
+            <button onClick={logout} title="Выйти" className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <LogOut className="size-4" />
+            </button>
+          </div>
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">

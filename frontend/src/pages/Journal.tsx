@@ -33,7 +33,7 @@ export default function Journal() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs text-slate-500">
-              {['Когда', 'Пациент', 'Повод', 'Шаблон', 'Канал', 'Статус'].map((h) => <th key={h} className="px-5 py-3 font-medium">{h}</th>)}
+              {['Когда', 'Пациент', 'Повод', 'Шаблон', 'Канал', 'Менеджер', 'Статус'].map((h) => <th key={h} className="px-5 py-3 font-medium">{h}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -44,6 +44,7 @@ export default function Journal() {
                 <td className="px-5 py-3 text-slate-600">{c.segment_title ?? '—'}</td>
                 <td className="px-5 py-3 text-slate-600">{c.template_title ?? 'Своё сообщение'}</td>
                 <td className="px-5 py-3 text-slate-600">{c.channel === 'telegram' ? 'Telegram' : 'Вручную'}</td>
+                <td className="px-5 py-3 text-slate-600">{c.user_name ?? '—'}</td>
                 <td className="px-5 py-3"><StatusBadge c={c} /></td>
               </tr>
             ))}
