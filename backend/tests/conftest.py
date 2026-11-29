@@ -11,6 +11,7 @@ from app import db
 from app.auth import upsert_user
 from app.default_templates import seed_templates
 from app.main import app
+from app.routes import auth as auth_routes
 
 
 @pytest.fixture
@@ -29,6 +30,7 @@ def client(session_factory):
         with session_factory() as s:
             yield s
     app.dependency_overrides[db.get_session] = override
+    auth_routes.reset_login_limits()
     with session_factory() as s:
         upsert_user(s, "admin", "Админ Тестовый", "admin", "secret-1")
         upsert_user(s, "manager", "Менеджер Тестовый", "manager", "secret-2")

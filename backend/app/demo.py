@@ -13,11 +13,17 @@ DEMO_NOTE = "Демо-контакт для показа"
 def seed_demo(session: Session, count: int = 30) -> int:
     queue = sorted((p for p in compute_profiles(session).values() if p.segment),
                    key=lambda p: (-p.priority, p.patient_id))
-    for i, prof in enumerate(queue[:count], start=1):
+    filled = 0
+    for prof in queue:
+        if filled >= count:
+            break
         p = session.get(Patient, prof.patient_id)
-        p.phone, p.marketing_consent, p.note = f"{DEMO_PHONE_PREFIX}{i:04d}", True, DEMO_NOTE
+        if p.phone or (p.note and p.note != DEMO_NOTE):
+            continue  # настоящие контакты и заметки менеджера не трогаем
+        filled += 1
+        p.phone, p.marketing_consent, p.note = f"{DEMO_PHONE_PREFIX}{filled:04d}", True, DEMO_NOTE
     session.commit()
-    return min(count, len(queue))
+    return filled
 
 
 def reset_demo(session: Session) -> int:

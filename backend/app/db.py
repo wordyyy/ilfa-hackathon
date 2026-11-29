@@ -142,9 +142,13 @@ def _add_missing_columns() -> None:
                 continue
             existing = {c["name"] for c in insp.get_columns(table.name)}
             for col in table.columns:
-                if col.name not in existing and col.nullable:
-                    conn.exec_driver_sql(
-                        f"ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}")
+                if col.name in existing:
+                    continue
+                if not col.nullable:
+                    raise RuntimeError(f"В таблице {table.name} нет обязательной колонки {col.name}: мини-миграция "
+                                       "добавляет только необязательные. Удалите data/ilfa.db и импортируйте заново.")
+                conn.exec_driver_sql(
+                    f"ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}")
 
 
 def init_db() -> None:

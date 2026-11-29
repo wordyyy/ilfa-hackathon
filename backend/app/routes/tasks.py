@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..auth import current_user, utcnow
+from ..clock import clinic_today
 from ..db import Patient, Task, User, get_session
 
 router = APIRouter()
@@ -32,7 +33,7 @@ def task_dict(t: Task, patient: Patient, author: str | None) -> dict:
     return {
         "id": t.id, "patient_id": t.patient_id, "patient_name": f"{patient.last_name} {patient.first_name}",
         "title": t.title, "due_date": t.due_date, "done": t.done, "done_at": t.done_at, "created_at": t.created_at,
-        "author": author, "overdue": not t.done and t.due_date < date.today(),
+        "author": author, "overdue": not t.done and t.due_date < clinic_today(),
     }
 
 
@@ -51,7 +52,7 @@ def list_tasks(status: Literal["open", "done"] = "open", session: Session = Depe
 
 @router.get("/api/tasks/summary")
 def summary(session: Session = Depends(get_session)):
-    due = session.scalar(select(func.count(Task.id)).where(Task.done.is_(False), Task.due_date <= date.today()))
+    due = session.scalar(select(func.count(Task.id)).where(Task.done.is_(False), Task.due_date <= clinic_today()))
     return {"due": due}
 
 

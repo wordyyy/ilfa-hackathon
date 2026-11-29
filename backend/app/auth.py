@@ -8,7 +8,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .db import AuthSession, User, get_session
@@ -34,11 +34,16 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(check.hex(), digest)
 
 
+# для несуществующего логина проверяем пароль против этого хэша — время ответа не выдаёт, есть ли такой логин
+DUMMY_HASH = hash_password(secrets.token_hex(16))
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def create_session(session: Session, user: User) -> str:
+    session.execute(delete(AuthSession).where(AuthSession.expires_at <= utcnow()))  # чистим истёкшие
     token = secrets.token_urlsafe(32)
     session.add(AuthSession(token=token, user_id=user.id, expires_at=utcnow() + timedelta(days=SESSION_DAYS)))
     session.commit()
@@ -69,8 +74,20 @@ def upsert_user(session: Session, login: str, name: str, role: str, password: st
     user = session.scalar(select(User).where(User.login == login)) or User(login=login)
     user.name, user.role, user.password_hash, user.active = name, role, hash_password(password), True
     session.add(user)
+    session.flush()
+    session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))  # смена пароля завершает все сессии
     session.commit()
     return user
+
+
+def disable_user(session: Session, login: str) -> bool:
+    user = session.scalar(select(User).where(User.login == login.strip().lower()))
+    if user is None:
+        return False
+    user.active = False
+    session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    session.commit()
+    return True
 
 
 def user_dict(u: User) -> dict:

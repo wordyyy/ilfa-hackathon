@@ -1,4 +1,5 @@
 from collections import defaultdict
+from datetime import timedelta
 from statistics import mean
 
 from fastapi import APIRouter, Depends
@@ -24,13 +25,17 @@ def economics(session: Session = Depends(get_session)):
         checks = [p.ltv / p.paid_visits for p in by_segment[code] if p.paid_visits]
         return round(mean(checks), 2) if checks else 0.0
 
+    today = as_of(session)
     month = func.strftime("%Y-%m", Visit.visit_date)
-    last_months = session.execute(
-        select(month, func.coalesce(func.sum(VisitItem.amount), 0))
-        .outerjoin(VisitItem, VisitItem.visit_id == Visit.id)
-        .group_by(month).order_by(month.desc()).limit(3)).all()
+    # месяц последней даты берём, только если он закончился — иначе неполный месяц занизит базу
+    month_closed = (today + timedelta(days=1)).month != today.month
+    stmt = (select(month, func.coalesce(func.sum(VisitItem.amount), 0))
+            .outerjoin(VisitItem, VisitItem.visit_id == Visit.id))
+    if not month_closed:
+        stmt = stmt.where(month < today.strftime("%Y-%m"))
+    last_months = session.execute(stmt.group_by(month).order_by(month.desc()).limit(3)).all()
     return {
-        "as_of": as_of(session),
+        "as_of": today,
         "monthly_revenue": round(mean(r for _, r in last_months), 2) if last_months else 0,
         "segments": [{"code": s.code, "title": s.title, "count": len(by_segment[s.code]),
                       "avg_check": avg_check(s.code), "conversion": s.conversion} for s in SEGMENTS.values()],
