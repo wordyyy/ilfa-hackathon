@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { StatusBadge } from '../components/patient/CommunicationHistory'
 import { Card, ErrorBox, PageHeader, Pager, Skeleton, Stat } from '../components/ui'
 import { api } from '../lib/api'
-import { dateTime, number } from '../lib/format'
+import { dateTime, number, percent } from '../lib/format'
 
 const PAGE = 25
 
@@ -26,7 +26,7 @@ export default function Journal() {
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Отправлено" value={number(stats.sent)} hint={`${number(stats.contacted)} пациентам`} />
         <Stat label="Вернулись" value={number(stats.returned)} hint="пациентов с визитом после сообщения" />
-        <Stat label="Конверсия" value={`${(stats.conversion * 100).toFixed(1).replace('.', ',')} %`} />
+        <Stat label="Конверсия" value={percent(stats.conversion, 1)} />
         <Stat label="Ошибки отправки" value={number(stats.failed)} />
       </div>
       <Card className="overflow-x-auto">

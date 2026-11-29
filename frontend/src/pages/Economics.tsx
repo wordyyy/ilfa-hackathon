@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardHeader, ErrorBox, Field, inputClass, PageHeader, Skeleton, Stat } from '../components/ui'
 import { api, type Economics as EconomicsData } from '../lib/api'
-import { money, moneyCompact, number } from '../lib/format'
+import { money, moneyCompact, number, percent } from '../lib/format'
 
 export default function Economics() {
   const { data, error } = useQuery({ queryKey: ['economics'], queryFn: api.economics })
@@ -41,10 +41,10 @@ function EconomicsView({ data }: { data: EconomicsData }) {
       <PageHeader title="Экономика возврата"
         subtitle="Сколько принесёт одна волна контактов по текущей базе. Конверсии — допущения, их можно двигать" />
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="Ожидаемая выручка" value={moneyCompact(revenue)} hint={`+${uplift}% к среднему месяцу`} icon={<TrendingUp className="size-4" />} />
+        <Stat label="Ожидаемая выручка" value={moneyCompact(revenue)} hint={`+${percent(uplift / 100)} к среднему месяцу`} icon={<TrendingUp className="size-4" />} />
         <Stat label="Вернутся пациентов" value={number(returned)} hint={`из ${number(patients)} в сегментах`} icon={<Users className="size-4" />} />
         <Stat label="Затраты на волну" value={moneyCompact(cost)} hint="время администраторов и сервис" icon={<Wallet className="size-4" />} />
-        <Stat label="Окупаемость (ROI)" value={`×${roi.toFixed(1).replace('.', ',')}`} hint={`прибыль ${moneyCompact(profit)} при марже ${margin}%`} icon={<Calculator className="size-4" />} />
+        <Stat label="Окупаемость (ROI)" value={`×${roi.toFixed(1).replace('.', ',')}`} hint={`прибыль ${moneyCompact(profit)} при марже ${percent(margin / 100)}`} icon={<Calculator className="size-4" />} />
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -71,7 +71,7 @@ function EconomicsView({ data }: { data: EconomicsData }) {
                     <div className="flex items-center gap-2">
                       <input type="range" min={0} max={0.6} step={0.01} value={r.rate} aria-label={`Конверсия: ${r.title}`}
                         onChange={(e) => setConv((c) => ({ ...c, [r.code]: Number(e.target.value) }))} className="w-24 accent-brand-600" />
-                      <span className="tabular w-9 text-right text-slate-700">{Math.round(r.rate * 100)}%</span>
+                      <span className="tabular w-11 text-right text-slate-700">{percent(r.rate)}</span>
                     </div>
                   </td>
                   <td className="tabular px-3 py-2.5 text-right text-slate-600">{number(r.returned)}</td>

@@ -16,18 +16,20 @@ const preview = (body: string) => body.replace(/\{([^{}]+)\}/g, (m, k: string) =
 export default function Templates() {
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta })
   const list = useQuery({ queryKey: ['templates'], queryFn: api.templates })
+  const canEdit = useUser().role === 'admin'
   // выбранный шаблон живёт в адресе (?id=12) — на него можно дать ссылку
   const [params, setParams] = useSearchParams()
   const raw = params.get('id')
-  const selected: number | 'new' | null = raw === 'new' ? 'new' : raw && Number.isFinite(Number(raw)) ? Number(raw) : null
+  const requested: number | 'new' | null = raw === 'new' ? 'new' : raw && Number.isFinite(Number(raw)) ? Number(raw) : null
   const setSelected = (v: number | 'new' | null) => setParams(v === null ? {} : { id: String(v) })
-  const canEdit = useUser().role === 'admin'
 
   if (meta.error || list.error) return <ErrorBox error={meta.error ?? list.error} />
   if (!meta.data || !list.data) return <Skeleton className="h-96" />
 
   const templates = list.data
-  const editing = selected === 'new' ? null : templates.find((t) => t.id === selected)
+  const editing = typeof requested === 'number' ? templates.find((t) => t.id === requested) : undefined
+  // устаревшая ссылка на удалённый шаблон или ?id=new у менеджера — показываем заглушку, а не пустую форму
+  const selected = requested === 'new' ? (canEdit ? 'new' : null) : editing ? editing.id : null
   const audience = (code: string) => meta.data.audiences.find((a) => a.code === code)?.title ?? code
 
   return (

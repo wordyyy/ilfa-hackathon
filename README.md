@@ -20,7 +20,7 @@ CRM для сети стоматологических клиник «Ильфа
 
 ## Посмотреть за три команды
 
-Нужен Docker и архив выгрузок `anonymized.rar` (в репозиторий не входит). Команды для macOS и Linux; для Windows — см. [распаковку данных](data/README.md).
+Нужен Docker и архив выгрузок `anonymized.rar` (в репозиторий не входит). Команды для macOS; на Linux архив распаковывается `unar` или `7z`, на Windows — см. [распаковку данных](data/README.md).
 
 ```bash
 mkdir -p data/raw && tar -xf /путь/к/anonymized.rar -C data/raw

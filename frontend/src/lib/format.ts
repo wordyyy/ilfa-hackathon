@@ -40,3 +40,7 @@ export const dateTime = (iso: string) =>
   new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z').toLocaleString('ru-RU', {
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   })
+
+/** Процент по-русски: десятичная запятая и неразрывный пробел перед знаком. */
+export const percent = (fraction: number, digits = 0) =>
+  `${(fraction * 100).toFixed(digits).replace('.', ',')}\u00a0%`
