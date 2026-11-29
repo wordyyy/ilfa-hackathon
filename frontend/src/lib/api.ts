@@ -147,6 +147,7 @@ export const api = {
     send<PatientCard>(`/api/patients/${id}`, 'PATCH', body),
   segments: () => request<Segments>('/api/segments'),
   queue: (params: Params) => request<QueuePage>('/api/queue?' + qs(params)),
+  queueExportUrl: (segment: string | null) => '/api/queue/export' + (segment ? `?segment=${encodeURIComponent(segment)}` : ''),
   recommendations: (id: number) => request<Recommendations>(`/api/patients/${id}/recommendations`),
   patientCommunications: (id: number) => request<Communication[]>(`/api/patients/${id}/communications`),
   sendCommunication: (id: number, body: { template_id: number | null; segment: string | null; channel: Channel; text: string }) =>

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Baby, PhoneOff } from 'lucide-react'
+import { Baby, Download, PhoneOff } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, Badge, Card, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
@@ -31,6 +31,12 @@ export default function Queue() {
         subtitle={segments.data
           ? `${number(segments.data.total)} ${plural(segments.data.total, 'пациент ждёт', 'пациента ждут', 'пациентов ждут')} контакта · самые важные сверху`
           : ' '}
+        action={
+          <a href={api.queueExportUrl(segment)} download
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <Download className="size-4" /> Скачать Excel
+          </a>
+        }
       />
       {error ? <ErrorBox error={error} /> : (
         <>
