@@ -4,7 +4,8 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import telegram
-from ..db import Communication, Template, get_session
+from ..auth import require_admin
+from ..db import Communication, Template, User, get_session
 from ..messages import PLACEHOLDERS
 from ..recommender import AUDIENCES
 from ..segments import SEGMENTS
@@ -55,7 +56,7 @@ def list_templates(session: Session = Depends(get_session)):
 
 
 @router.post("/api/templates", status_code=201)
-def create_template(body: TemplateIn, session: Session = Depends(get_session)):
+def create_template(body: TemplateIn, session: Session = Depends(get_session), _: User = Depends(require_admin)):
     t = Template(**body.model_dump())
     session.add(t)
     session.commit()
@@ -70,7 +71,8 @@ def _get(session: Session, template_id: int) -> Template:
 
 
 @router.put("/api/templates/{template_id}")
-def update_template(template_id: int, body: TemplateIn, session: Session = Depends(get_session)):
+def update_template(template_id: int, body: TemplateIn, session: Session = Depends(get_session),
+                    _: User = Depends(require_admin)):
     t = _get(session, template_id)
     for k, v in body.model_dump().items():
         setattr(t, k, v)
@@ -79,7 +81,7 @@ def update_template(template_id: int, body: TemplateIn, session: Session = Depen
 
 
 @router.delete("/api/templates/{template_id}", status_code=204)
-def delete_template(template_id: int, session: Session = Depends(get_session)):
+def delete_template(template_id: int, session: Session = Depends(get_session), _: User = Depends(require_admin)):
     t = _get(session, template_id)
     session.execute(update(Communication).where(Communication.template_id == template_id).values(template_id=None))
     session.delete(t)

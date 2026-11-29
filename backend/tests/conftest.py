@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import db
+from app.auth import upsert_user
 from app.default_templates import seed_templates
 from app.main import app
 
@@ -28,8 +29,25 @@ def client(session_factory):
         with session_factory() as s:
             yield s
     app.dependency_overrides[db.get_session] = override
-    yield TestClient(app)
+    with session_factory() as s:
+        upsert_user(s, "admin", "Админ Тестовый", "admin", "secret-1")
+        upsert_user(s, "manager", "Менеджер Тестовый", "manager", "secret-2")
+    c = TestClient(app)
+    assert c.post("/api/auth/login", json={"login": "admin", "password": "secret-1"}).status_code == 200
+    yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def anon(client):
+    return TestClient(app)
+
+
+@pytest.fixture
+def manager_client(client):
+    c = TestClient(app)
+    assert c.post("/api/auth/login", json={"login": "manager", "password": "secret-2"}).status_code == 200
+    return c
 
 
 @pytest.fixture

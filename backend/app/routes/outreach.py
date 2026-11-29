@@ -7,7 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import telegram
-from ..db import Communication, Patient, Template, Visit, get_session
+from ..auth import current_user
+from ..db import Communication, Patient, Template, User, Visit, get_session
 from ..messages import context_for, render
 from ..profiles import compute_profiles
 from ..recommender import features_of, recommend
@@ -28,11 +29,12 @@ def _local_date(utc_naive: datetime) -> date:
     return utc_naive.replace(tzinfo=timezone.utc).astimezone().date()
 
 
-def comm_dict(c: Communication, template_title: str | None) -> dict:
+def comm_dict(c: Communication, template_title: str | None, user_name: str | None = None) -> dict:
     return {
         "id": c.id, "patient_id": c.patient_id, "template_id": c.template_id, "template_title": template_title,
         "segment": c.segment, "segment_title": SEGMENTS[c.segment].title if c.segment in SEGMENTS else None,
         "channel": c.channel, "text": c.text, "status": c.status, "error": c.error, "created_at": c.created_at,
+        "user_name": user_name,
     }
 
 
@@ -73,7 +75,8 @@ class CommunicationIn(BaseModel):
 
 
 @router.post("/api/patients/{patient_id}/communications", status_code=201)
-def create_communication(patient_id: int, body: CommunicationIn, session: Session = Depends(get_session)):
+def create_communication(patient_id: int, body: CommunicationIn, session: Session = Depends(get_session),
+                         user: User = Depends(current_user)):
     patient = _patient(session, patient_id)
     template = session.get(Template, body.template_id) if body.template_id else None
     if body.template_id and template is None:
@@ -89,21 +92,23 @@ def create_communication(patient_id: int, body: CommunicationIn, session: Sessio
         except telegram.TelegramError as e:
             status, error = "failed", str(e)
     c = Communication(patient_id=patient_id, template_id=body.template_id, segment=body.segment,
-                      channel=body.channel, text=body.text, status=status, error=error)
+                      channel=body.channel, text=body.text, status=status, error=error, user_id=user.id)
     session.add(c)
     session.commit()
     session.refresh(c)
-    return comm_dict(c, template.title if template else None)
+    return comm_dict(c, template.title if template else None, user.name)
 
 
 @router.get("/api/patients/{patient_id}/communications")
 def patient_communications(patient_id: int, session: Session = Depends(get_session)):
     _patient(session, patient_id)
     rows = session.execute(
-        select(Communication, Template.title).outerjoin(Template, Template.id == Communication.template_id)
+        select(Communication, Template.title, User.name)
+        .outerjoin(Template, Template.id == Communication.template_id)
+        .outerjoin(User, User.id == Communication.user_id)
         .where(Communication.patient_id == patient_id)
         .order_by(Communication.created_at.desc(), Communication.id.desc())).all()
-    return [comm_dict(c, title) for c, title in rows]
+    return [comm_dict(c, title, user_name) for c, title, user_name in rows]
 
 
 @router.get("/api/communications")
@@ -121,15 +126,17 @@ def journal(limit: int = Query(50, le=200), offset: int = 0, session: Session = 
     contacted = {c.patient_id for c in sent}
     came_back = len({c.patient_id for c in sent if returned(c)})
     rows = session.execute(
-        select(Communication, Patient, Template.title)
+        select(Communication, Patient, Template.title, User.name)
         .join(Patient, Patient.id == Communication.patient_id)
         .outerjoin(Template, Template.id == Communication.template_id)
+        .outerjoin(User, User.id == Communication.user_id)
         .order_by(Communication.created_at.desc(), Communication.id.desc()).limit(limit).offset(offset)).all()
     return {
         "total": len(every),
         "stats": {"sent": len(sent), "failed": len(every) - len(sent), "returned": came_back,
                   "contacted": len(contacted),
                   "conversion": round(came_back / len(contacted), 3) if contacted else 0},
-        "items": [comm_dict(c, title) | {"patient_name": f"{p.last_name} {p.first_name}", "returned": returned(c)}
-                  for c, p, title in rows],
+        "items": [comm_dict(c, title, user_name) | {"patient_name": f"{p.last_name} {p.first_name}",
+                                                     "returned": returned(c)}
+                  for c, p, title, user_name in rows],
     }

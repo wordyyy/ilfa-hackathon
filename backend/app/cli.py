@@ -1,22 +1,22 @@
-"""Загрузка выгрузки из папки или архива: `uv run python -m app.cli import ../data/raw`."""
+"""Команды обслуживания: импорт выгрузок, пользователи.
+
+  uv run python -m app.cli import ../data/raw
+  uv run python -m app.cli user <логин> "<Имя>" --role admin|manager   (пароль спросит или возьмёт из ILFA_PASSWORD)
+"""
 
 import argparse
+import getpass
+import os
+import sys
 import time
 from pathlib import Path
 
+from .auth import ROLES, upsert_user
 from .db import SessionLocal, init_db
 from .importer import import_files, iter_dir, iter_xls
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(prog="app.cli")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    imp = sub.add_parser("import", help="загрузить .xls / .zip из папки или файла")
-    imp.add_argument("path", type=Path)
-    args = ap.parse_args()
-
-    init_db()
-    path: Path = args.path
+def _import(path: Path) -> None:
     files = iter_dir(path) if path.is_dir() else iter_xls(path.name, path.read_bytes())
     t = time.time()
     with SessionLocal() as session:
@@ -26,6 +26,29 @@ def main() -> None:
           f"({time.time() - t:.1f} с)")
     for e in report.errors[:20]:
         print(" ", e["file"], "—", e["error"])
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="app.cli")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    imp = sub.add_parser("import", help="загрузить .xls / .zip из папки или файла")
+    imp.add_argument("path", type=Path)
+    usr = sub.add_parser("user", help="создать пользователя или сменить ему пароль")
+    usr.add_argument("login")
+    usr.add_argument("name")
+    usr.add_argument("--role", choices=sorted(ROLES), default="manager")
+    args = ap.parse_args()
+
+    init_db()
+    if args.cmd == "import":
+        _import(args.path)
+    elif args.cmd == "user":
+        password = os.environ.get("ILFA_PASSWORD") or getpass.getpass("Пароль: ")
+        if len(password) < 6:
+            sys.exit("Пароль должен быть не короче 6 символов")
+        with SessionLocal() as session:
+            u = upsert_user(session, args.login, args.name, args.role, password)
+        print(f"Пользователь {u.login} ({ROLES[u.role]}) сохранён")
 
 
 if __name__ == "__main__":

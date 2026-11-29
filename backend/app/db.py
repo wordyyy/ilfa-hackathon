@@ -67,6 +67,42 @@ class VisitItem(Base):
     visit: Mapped[Visit] = relationship(back_populates="items")
 
 
+class User(Base):
+    """Сотрудник клиники: admin — шаблоны и загрузка данных, manager — работа с пациентами."""
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    login: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(16), default="manager")
+    password_hash: Mapped[str] = mapped_column(String(256))
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class AuthSession(Base):
+    __tablename__ = "auth_sessions"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Task(Base):
+    """Задача менеджера по пациенту: перезвонить, напомнить. Будущая дата откладывает контакт."""
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(300))
+    due_date: Mapped[date] = mapped_column(Date, index=True)
+    done: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class Template(Base):
     """Шаблон сообщения. Тексты пишут люди, модель только выбирает подходящий."""
     __tablename__ = "templates"
@@ -93,7 +129,22 @@ class Communication(Base):
     text: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16))  # sent / failed
     error: Mapped[str | None] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # кто отправил
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
+
+
+def _add_missing_columns() -> None:
+    """Мини-миграция SQLite: новые nullable-колонки в уже существующих таблицах."""
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            existing = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in existing and col.nullable:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}")
 
 
 def init_db() -> None:
@@ -101,6 +152,7 @@ def init_db() -> None:
         DEFAULT_DB.parent.mkdir(parents=True, exist_ok=True)
     fresh = not inspect(engine).has_table("templates")
     Base.metadata.create_all(engine)
+    _add_missing_columns()
     if fresh:  # только при первом создании: удалённые командой шаблоны не возвращаются после перезапуска
         from .default_templates import seed_templates
         with SessionLocal() as session:

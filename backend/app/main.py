@@ -6,8 +6,10 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
+from .auth import current_user, require_admin
 from .db import get_session, init_db
 from .importer import import_files, iter_xls
+from .routes import auth as auth_routes
 from .routes import outreach, patients, queue, stats, templates
 
 
@@ -20,8 +22,9 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Ильфа CRM", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth_routes.router)
 for module in (patients, stats, queue, templates, outreach):
-    app.include_router(module.router)
+    app.include_router(module.router, dependencies=[Depends(current_user)])
 
 
 @app.get("/api/health")
@@ -29,7 +32,7 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/api/import")
+@app.post("/api/import", dependencies=[Depends(require_admin)])
 async def upload(files: list[UploadFile], session: Session = Depends(get_session)):
     """Принимает .xls-карточки визитов и/или zip-архивы с ними."""
     payload = []
