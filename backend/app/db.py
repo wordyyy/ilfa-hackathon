@@ -67,10 +67,42 @@ class VisitItem(Base):
     visit: Mapped[Visit] = relationship(back_populates="items")
 
 
+class Template(Base):
+    """Шаблон сообщения. Тексты пишут люди, модель только выбирает подходящий."""
+    __tablename__ = "templates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str | None] = mapped_column(String(64), unique=True)  # у стартовых шаблонов
+    title: Mapped[str] = mapped_column(String(200))
+    segment: Mapped[str] = mapped_column(String(32), index=True)
+    audience: Mapped[str] = mapped_column(String(16), default="any")
+    body: Mapped[str] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class Communication(Base):
+    """Запись журнала: кому, каким шаблоном и по какому каналу написали."""
+    __tablename__ = "communications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    template_id: Mapped[int | None] = mapped_column(ForeignKey("templates.id", ondelete="SET NULL"))
+    segment: Mapped[str | None] = mapped_column(String(32))
+    channel: Mapped[str] = mapped_column(String(16))  # manual / telegram
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))  # sent / failed
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
+
+
 def init_db() -> None:
     if DATABASE_URL.startswith("sqlite"):
         DEFAULT_DB.parent.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(engine)
+    from .default_templates import seed_templates
+    with SessionLocal() as session:
+        seed_templates(session)
 
 
 def get_session():
