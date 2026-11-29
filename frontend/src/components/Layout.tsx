@@ -1,11 +1,13 @@
 import clsx from 'clsx'
-import { LayoutDashboard, MessageSquareHeart, Upload, Users } from 'lucide-react'
+import { FileText, HeartHandshake, History, LayoutDashboard, Upload, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 const NAV = [
   { to: '/', label: 'Обзор', icon: LayoutDashboard, end: true },
+  { to: '/queue', label: 'Возврат пациентов', icon: HeartHandshake },
   { to: '/patients', label: 'Пациенты', icon: Users },
-  { to: '/campaigns', label: 'Возврат пациентов', icon: MessageSquareHeart },
+  { to: '/templates', label: 'Шаблоны', icon: FileText },
+  { to: '/journal', label: 'Журнал', icon: History },
   { to: '/import', label: 'Загрузка данных', icon: Upload },
 ]
 
