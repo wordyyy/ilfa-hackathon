@@ -44,3 +44,10 @@ export const dateTime = (iso: string) =>
 /** Процент по-русски: десятичная запятая и неразрывный пробел перед знаком. */
 export const percent = (fraction: number, digits = 0) =>
   `${(fraction * 100).toFixed(digits).replace('.', ',')}\u00a0%`
+
+/** Дата через n дней в местном времени, в формате YYYY-MM-DD для полей и API. */
+export const inDays = (n: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return d.toLocaleDateString('sv-SE')
+}

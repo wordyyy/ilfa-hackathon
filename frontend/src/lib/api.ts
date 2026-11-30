@@ -95,9 +95,12 @@ export interface Communication {
   id: number; patient_id: number; template_id: number | null; template_title: string | null
   segment: string | null; segment_title: string | null; channel: Channel; text: string
   status: 'sent' | 'failed'; error: string | null; created_at: string
-  user_name: string | null; patient_name?: string; returned?: boolean
+  user_name: string | null; user_id: number | null; patient_name?: string; returned?: boolean
+  outcome: Outcome | null; outcome_at: string | null; duplicate?: boolean
 }
-export interface Journal { total: number; stats: { sent: number; failed: number; contacted: number; returned: number; conversion: number }; items: Communication[] }
+export type Outcome = 'no_answer' | 'callback' | 'booked' | 'declined'
+export const OUTCOMES: Record<Outcome, string> = { no_answer: 'Не дозвонился', callback: 'Перезвонить', booked: 'Записался', declined: 'Отказался' }
+export interface Journal { total: number; stats: { sent: number; failed: number; contacted: number; returned: number; booked: number; conversion: number }; items: Communication[] }
 
 export interface Template { id: number; code: string | null; title: string; segment: string; audience: string; body: string; active: boolean }
 export type TemplateInput = Omit<Template, 'id' | 'code'>
@@ -116,6 +119,9 @@ export interface Task {
 
 /** Что обновить после изменения задачи: списки задач, счётчик, очередь (задача может отложить контакт). */
 export const TASK_KEYS = ['tasks', 'task-summary', 'patient-tasks', 'queue', 'segments']
+
+/** Что обновить после отметки отправки или итога контакта: историю, журнал, очередь и задачи. */
+export const CONTACT_KEYS = [...TASK_KEYS, 'communications', 'journal', 'next']
 
 export interface EconomicsSegment { code: string; title: string; count: number; avg_check: number; conversion: number }
 export interface EconomicsAssumptions { minutes_per_contact: number; hourly_cost: number; fixed_cost: number; margin: number }
@@ -156,6 +162,10 @@ export const api = {
   patientCommunications: (id: number) => request<Communication[]>(`/api/patients/${id}/communications`),
   sendCommunication: (id: number, body: { template_id: number | null; segment: string | null; channel: Channel; text: string }) =>
     send<Communication>(`/api/patients/${id}/communications`, 'POST', body),
+  undoCommunication: (id: number) => send<void>(`/api/communications/${id}`, 'DELETE'),
+  setOutcome: (id: number, outcome: Outcome, callback_date?: string) =>
+    send<Communication>(`/api/communications/${id}/outcome`, 'PUT', { outcome, callback_date }),
+  nextPatient: (params: Params) => request<{ patient_id: number | null }>('/api/queue/next?' + qs(params)),
   journal: (params: Params) => request<Journal>('/api/communications?' + qs(params)),
   templates: () => request<Template[]>('/api/templates'),
   createTemplate: (body: TemplateInput) => send<Template>('/api/templates', 'POST', body),

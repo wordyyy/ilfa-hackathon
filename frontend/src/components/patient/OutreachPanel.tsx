@@ -1,9 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { CircleCheck, Copy, Send, Sparkles, TriangleAlert } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, ChevronDown, Copy, Send, Sparkles, TriangleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type Channel, type PatientCard } from '../../lib/api'
+import { api, CONTACT_KEYS, type Channel, type PatientCard } from '../../lib/api'
+
+import { useToast } from '../../lib/toast'
+import { Button, Card, Skeleton } from '../ui'
+import { NextPatient } from './NextPatient'
+import { Outcome } from './Outcome'
 
 async function copyText(text: string) {
   try {
@@ -29,20 +34,28 @@ async function copyText(text: string) {
     focused?.focus()  // возвращаем фокус туда, где работал менеджер
   }
 }
-import { Button, Card, Skeleton } from '../ui'
 
 export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const qc = useQueryClient()
+  const toast = useToast()
   const recs = useQuery({ queryKey: ['recommendations', patient.id], queryFn: () => api.recommendations(patient.id) })
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta })
   const [active, setActive] = useState(0)
   const [text, setText] = useState('')
   const [channel, setChannel] = useState<Channel>('manual')
+  const [showOthers, setShowOthers] = useState(false)
   const current = recs.data?.recommendations[active]
+  const refresh = () => CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- правки менеджера не затираем при обновлении данных
   useEffect(() => { setText(current?.text ?? '') }, [current?.template_id])
 
+  const undo = useMutation({
+    mutationFn: (id: number) => api.undoCommunication(id),
+    onSuccess: () => { send.reset(); refresh(); toast('Отметка отменена') },
+    onError: (e) => toast(e.message),
+  })
+  const inFlight = useRef(false)  // второй клик до перерисовки (кнопка ещё не заблокирована) не должен дать вторую отметку
   const send = useMutation({
     mutationFn: async () => {
       const copied = channel === 'manual' ? await copyText(text) : true
@@ -51,17 +64,23 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
       })
       return { ...result, copied }
     },
-    onSuccess: () => {
-      for (const key of [['communications', patient.id], ['queue'], ['segments'], ['journal']]) {
-        qc.invalidateQueries({ queryKey: key })
-      }
+    onSettled: () => { inFlight.current = false },
+    onSuccess: (c) => {
+      refresh()
+      if (c.duplicate) { toast('Эта отправка уже отмечена'); return }
+      if (c.status !== 'sent') return
+      const what = channel === 'manual' ? (c.copied ? 'Текст скопирован, отправка отмечена' : 'Отправка отмечена') : 'Сообщение отправлено'
+      toast(what, { action: { label: 'Отменить', run: () => undo.mutate(c.id) } })
     },
   })
-
-  const choose = (i: number) => { setActive(i); send.reset() }
+  const changed = () => { if (send.data) send.reset() }  // новая правка — новая отправка
+  const choose = (i: number) => { setActive(i); changed() }
   const blocker = !patient.marketing_consent
     ? 'Нет согласия пациента на сообщения — отметьте его в контактах ниже.'
     : channel === 'manual' && !patient.phone ? 'Телефон не указан — добавьте его в контактах ниже.' : null
+  const sent = send.data?.status === 'sent' ? send.data : null
+  const recommendations = recs.data?.recommendations ?? []
+  const others = recommendations.map((r, i) => ({ r, i })).filter(({ i }) => i !== 0)
 
   return (
     <Card className="overflow-hidden">
@@ -83,26 +102,43 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                 </li>
               ))}
             </ul>
-            {recs.data.recommendations.length === 0 ? (
+            {recommendations.length === 0 ? (
               <p className="rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">
                 Нет подходящего шаблона. <Link to="/templates" className="font-medium underline">Добавьте его</Link> для этого повода.
               </p>
             ) : (
               <>
-                <div className="flex flex-wrap gap-1.5">
-                  {recs.data.recommendations.map((r, i) => (
-                    <button key={r.template_id} onClick={() => choose(i)}
-                      className={clsx('rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                        i === active ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-600/20' : 'text-stone-500 hover:bg-stone-50')}>
-                      {r.title} · {Math.round(r.score * 100)}%
-                    </button>
-                  ))}
+                <div className="rounded-xl bg-brand-50/60 px-3 py-2.5">
+                  <div className="text-[13px] font-medium text-stone-900">
+                    {active === 0 ? 'Рекомендуем' : 'Выбран'}: {current?.title}
+                  </div>
+                  {current?.reason && <div className="mt-0.5 text-xs text-stone-500">{current.reason}</div>}
                 </div>
-                <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8}
+                {others.length > 0 && (
+                  <div>
+                    <button type="button" onClick={() => setShowOthers(!showOthers)} aria-expanded={showOthers}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-stone-500 hover:text-stone-800">
+                      Другие шаблоны · {others.length}
+                      <ChevronDown className={clsx('size-3.5 transition-transform', showOthers && 'rotate-180')} />
+                    </button>
+                    {showOthers && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {[{ r: recommendations[0], i: 0 }, ...others].map(({ r, i }) => (
+                          <button key={r.template_id} onClick={() => choose(i)} title={`Совпадение с пациентом: ${Math.round(r.score * 100)} %`}
+                            className={clsx('rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+                              i === active ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-600/20' : 'text-stone-500 hover:bg-stone-50')}>
+                            {r.title}{i === 0 && ' (рекомендуем)'}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <textarea value={text} onChange={(e) => { setText(e.target.value); changed() }} rows={8} aria-label="Текст сообщения"
                   className="w-full resize-y rounded-xl border border-stone-200 p-3 text-[13px] leading-relaxed text-stone-800 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10" />
                 <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-xs font-medium">
                   {(['manual', 'telegram'] as const).map((c) => (
-                    <button key={c} onClick={() => { setChannel(c); send.reset() }}
+                    <button key={c} onClick={() => { setChannel(c); changed() }}
                       disabled={c === 'telegram' && !meta.data?.telegram}
                       title={c === 'telegram' && !meta.data?.telegram ? 'Задайте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID на бэкенде' : undefined}
                       className={clsx('rounded-lg py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40',
@@ -114,19 +150,21 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                 {blocker && (
                   <p className="flex gap-2 text-xs text-amber-700"><TriangleAlert className="size-4 shrink-0" /> {blocker}</p>
                 )}
-                <Button className="w-full" disabled={!text.trim() || !!blocker || send.isPending} onClick={() => send.mutate()}>
-                  {channel === 'manual' ? <><Copy className="size-4" /> Скопировать и отметить отправку</> : <><Send className="size-4" /> Отправить</>}
+                <Button className="w-full" disabled={!text.trim() || !!blocker || send.isPending || !!sent} onClick={() => { if (inFlight.current) return; inFlight.current = true; send.mutate() }}>
+                  {sent ? <><Check className="size-4" /> Отмечено</>
+                    : channel === 'manual' ? <><Copy className="size-4" /> Скопировать и отметить отправку</> : <><Send className="size-4" /> Отправить</>}
                 </Button>
-                {send.data?.status === 'sent' && (
-                  <p className="flex items-center gap-2 text-[13px] text-emerald-700">
-                    <CircleCheck className="size-4" /> {channel === 'manual' && send.data.copied ? 'Текст скопирован, отправка записана в журнал' : 'Записано в журнал'}
-                  </p>
-                )}
-                {send.data?.status === 'sent' && !send.data.copied && (
+                {sent && channel === 'manual' && !sent.copied && (
                   <p className="text-[13px] text-amber-700">Скопировать автоматически не удалось — выделите текст выше и скопируйте вручную.</p>
                 )}
                 {(send.data?.status === 'failed' || send.error) && (
                   <p className="text-[13px] text-rose-700">{send.data?.error ?? send.error?.message}</p>
+                )}
+                {sent && (
+                  <div className="space-y-3 border-t border-stone-100 pt-4">
+                    <Outcome comm={sent} />
+                    <NextPatient patientId={patient.id} variant="button" />
+                  </div>
                 )}
               </>
             )}

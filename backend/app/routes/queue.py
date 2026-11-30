@@ -16,12 +16,18 @@ from ..segments import SEGMENTS, Profile
 
 router = APIRouter()
 RECENT_CONTACT_DAYS = 30
+# После итога «записался» пациент ждёт визита, после «отказался» его не беспокоят полгода
+OUTCOME_PAUSE_DAYS = {"booked": 60, "declined": 180}
 
 
 def _queue(session: Session) -> list[Profile]:
-    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=RECENT_CONTACT_DAYS)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     contacted = set(session.scalars(select(Communication.patient_id).where(
-        Communication.status == "sent", Communication.created_at >= cutoff)))
+        Communication.status == "sent", Communication.created_at >= now - timedelta(days=RECENT_CONTACT_DAYS))))
+    for outcome, days in OUTCOME_PAUSE_DAYS.items():
+        contacted |= set(session.scalars(select(Communication.patient_id).where(
+            Communication.status == "sent", Communication.outcome == outcome,
+            Communication.outcome_at >= now - timedelta(days=days))))
     snoozed = set(session.scalars(select(Task.patient_id).where(Task.done.is_(False), Task.due_date > clinic_today())))
     skip = contacted | snoozed
     return [p for p in compute_profiles(session).values() if p.segment and p.patient_id not in skip]
@@ -99,6 +105,20 @@ def queue(segment: str | None = None, q: str | None = None, ready: bool = False,
             "is_child": x.is_child,
         } for x in page],
     }
+
+
+@router.get("/api/queue/next")
+def next_patient(after: int, segment: str | None = None, q: str | None = None, ready: bool = False,
+                 session: Session = Depends(get_session)):
+    """Следующий пациент в том же списке и порядке, что и очередь, — даже если текущий из неё уже вышел."""
+    items = _sorted_queue(session, segment, q, ready)
+    current = compute_profiles(session, [after]).get(after)
+    if current is None or not current.segment:  # текущего нет в расчёте — начинаем с начала списка
+        nxt = next((p for p in items if p.patient_id != after), None)
+    else:
+        key = (-current.priority, current.patient_id)
+        nxt = next((p for p in items if (-p.priority, p.patient_id) > key), None)
+    return {"patient_id": nxt.patient_id if nxt else None}
 
 
 EXPORT_COLUMNS = [("Пациент", 26), ("Телефон", 16), ("Согласие", 10), ("Повод", 32), ("Причина", 70),

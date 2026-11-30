@@ -3,6 +3,7 @@ import { ArrowLeft, Phone, Stethoscope } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CommunicationHistory } from '../components/patient/CommunicationHistory'
 import { ContactCard } from '../components/patient/ContactCard'
+import { NextPatient } from '../components/patient/NextPatient'
 import { OutreachPanel } from '../components/patient/OutreachPanel'
 import { TaskCard } from '../components/patient/TaskCard'
 import { Avatar, Badge, Card, CardHeader, ErrorBox, RecencyBadge, Skeleton } from '../components/ui'
@@ -21,9 +22,12 @@ export default function PatientCard() {
 
   return (
     <>
-      <Link to={back.to} className="mb-5 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
-        <ArrowLeft className="size-4" /> {back.label}
-      </Link>
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <Link to={back.to} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
+          <ArrowLeft className="size-4" /> {back.label}
+        </Link>
+        <NextPatient patientId={p.id} />
+      </div>
 
       <Card className="p-6">
         <div className="flex flex-wrap items-center gap-5">

@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, type PatientCard } from '../../lib/api'
+import { useToast } from '../../lib/toast'
 import { Button, Card, CardHeader, Field, inputClass } from '../ui'
 
 export function ContactCard({ patient }: { patient: PatientCard }) {
   const qc = useQueryClient()
+  const toast = useToast()
   const [phone, setPhone] = useState(patient.phone ?? '')
   const [consent, setConsent] = useState(patient.marketing_consent)
   const [note, setNote] = useState(patient.note ?? '')
@@ -15,6 +17,8 @@ export function ContactCard({ patient }: { patient: PatientCard }) {
       setPhone(data.phone ?? '')
       qc.invalidateQueries({ queryKey: ['queue'] })
       qc.invalidateQueries({ queryKey: ['patients'] })
+      qc.invalidateQueries({ queryKey: ['next'] })
+      toast('Контакты сохранены')
     },
   })
   const dirty = phone !== (patient.phone ?? '') || consent !== patient.marketing_consent || note !== (patient.note ?? '')

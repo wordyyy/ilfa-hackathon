@@ -1,14 +1,15 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field, field_validator
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import telegram
 from ..auth import current_user
-from ..db import Communication, Patient, Template, User, Visit, get_session
+from ..clock import clinic_today
+from ..db import Communication, Patient, Task, Template, User, Visit, get_session
 from ..messages import context_for, render
 from ..profiles import compute_profiles
 from ..recommender import features_of, recommend
@@ -25,6 +26,15 @@ def _patient(session: Session, patient_id: int) -> Patient:
     return p
 
 
+DUPLICATE_WINDOW = timedelta(minutes=2)  # повторное нажатие той же отметки — не новая отправка
+UNDO_WINDOW = timedelta(minutes=15)  # сколько времени можно отменить ошибочную отметку
+OUTCOMES = {"no_answer": "не дозвонился", "callback": "перезвонить", "booked": "записался", "declined": "отказался"}
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 def _local_date(utc_naive: datetime) -> date:
     return utc_naive.replace(tzinfo=timezone.utc).astimezone().date()
 
@@ -34,7 +44,7 @@ def comm_dict(c: Communication, template_title: str | None, user_name: str | Non
         "id": c.id, "patient_id": c.patient_id, "template_id": c.template_id, "template_title": template_title,
         "segment": c.segment, "segment_title": SEGMENTS[c.segment].title if c.segment in SEGMENTS else None,
         "channel": c.channel, "text": c.text, "status": c.status, "error": c.error, "created_at": c.created_at,
-        "user_name": user_name,
+        "user_name": user_name, "user_id": c.user_id, "outcome": c.outcome, "outcome_at": c.outcome_at,
     }
 
 
@@ -85,6 +95,13 @@ def create_communication(patient_id: int, body: CommunicationIn, session: Sessio
         raise HTTPException(422, "Нет согласия пациента на сообщения — отметьте его в контактах")
     if body.channel == "manual" and not patient.phone:
         raise HTTPException(422, "Не указан телефон пациента — добавьте его в контактах")
+    if body.channel == "manual":
+        same = session.scalar(select(Communication).where(
+            Communication.patient_id == patient_id, Communication.user_id == user.id,
+            Communication.channel == "manual", Communication.status == "sent", Communication.text == body.text,
+            Communication.created_at >= _utcnow() - DUPLICATE_WINDOW).order_by(Communication.id.desc()))
+        if same is not None:  # двойной клик или повторное нажатие — возвращаем уже записанную отметку
+            return comm_dict(same, template.title if template else None, user.name) | {"duplicate": True}
     status, error = "sent", None
     if body.channel == "telegram":
         try:
@@ -96,7 +113,57 @@ def create_communication(patient_id: int, body: CommunicationIn, session: Sessio
     session.add(c)
     session.commit()
     session.refresh(c)
-    return comm_dict(c, template.title if template else None, user.name)
+    return comm_dict(c, template.title if template else None, user.name) | {"duplicate": False}
+
+
+def _communication(session: Session, comm_id: int) -> Communication:
+    c = session.get(Communication, comm_id)
+    if c is None:
+        raise HTTPException(404, "Запись не найдена")
+    return c
+
+
+@router.delete("/api/communications/{comm_id}", status_code=204)
+def undo_communication(comm_id: int, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    """Отмена ошибочной отметки: свою — в течение 15 минут, администратор — любую в тот же срок."""
+    c = _communication(session, comm_id)
+    if c.user_id != user.id and user.role != "admin":
+        raise HTTPException(403, "Отменить можно только свою отметку")
+    if c.created_at < _utcnow() - UNDO_WINDOW:
+        raise HTTPException(409, "Отметку можно отменить только в первые 15 минут")
+    session.delete(c)
+    session.commit()
+    return Response(status_code=204)
+
+
+class OutcomeIn(BaseModel):
+    outcome: Literal["no_answer", "callback", "booked", "declined"]
+    callback_date: date | None = None
+
+    @model_validator(mode="after")
+    def _callback_has_date(self):
+        if self.outcome == "callback" and self.callback_date is None:
+            raise ValueError("Укажите, когда перезвонить")
+        return self
+
+
+@router.put("/api/communications/{comm_id}/outcome")
+def set_outcome(comm_id: int, body: OutcomeIn, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    """Итог контакта. «Не дозвонился» и «перезвонить» сами ставят задачу — пациент вернётся менеджеру в нужный день."""
+    c = _communication(session, comm_id)
+    c.outcome, c.outcome_at = body.outcome, _utcnow()
+    task = None
+    if body.outcome == "no_answer":
+        task = Task(patient_id=c.patient_id, user_id=user.id, title="Перезвонить: не дозвонились",
+                    due_date=clinic_today() + timedelta(days=1))
+    elif body.outcome == "callback":
+        task = Task(patient_id=c.patient_id, user_id=user.id, title="Перезвонить", due_date=body.callback_date)
+    if task is not None:
+        session.add(task)
+    session.commit()
+    template = session.get(Template, c.template_id) if c.template_id else None
+    author = session.get(User, c.user_id) if c.user_id else None
+    return comm_dict(c, template.title if template else None, author.name if author else None)
 
 
 @router.get("/api/patients/{patient_id}/communications")
@@ -134,6 +201,7 @@ def journal(limit: int = Query(50, le=200), offset: int = 0, session: Session = 
     return {
         "total": len(every),
         "stats": {"sent": len(sent), "failed": len(every) - len(sent), "returned": came_back,
+                  "booked": len({c.patient_id for c in sent if c.outcome == "booked"}),
                   "contacted": len(contacted),
                   "conversion": round(came_back / len(contacted), 3) if contacted else 0},
         "items": [comm_dict(c, title, user_name) | {"patient_name": f"{p.last_name} {p.first_name}",

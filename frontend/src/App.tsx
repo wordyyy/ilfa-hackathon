@@ -1,6 +1,7 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import { ToastProvider } from './components/toast'
 import { ErrorBox } from './components/ui'
 import { api, AuthError } from './lib/api'
 import { UserContext } from './lib/auth'
@@ -56,7 +57,9 @@ function AuthGate() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthGate />
+      <ToastProvider>
+        <AuthGate />
+      </ToastProvider>
     </QueryClientProvider>
   )
 }
