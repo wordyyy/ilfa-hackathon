@@ -13,7 +13,7 @@ const TOOLTIP = { borderRadius: 12, border: '1px solid #e7e5e4', fontSize: 13 }
 function heat(v: number | null, max: number) {
   if (v === null) return { background: 'transparent', color: '#d6d3d1' }
   const a = max > 0 ? 0.08 + 0.72 * (v / max) : 0.08
-  return { background: `rgba(139, 106, 74, ${a.toFixed(2)})`, color: a > 0.45 ? '#fff' : '#1c1917' }
+  return { background: `rgba(139, 106, 74, ${a.toFixed(2)})`, color: a > 0.55 ? '#fff' : '#1c1917' }
 }
 
 /** Аналитика пациентов: где деньги, где теряем, с какой услуги приходят самые верные. */
