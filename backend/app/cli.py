@@ -10,11 +10,11 @@
 """
 
 import argparse
-from datetime import date
 import getpass
 import os
 import sys
 import time
+from datetime import date
 from pathlib import Path
 
 from .auth import ROLES, disable_user, upsert_user
@@ -22,7 +22,6 @@ from .db import DEFAULT_DB, SessionLocal, init_db
 from .demo import reset_demo, seed_demo
 from .features import build_dataset, write_csv
 from .importer import import_files, iter_dir, iter_xls
-
 
 DEMO_USERS = [("ILFA_DEMO_ADMIN_PASSWORD", "admin", "Администратор", "admin"),
               ("ILFA_DEMO_MANAGER_PASSWORD", "manager", "Менеджер", "manager")]

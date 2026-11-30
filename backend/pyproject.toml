@@ -1,6 +1,6 @@
 [project]
 name = "ilfa-backend"
-version = "0.1.0"
+version = "1.0.0"
 description = "CRM для возврата пациентов сети клиник «Ильфа»: импорт выгрузок, карточки пациентов, сегменты"
 requires-python = ">=3.12"
 dependencies = [
@@ -21,3 +21,5 @@ dev = ["pytest>=8"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# предупреждение самой Starlette о её тестовом клиенте — к коду CRM не относится
+filterwarnings = ["ignore::DeprecationWarning:starlette.testclient", "ignore:Using `httpx` with `starlette.testclient`"]

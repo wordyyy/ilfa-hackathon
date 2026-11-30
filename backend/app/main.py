@@ -10,7 +10,17 @@ from .auth import current_user, require_admin
 from .db import get_session, init_db
 from .importer import import_files, iter_xls
 from .routes import auth as auth_routes
-from .routes import economics, outreach, patients, queue, staff, stats, tasks, templates, today
+from .routes import (
+    economics,
+    outreach,
+    patients,
+    queue,
+    staff,
+    stats,
+    tasks,
+    templates,
+    today,
+)
 
 
 @asynccontextmanager
@@ -19,7 +29,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Ильфа CRM", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Ильфа CRM", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth_routes.router)

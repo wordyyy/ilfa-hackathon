@@ -6,12 +6,13 @@ services:
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ILFA_TZ: ${ILFA_TZ:-Europe/Moscow}  # «сегодня» для задач и плана дня — по часам клиники, а не контейнера
     restart: unless-stopped
 
   frontend:
     build: { context: ., dockerfile: frontend/Dockerfile }
     ports:
-      - "127.0.0.1:8080:80"  # без авторизации — наружу не открываем
+      - "127.0.0.1:8080:80"  # медицинские данные: по умолчанию только с этого компьютера
     depends_on:
       - backend
     restart: unless-stopped

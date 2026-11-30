@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Check, ChevronDown, Copy, Send, Sparkles, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, CONTACT_KEYS, type Channel, type PatientCard } from '../../lib/api'
 
@@ -48,8 +48,12 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const current = recs.data?.recommendations[active]
   const refresh = () => CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- правки менеджера не затираем при обновлении данных
-  useEffect(() => { setText(current?.text ?? '') }, [current?.template_id])
+  // Текст подставляется заново только при смене шаблона: правки менеджера не затираются при обновлении данных
+  const [textFor, setTextFor] = useState<number | undefined>(undefined)
+  if (current?.template_id !== textFor) {
+    setTextFor(current?.template_id)
+    setText(current?.text ?? '')
+  }
 
   const undo = useMutation({
     mutationFn: (id: number) => api.undoCommunication(id),

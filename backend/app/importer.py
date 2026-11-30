@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import Patient, Visit, VisitItem
-from .parser import ParseError, ParsedVisit, parse_visit
+from .parser import ParsedVisit, ParseError, parse_visit
 
 
 @dataclass

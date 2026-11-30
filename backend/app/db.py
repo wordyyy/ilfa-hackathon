@@ -4,9 +4,26 @@ import os
 from datetime import date, datetime
 from pathlib import Path
 
-from sqlalchemy import (Date, DateTime, Float, ForeignKey, Integer, String, Text,
-                        UniqueConstraint, create_engine, func, inspect)
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+from sqlalchemy import (
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    func,
+    inspect,
+)
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    mapped_column,
+    relationship,
+    sessionmaker,
+)
 
 DEFAULT_DB = Path(__file__).resolve().parents[2] / "data" / "ilfa.db"
 DATABASE_URL = os.environ.get("ILFA_DATABASE_URL", f"sqlite:///{DEFAULT_DB}")

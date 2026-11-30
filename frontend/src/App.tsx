@@ -1,12 +1,11 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ToastProvider } from './components/toast'
-import { Card, ErrorBox } from './components/ui'
+import { Card, ErrorBox, Skeleton } from './components/ui'
 import { api, AuthError } from './lib/api'
 import { UserContext } from './lib/auth'
-import Dashboard from './pages/Dashboard'
-import Economics from './pages/Economics'
 import Import from './pages/Import'
 import Journal from './pages/Journal'
 import Login from './pages/Login'
@@ -17,6 +16,11 @@ import Staff from './pages/Staff'
 import Tasks from './pages/Tasks'
 import Templates from './pages/Templates'
 import Today from './pages/Today'
+
+// Экраны с графиками (recharts — самая тяжёлая библиотека) грузятся отдельно, только когда их открывают
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Economics = lazy(() => import('./pages/Economics'))
+const chart = (page: React.ReactNode) => <Suspense fallback={<Skeleton className="h-96" />}>{page}</Suspense>
 
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -51,7 +55,7 @@ function AuthGate() {
           <Route element={<Layout />}>
             {/* менеджер начинает день с «Сегодня», администратор — с обзора клиники */}
             <Route index element={<Navigate to={me.data.role === 'admin' ? '/overview' : '/today'} replace />} />
-            <Route path="overview" element={<Dashboard />} />
+            <Route path="overview" element={chart(<Dashboard />)} />
             <Route path="today" element={<Today />} />
             <Route path="queue" element={<Queue />} />
             <Route path="tasks" element={<Tasks />} />
@@ -59,7 +63,7 @@ function AuthGate() {
             <Route path="patients/:id" element={<PatientCard />} />
             <Route path="templates" element={<Templates />} />
             <Route path="journal" element={<Journal />} />
-            <Route path="economics" element={<Economics />} />
+            <Route path="economics" element={chart(<Economics />)} />
             <Route path="import" element={<Import />} />
             {me.data.role === 'admin' && <Route path="staff" element={<Staff />} />}
             <Route path="*" element={<NotFound />} />

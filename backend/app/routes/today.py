@@ -8,7 +8,7 @@ from ..auth import current_user
 from ..clock import clinic_today, day_start_utc
 from ..db import Communication, Patient, Task, User, get_session
 from ..segments import SEGMENTS
-from .queue import _reachable_ids, _filtered_queue
+from .queue import _filtered_queue, _reachable_ids
 
 router = APIRouter()
 TOP = 5

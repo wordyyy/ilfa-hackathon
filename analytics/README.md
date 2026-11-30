@@ -50,8 +50,8 @@ def recommend(features: dict, templates: list[dict], top: int = 3) -> list[Recom
 
 **Вход `templates`** — активные шаблоны: `{"id", "segment", "audience", "title", "body", "active", "code"}`. Аудитории: `any`, `adult`, `child`, `female`, `male`, `vip`.
 
-**Выход** — до `top` объектов `Recommendation(template_id, score, reason)`, лучшие первыми. `score` от 0 до 1 показывается менеджеру в процентах, `reason` — как объяснение выбора.
+**Выход** — до `top` объектов `Recommendation(template_id, score, reason)`, лучшие первыми. `score` от 0 до 1: лучший шаблон менеджер видит как «Рекомендуем», остальные — в «Других шаблонах» с совпадением в процентах в подсказке; `reason` выводится под названием как объяснение выбора.
 
 Проверить, что контракт не сломан: `cd backend && uv run pytest tests/test_recommender.py tests/test_api_outreach.py`.
 
-Журнал отправок (`communications`) со временем даст разметку «написали → пациент вернулся» для обучения на реальных откликах.
+Журнал отправок (`communications`) со временем даст разметку для обучения на реальных откликах: `template_id` и `segment` — что написали, `outcome` — итог контакта со слов менеджера (`booked` записался, `declined` отказался, `no_answer`, `callback`), а новый визит в следующей выгрузке — вернулся ли пациент на самом деле.

@@ -18,6 +18,7 @@ from .catalog import CATEGORIES
 from .profiles import as_of, load_histories
 from .segments import History, build_profile
 
+
 def _vip_threshold(ltvs: list[float]) -> float:
     paid = sorted(v for v in ltvs if v > 0)
     return paid[min(len(paid) - 1, int(len(paid) * 0.9))] if paid else float("inf")

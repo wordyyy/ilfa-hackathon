@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { TaskRow } from '../components/TaskRow'
 import { Card, CardHeader, ErrorBox, PageHeader, Skeleton } from '../components/ui'
 import { api, TASK_KEYS, type Task } from '../lib/api'
+import { inDays } from '../lib/format'
 
 export default function Tasks() {
   const qc = useQueryClient()
@@ -13,7 +14,7 @@ export default function Tasks() {
     mutationFn: (t: Task) => api.updateTask(t.id, !t.done),
     onSuccess: () => TASK_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
   })
-  const today = new Date().toLocaleDateString('sv-SE')
+  const [today] = useState(() => inDays(0))  // дата в местном времени, считается один раз при открытии страницы
   const items = data ?? []
   const groups = status === 'done'
     ? [{ title: 'Выполненные', items }]
