@@ -103,9 +103,9 @@ export interface Today {
   top: { patient_id: number; last_name: string; first_name: string; segment_title: string; reason: string; ltv: number }[]
 }
 export interface Analytics {
-  as_of: string; first_date: string | null
+  as_of: string; first_date: string | null; start_month: string | null
   kpi: { patients: number; repeat_share: number | null; one_visit_share: number | null; repeat_revenue_share: number | null
-    median_days_to_second: number | null; returned_90: number | null; returned_90_judged: number }
+    median_days_to_second: number | null; returned_90: number | null; returned_paid_90: number | null; returned_90_judged: number }
   cohorts: { month: string; patients: number; retention: (number | null)[] }[]
   rfm: { code: string; title: string; description: string; action: string; patients: number; share: number | null
     revenue: number; revenue_share: number | null; avg_ltv: number }[]

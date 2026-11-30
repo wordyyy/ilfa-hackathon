@@ -3,7 +3,7 @@ import { CalendarClock, Repeat, TrendingUp, Undo2 } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardHeader, ErrorBox, PageHeader, Skeleton, Stat } from '../components/ui'
 import { api, type Analytics as Data } from '../lib/api'
-import { date, money, moneyCompact, monthLabel, number, percent, plural } from '../lib/format'
+import { date, moneyCompact, monthLabel, number, percent, plural } from '../lib/format'
 
 const pct = (v: number | null) => (v === null ? '—' : percent(v))
 const TICK = { fontSize: 12, fill: '#78716c' }
@@ -40,14 +40,14 @@ export default function Analytics() {
         <Stat label="Выручка от повторных визитов" value={pct(k.repeat_revenue_share)} icon={<TrendingUp className="size-4" />} hint="всё, кроме первого визита" />
         <Stat label="Приходят повторно" value={pct(k.repeat_share)} icon={<Repeat className="size-4" />} hint="пациентов с 2+ визитами" />
         <Stat label="Вернулись за 90 дней" value={pct(k.returned_90)} icon={<Undo2 className="size-4" />}
-          hint={`из ${number(k.returned_90_judged)}, у кого 90 дней уже прошли`} />
+          hint={`с оплатой — ${pct(k.returned_paid_90)}; из ${number(k.returned_90_judged)} новых пациентов`} />
         <Stat label="Второй визит" value={k.median_days_to_second === null ? '—' : `${number(k.median_days_to_second)} дн.`}
-          icon={<CalendarClock className="size-4" />} hint="медиана после первого" />
+          icon={<CalendarClock className="size-4" />} hint="медиана после первого, у новых пациентов" />
       </div>
 
       <Card className="mt-4 overflow-x-auto">
         <CardHeader title="Удержание по месяцу первого визита"
-          hint="Доля пациентов когорты, пришедших снова через 1–6 месяцев. Октябрь 2025 — начало выгрузок: в нём и давние пациенты, поэтому он выше" />
+          hint={`Доля пациентов когорты, пришедших снова через 1–6 месяцев; считаются только закончившиеся месяцы.${data.start_month ? ` Когорта «${monthLabel(data.start_month)}» — начало выгрузок: в ней и давние пациенты, поэтому она выше.` : ''}`} />
         <Cohorts data={data} />
       </Card>
 
@@ -58,7 +58,7 @@ export default function Analytics() {
         </Card>
         <Card className="xl:col-span-2">
           <CardHeader title="С какой услуги приходят самые верные"
-            hint="Направление первого визита → доля вернувшихся за 90 дней и средний LTV" />
+            hint="Новые пациенты: направление первого визита → доля вернувшихся за 90 дней и средний LTV. «Другие услуги» — анестезия, седация и всё без отдельного направления" />
           <Entry data={data} />
         </Card>
       </div>
@@ -72,7 +72,7 @@ export default function Analytics() {
               <XAxis dataKey="weekday" tickLine={false} axisLine={false} tick={TICK} />
               <YAxis tickLine={false} axisLine={false} tick={TICK} width={48} />
               <Tooltip contentStyle={TOOLTIP} cursor={{ fill: '#faf5ef' }}
-                formatter={(v, name) => (name === 'visits' ? [number(Number(v)), 'Визитов'] : [money(Number(v)), 'Выручка'])} />
+                formatter={(v, _name, item) => [`${number(Number(v))} · ${moneyCompact(Number(item.payload.revenue))}`, 'Визитов · выручка']} />
               <Bar dataKey="visits" fill="#a8825c" radius={[6, 6, 0, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>

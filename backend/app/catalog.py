@@ -38,5 +38,5 @@ def is_implant_install(service: str) -> bool:
 CATEGORY_TITLES = {
     "hygiene": "Гигиена", "ortho": "Ортодонтия", "implant": "Имплантация", "bone": "Костная пластика",
     "prosthetics": "Протезирование", "surgery": "Хирургия", "therapy": "Лечение зубов",
-    "diagnostics": "Осмотр и диагностика", "other": "Прочее",
+    "diagnostics": "Осмотр и диагностика", "other": "Другие услуги",
 }

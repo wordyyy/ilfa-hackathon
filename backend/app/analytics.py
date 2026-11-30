@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from statistics import median
 
 from .catalog import CATEGORY_TITLES, classify
+from .economics import month_closed
 from .segments import History, VisitRec
 
 RETURN_WINDOW = 90  # дней: «вернулся» — второй визит в течение этого срока после первого
@@ -63,12 +64,12 @@ def entry_category(v: VisitRec) -> str:
     return classify(max(v.items, key=lambda i: i.amount).service)
 
 
-def _returned(h: History, as_of: date) -> bool | None:
-    """Был ли второй визит в окне после первого; None — окно ещё не закрылось, судить рано."""
+def _returned(h: History, as_of: date, paid: bool = False) -> bool | None:
+    """Был ли повторный визит в окне после первого (paid — только с оплатой); None — окно не закрылось, судить рано."""
     first = h.visits[0].visit_date
     if first > as_of - timedelta(days=RETURN_WINDOW):
         return None
-    return len(h.visits) >= 2 and (h.visits[1].visit_date - first).days <= RETURN_WINDOW
+    return any((v.visit_date - first).days <= RETURN_WINDOW and (not paid or _paid(v) > 0) for v in h.visits[1:])
 
 
 def _share(part: float, whole: float) -> float | None:
@@ -79,13 +80,19 @@ def build_analytics(histories: list[History], as_of: date) -> dict:
     hs = [h for h in histories if h.visits]
     revenue = sum(_paid(v) for h in hs for v in h.visits)
     first_revenue = sum(_paid(h.visits[0]) for h in hs)
-    gaps = [(h.visits[1].visit_date - h.visits[0].visit_date).days for h in hs if len(h.visits) >= 2]
-    judged = [r for r in (_returned(h, as_of) for h in hs) if r is not None]
+    # Первый месяц выгрузок смешивает новых пациентов с давними (их прошлых визитов в данных нет) —
+    # для показателей «первого визита» берём только тех, кто впервые пришёл позже
+    start = _month_key(min(h.visits[0].visit_date for h in hs)) if hs else ""
+    newcomers = [h for h in hs if _month_key(h.visits[0].visit_date) != start]
+    gaps = [(h.visits[1].visit_date - h.visits[0].visit_date).days for h in newcomers if len(h.visits) >= 2]
+    judged = [r for r in (_returned(h, as_of) for h in newcomers) if r is not None]
+    judged_paid = [r for r in (_returned(h, as_of, paid=True) for h in newcomers) if r is not None]
 
     cohorts: dict[str, list[History]] = defaultdict(list)
     for h in hs:
         cohorts[_month_key(h.visits[0].visit_date)].append(h)
-    last_month = _month_key(as_of)
+    # незаконченный месяц выгрузки занизил бы последние ячейки — считаем только закрытые месяцы
+    last_month = _month_key(as_of) if month_closed(as_of) else _month_key(as_of, -1)
     cohort_rows = []
     for month in sorted(cohorts):
         group = cohorts[month]
@@ -110,7 +117,7 @@ def build_analytics(histories: list[History], as_of: date) -> dict:
            for s in RFM_SEGMENTS]
 
     entry: dict[str, list[History]] = defaultdict(list)
-    for h in hs:
+    for h in newcomers:
         entry[entry_category(h.visits[0])].append(h)
     entry_rows = []
     for cat, group in entry.items():
@@ -130,6 +137,7 @@ def build_analytics(histories: list[History], as_of: date) -> dict:
     return {
         "as_of": as_of,
         "first_date": min((h.visits[0].visit_date for h in hs), default=None),
+        "start_month": start or None,  # первый месяц выгрузок: в его когорте и давние пациенты
         "kpi": {
             "patients": len(hs),
             "repeat_share": _share(sum(len(h.visits) >= 2 for h in hs), len(hs)),
@@ -137,6 +145,7 @@ def build_analytics(histories: list[History], as_of: date) -> dict:
             "repeat_revenue_share": _share(revenue - first_revenue, revenue),
             "median_days_to_second": median(gaps) if gaps else None,
             "returned_90": _share(sum(judged), len(judged)),
+            "returned_paid_90": _share(sum(judged_paid), len(judged_paid)),
             "returned_90_judged": len(judged),
         },
         "cohorts": cohort_rows,
