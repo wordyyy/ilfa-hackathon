@@ -82,13 +82,14 @@ export default function Dashboard() {
 
         <Card className="xl:col-span-2">
           <CardHeader title="Врачи" hint="Выручка и число визитов" />
-          <table className="w-full text-sm">
+          {/* фиксированная раскладка: длинные ФИО обрезаются многоточием, а не раздвигают страницу на телефоне */}
+          <table className="w-full table-fixed text-sm">
             <tbody>
               {data.doctors.slice(0, 10).map((d) => (
                 <tr key={d.doctor} className="border-t border-stone-100">
-                  <td className="truncate py-2.5 pl-6 text-stone-700">{d.doctor}</td>
-                  <td className="tabular py-2.5 pl-3 text-right whitespace-nowrap text-stone-500">{number(d.visits)}</td>
-                  <td className="tabular py-2.5 pr-6 pl-3 text-right font-medium whitespace-nowrap text-stone-900">{moneyCompact(d.revenue)}</td>
+                  <td className="truncate py-2.5 pl-6 text-stone-700" title={d.doctor}>{d.doctor}</td>
+                  <td className="tabular w-14 py-2.5 pl-3 text-right whitespace-nowrap text-stone-500">{number(d.visits)}</td>
+                  <td className="tabular w-32 py-2.5 pr-6 pl-3 text-right font-medium whitespace-nowrap text-stone-900">{moneyCompact(d.revenue)}</td>
                 </tr>
               ))}
             </tbody>

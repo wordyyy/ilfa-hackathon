@@ -37,12 +37,12 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 
 export function Stat({ label, value, hint, icon }: { label: string; value: string; hint?: string; icon?: ReactNode }) {
   return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between">
+    <Card className="min-w-0 p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2">
         <span className="text-[13px] font-medium text-stone-500">{label}</span>
-        {icon && <span className="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-600">{icon}</span>}
+        {icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600">{icon}</span>}
       </div>
-      <div className="tabular mt-3 text-[26px] leading-none font-semibold tracking-tight whitespace-nowrap text-stone-900">{value}</div>
+      <div className="tabular mt-3 text-xl leading-none font-semibold tracking-tight whitespace-nowrap text-stone-900 sm:text-[26px]">{value}</div>
       {hint && <div className="mt-2 text-[13px] text-stone-500">{hint}</div>}
     </Card>
   )

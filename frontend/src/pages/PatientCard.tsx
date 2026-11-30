@@ -68,7 +68,8 @@ export default function PatientCard() {
           </ol>
         </Card>
 
-        <div className="space-y-4">
+        {/* на телефоне рекомендация и отметка — сразу под шапкой, история лечения — ниже */}
+        <div className="order-first space-y-4 lg:order-none">
           <OutreachPanel key={p.id} patient={p} />
           <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
           <TaskCard patientId={p.id} />

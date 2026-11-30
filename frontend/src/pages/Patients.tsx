@@ -16,10 +16,10 @@ const DEFAULTS = { q: '', sort: 'last_visit', desc: true, page: 1 }
 
 const COLUMNS: { key: Sort | null; label: string; className?: string }[] = [
   { key: 'name', label: 'Пациент' },
-  { key: 'visits', label: 'Визитов', className: 'text-right' },
+  { key: 'visits', label: 'Визитов', className: 'hidden text-right sm:table-cell' },
   { key: 'ltv', label: 'LTV', className: 'text-right' },
-  { key: 'last_visit', label: 'Последний визит' },
-  { key: null, label: 'Статус' },
+  { key: 'last_visit', label: 'Последний визит', className: 'hidden sm:table-cell' },
+  { key: null, label: 'Статус', className: 'hidden md:table-cell' },
 ]
 
 export default function Patients() {
@@ -64,7 +64,7 @@ export default function Patients() {
         title="Пациенты"
         subtitle={data ? `${number(data.total)} ${plural(data.total, 'пациент', 'пациента', 'пациентов')} · данные на ${date(data.as_of)}` : ' '}
         action={
-          <label className="relative block w-80">
+          <label className="relative block w-full sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
             <input
               value={q}
@@ -107,17 +107,18 @@ export default function Patients() {
                         <Link to={cardUrl(p.id, from)} className="font-medium text-stone-900 hover:text-brand-700 focus-visible:underline">{fullName(p)}</Link>
                         <div className="text-xs text-stone-500">
                           {p.sex === 'F' ? 'Жен' : p.sex === 'M' ? 'Муж' : 'Пол не указан'} · с {date(p.first_visit)}
+                          <span className="sm:hidden"> · был {ago(p.days_since_last)}</span>
                         </div>
                       </div>
                     </div>
                   </td>
-                  <td className="tabular px-5 py-3 text-right text-stone-700">{p.visits}</td>
+                  <td className="tabular hidden px-5 py-3 text-right text-stone-700 sm:table-cell">{p.visits}</td>
                   <td className="tabular px-5 py-3 text-right font-medium text-stone-900">{money(p.ltv)}</td>
-                  <td className="px-5 py-3">
+                  <td className="hidden px-5 py-3 sm:table-cell">
                     <div className="text-stone-700">{date(p.last_visit)}</div>
                     <div className="text-xs text-stone-500">{ago(p.days_since_last)}</div>
                   </td>
-                  <td className="px-5 py-3"><RecencyBadge days={p.days_since_last} /></td>
+                  <td className="hidden px-5 py-3 md:table-cell"><RecencyBadge days={p.days_since_last} /></td>
                 </tr>
               ))}
             </tbody>

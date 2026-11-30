@@ -70,7 +70,8 @@ export default function Queue() {
       />
       {error ? <ErrorBox error={error} /> : (
         <>
-          <div className="mb-4 flex flex-wrap gap-2">
+          {/* на телефоне поводы — одна строка с прокруткой вбок, на большом экране — переносятся */}
+          <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             <Chip active={segment === null} onClick={() => pick(null)} label="Все" count={segments.data?.total} />
             {segments.data?.segments.filter((s) => s.count > 0).map((s) => (
               <Chip key={s.code} active={segment === s.code} onClick={() => pick(s.code)} label={s.title} count={s.count} />
@@ -85,7 +86,7 @@ export default function Queue() {
             <label className="relative block w-full max-w-sm">
               <span className="sr-only">Поиск в очереди</span>
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Найти в очереди: фамилия, имя или телефон"
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Фамилия, имя или телефон"
                 className="w-full rounded-xl border border-stone-200 bg-white py-2 pr-3 pl-9 text-sm outline-none placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10" />
             </label>
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-stone-700">
@@ -102,9 +103,9 @@ export default function Queue() {
                 <thead>
                   <tr className="border-b border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
                     <th className="px-5 py-3 font-medium">Пациент</th>
-                    <th className="px-5 py-3 font-medium">Повод</th>
-                    <th className="px-5 py-3 text-right font-medium">LTV</th>
-                    <th className="px-5 py-3 font-medium">Был</th>
+                    <th className="hidden px-5 py-3 font-medium sm:table-cell">Повод</th>
+                    <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">LTV</th>
+                    <th className="hidden px-5 py-3 font-medium sm:table-cell">Был</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -112,7 +113,7 @@ export default function Queue() {
                     <tr key={q.patient_id} {...row(q.patient_id)}
                       className="cursor-pointer border-b border-stone-100 align-top last:border-0 hover:bg-brand-50/40">
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-start gap-3 sm:items-center">
                           <Avatar p={{ id: q.patient_id, last_name: q.last_name, first_name: q.first_name }} />
                           <div>
                             <div className="flex items-center gap-1.5 font-medium text-stone-900">
@@ -122,10 +123,15 @@ export default function Queue() {
                             <div className="text-xs text-stone-500">
                               {q.phone ?? <span className="inline-flex items-center gap-1 text-amber-700"><PhoneOff className="size-3" /> нет телефона</span>}
                             </div>
+                            <div className="mt-1.5 sm:hidden">  {/* на телефоне повод — под именем, без отдельной колонки */}
+                              <Badge tone="brand">{q.segment_title}</Badge>
+                              <div className="mt-1 text-[13px] text-stone-500">{q.reason}</div>
+                              <div className="mt-1 text-xs text-stone-400">{money(q.ltv)} · был {ago(q.days_since_last)}</div>
+                            </div>
                           </div>
                         </div>
                       </td>
-                      <td className="max-w-md px-5 py-3.5">
+                      <td className="hidden max-w-md px-5 py-3.5 sm:table-cell">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge tone="brand">{q.segment_title}</Badge>
                           {q.other_segments.length > 0 && (
@@ -136,8 +142,8 @@ export default function Queue() {
                         </div>
                         <div className="mt-1 text-[13px] text-stone-500">{q.reason}</div>
                       </td>
-                      <td className="tabular px-5 py-3.5 text-right font-medium text-stone-900">{money(q.ltv)}</td>
-                      <td className="px-5 py-3.5 whitespace-nowrap text-stone-500">{ago(q.days_since_last)}</td>
+                      <td className="tabular hidden px-5 py-3.5 text-right font-medium text-stone-900 sm:table-cell">{money(q.ltv)}</td>
+                      <td className="hidden px-5 py-3.5 whitespace-nowrap text-stone-500 sm:table-cell">{ago(q.days_since_last)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -162,7 +168,7 @@ export default function Queue() {
 function Chip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count?: number }) {
   return (
     <button onClick={onClick}
-      className={clsx('inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+      className={clsx('inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
         active ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300')}>
       {label}
       {count !== undefined && (

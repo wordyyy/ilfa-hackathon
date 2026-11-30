@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Calculator, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Sun, Upload, UserCog, Users } from 'lucide-react'
-import { useEffect } from 'react'
+import { Calculator, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Menu, Sun, Upload, UserCog, Users, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useUser } from '../lib/auth'
@@ -40,53 +40,100 @@ export default function Layout() {
     await api.logout().catch(() => undefined)
     window.location.assign('/')
   }
+  // Меню на телефоне открыто только на том экране, где его открыли: любой переход его закрывает
+  const [menuKey, setMenuKey] = useState<string | null>(null)
+  const menuOpen = menuKey === location.key
+  const closeMenu = () => setMenuKey(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuKey(null) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
+  const content = (
+    <>
+      <div className="mb-8 flex items-center gap-2.5 px-2">
+        <img src="/favicon.svg" alt="" className="size-8 rounded-lg ring-1 ring-white/10" />
+        <div className="leading-tight">
+          <div className="text-[15px] font-semibold tracking-[0.25em] text-cream">ИЛЬФА</div>
+          <div className="text-[11px] whitespace-nowrap text-stone-400">CRM возврата пациентов</div>
+        </div>
+      </div>
+      <nav className="flex flex-col gap-0.5" aria-label="Разделы">
+        {NAV.filter((n) => !n.adminOnly || user.role === 'admin').map(({ to, label, icon: Icon, end, badge }) => (
+          <NavLink
+            key={to}
+            to={to === '/queue' ? '/queue' + savedQueueSearch() : to}
+            end={end}
+            onClick={closeMenu}
+            className={({ isActive }) =>
+              clsx(
+                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors lg:py-2',
+                isActive ? 'bg-white/10 text-cream' : 'text-stone-300 hover:bg-white/5 hover:text-white',
+              )
+            }
+          >
+            <Icon className="size-[18px]" strokeWidth={2} />
+            {label}
+            {badge && summary.data?.due ? (
+              <span className="tabular ml-auto rounded-full bg-rose-500 px-1.5 text-xs font-semibold text-white">{summary.data.due}</span>
+            ) : null}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="mt-auto space-y-3 pt-6">
+        <div className="rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-stone-400">
+          Данные пациентов хранятся и анализируются локально. Наружу уходит только сообщение, которое менеджер отправил сам.
+        </div>
+        <div className="flex items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium text-stone-100">{user.name}</div>
+            {user.role_title !== user.name && <div className="text-xs text-stone-400">{user.role_title}</div>}
+          </div>
+          <button onClick={logout} title="Выйти" aria-label="Выйти" className="grid size-8 place-items-center rounded-lg text-stone-400 hover:bg-white/10 hover:text-white">
+            <LogOut className="size-4" />
+          </button>
+        </div>
+      </div>
+    </>
+  )
+
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 xl:w-64 flex-col bg-graphite px-4 py-5 text-stone-300">
-        <div className="mb-8 flex items-center gap-2.5 px-2">
-          <img src="/favicon.svg" alt="" className="size-8 rounded-lg ring-1 ring-white/10" />
-          <div className="leading-tight">
-            <div className="text-[15px] font-semibold tracking-[0.25em] text-cream">ИЛЬФА</div>
-            <div className="text-[11px] whitespace-nowrap text-stone-400">CRM возврата пациентов</div>
-          </div>
-        </div>
-        <nav className="flex flex-col gap-0.5">
-          {NAV.filter((n) => !n.adminOnly || user.role === 'admin').map(({ to, label, icon: Icon, end, badge }) => (
-            <NavLink
-              key={to}
-              to={to === '/queue' ? '/queue' + savedQueueSearch() : to}
-              end={end}
-              className={({ isActive }) =>
-                clsx(
-                  'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-                  isActive ? 'bg-white/10 text-cream' : 'text-stone-300 hover:bg-white/5 hover:text-white',
-                )
-              }
-            >
-              <Icon className="size-[18px]" strokeWidth={2} />
-              {label}
-              {badge && summary.data?.due ? (
-                <span className="tabular ml-auto rounded-full bg-rose-500 px-1.5 text-xs font-semibold text-white">{summary.data.due}</span>
-              ) : null}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="mt-auto space-y-3">
-          <div className="rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-stone-400">
-            Данные пациентов хранятся и анализируются локально. Наружу уходит только сообщение, которое менеджер отправил сам.
-          </div>
-          <div className="flex items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium text-stone-100">{user.name}</div>
-              {user.role_title !== user.name && <div className="text-xs text-stone-400">{user.role_title}</div>}
-            </div>
-            <button onClick={logout} title="Выйти" className="grid size-8 place-items-center rounded-lg text-stone-400 hover:bg-white/10 hover:text-white">
-              <LogOut className="size-4" />
-            </button>
-          </div>
-        </div>
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto bg-graphite px-4 py-5 text-stone-300 lg:flex xl:w-64">
+        {content}
       </aside>
-      <main className="min-w-0 flex-1 px-6 py-6 lg:px-10 lg:py-8">
+
+      {/* Телефон и планшет: полоса сверху и выезжающее меню */}
+      <header className="sticky top-0 z-30 flex items-center gap-3 bg-graphite px-4 py-2.5 text-stone-300 lg:hidden">
+        <img src="/favicon.svg" alt="" className="size-7 rounded-lg ring-1 ring-white/10" />
+        <span className="text-sm font-semibold tracking-[0.25em] text-cream">ИЛЬФА</span>
+        {summary.data?.due ? (
+          <NavLink to="/tasks" className="tabular rounded-full bg-rose-500 px-2 py-0.5 text-xs font-semibold text-white" aria-label={`Задач на сегодня и просроченных: ${summary.data.due}`}>
+            {summary.data.due}
+          </NavLink>
+        ) : null}
+        <button onClick={() => setMenuKey(location.key)} aria-expanded={menuOpen} aria-controls="mobile-menu"
+          className="ml-auto inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-stone-200 hover:bg-white/10">
+          <Menu className="size-5" /> Меню
+        </button>
+      </header>
+      {menuOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={closeMenu} aria-hidden="true" />
+          <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="Меню"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-graphite px-4 py-5 text-stone-300 shadow-xl">
+            <button onClick={closeMenu} aria-label="Закрыть меню" autoFocus
+              className="absolute top-4 right-3 grid size-8 place-items-center rounded-lg text-stone-400 hover:bg-white/10 hover:text-white">
+              <X className="size-5" />
+            </button>
+            {content}
+          </div>
+        </div>
+      )}
+
+      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-[1200px]">
           <Outlet />
         </div>

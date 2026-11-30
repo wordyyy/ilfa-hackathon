@@ -28,3 +28,16 @@ html {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* Фокус с клавиатуры виден на любом фоне — и на кремовом, и в графитовом меню */
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
