@@ -13,18 +13,20 @@ import matplotlib
 matplotlib.use("Agg")  # без окна: рисуем сразу в файлы
 
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from sqlalchemy import func, select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from .analytics import build_analytics  # noqa: E402
 from .db import Visit, VisitItem  # noqa: E402
 from .economics import DEFAULT_ASSUMPTIONS, economics_base, forecast, month_closed  # noqa: E402
-from .profiles import compute_profiles  # noqa: E402
+from .profiles import compute_profiles, load_histories  # noqa: E402
 from .segments import SEGMENTS  # noqa: E402
 
 BRAND, ACCENT, INK, MUTED, GRID = "#8b6a4a", "#f43f5e", "#1c1917", "#78716c", "#e7e5e4"  # палитра клиники
 MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
 FILES = ["01-revenue-by-month.png", "02-visits-per-patient.png", "03-top-services.png",
-         "04-return-segments.png", "05-return-forecast.png", "summary.md"]
+         "04-return-segments.png", "05-return-forecast.png", "06-retention-cohorts.png", "07-rfm.png", "summary.md"]
 BUCKETS = [("1", 1, 1), ("2", 2, 2), ("3–5", 3, 5), ("6–10", 6, 10), ("11+", 11, 10 ** 9)]
 
 
@@ -85,6 +87,36 @@ def _barh(path: Path, title: str, labels: list[str], values: list[float], fmt) -
     _save(fig, path)
 
 
+def _p(v: float | None) -> str:
+    return "—" if v is None else pct(v)
+
+
+def _cohort_heatmap(path: Path, cohorts: list[dict]) -> None:
+    """Тепловая карта удержания: строки — месяц первого визита, столбцы — через сколько месяцев пришли снова."""
+    fig, ax = plt.subplots(figsize=(9, 0.42 * max(len(cohorts), 4) + 1.6))
+    if not cohorts:
+        ax.text(0.5, 0.5, "Нет данных", ha="center", va="center", color=MUTED)
+        ax.set_axis_off()
+    else:
+        grid = [[float("nan") if v is None else v * 100 for v in c["retention"]] for c in cohorts]
+        ax.imshow(grid, cmap=LinearSegmentedColormap.from_list("brand", ["#faf5ef", BRAND]), aspect="auto", vmin=0)
+        top = max((v for row in grid for v in row if v == v), default=0)  # v == v отсекает NaN
+        for y, row in enumerate(grid):
+            for x, v in enumerate(row):
+                if v == v:  # белый текст — только на насыщенных ячейках, иначе тёмный
+                    ax.text(x, y, f"{v:.0f}%", ha="center", va="center", fontsize=9,
+                            color="white" if top and v > 0.6 * top else INK)
+        ax.set_xticks(range(len(grid[0])), [f"+{i + 1} мес." for i in range(len(grid[0]))])
+        ax.set_yticks(range(len(cohorts)), [f"{MONTHS[int(c['month'][5:7]) - 1]} {c['month'][2:4]} · {c['patients']}"
+                                            for c in cohorts])
+        ax.tick_params(length=0, colors=MUTED)
+        for side in ax.spines.values():
+            side.set_visible(False)
+    ax.set_title("Удержание: сколько пациентов пришли снова после первого визита", loc="left", color=INK,
+                 fontsize=13, fontweight="bold", pad=12)
+    _save(fig, path)
+
+
 def build_report(session: Session, out: Path) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     month = func.strftime("%Y-%m", Visit.visit_date)
@@ -138,6 +170,14 @@ def build_report(session: Session, out: Path) -> dict:
     _barh(out / FILES[4], "Прогноз выручки от одной волны контактов",
           [r["title"] for r in fc["rows"]], [r["revenue"] for r in fc["rows"]], money_short)
 
+    # 6–7. Удержание по когортам и RFM — тот же расчёт, что на странице «Аналитика»
+    an = build_analytics(load_histories(session), base["as_of"])
+    _cohort_heatmap(out / FILES[5], an["cohorts"])
+    rfm = [r for r in an["rfm"] if r["patients"]]
+    _barh(out / FILES[6], "RFM-сегменты: доля выручки клиники",
+          [f"{r['title']} · {r['patients']} пац." for r in rfm], [(r["revenue_share"] or 0) * 100 for r in rfm],
+          lambda v: f"{v:.0f} %")
+
     a = DEFAULT_ASSUMPTIONS
     single = bucket_counts[0]
     lines = [
@@ -164,14 +204,27 @@ def build_report(session: Session, out: Path) -> dict:
         f"по {rub(a.hourly_cost)}/ч плюс {rub(a.fixed_cost)} постоянных расходов.",
         f"- Прибыль при марже {pct(a.margin)}: **{rub(fc['profit'])}**, окупаемость **×{dec(fc['roi'])}**.",
         "- Конверсии — стартовые допущения; через месяц работы их заменит фактическая доля вернувшихся из журнала.", "",
+        "## Удержание пациентов", "",
+        "| Показатель | Значение |", "|---|---|",
+        f"| Выручка от повторных визитов | {_p(an['kpi']['repeat_revenue_share'])} |",
+        f"| Приходят повторно | {_p(an['kpi']['repeat_share'])} |",
+        f"| Вернулись за 90 дней после первого визита | {_p(an['kpi']['returned_90'])} |",
+        f"| Второй визит (медиана) | {an['kpi']['median_days_to_second'] if an['kpi']['median_days_to_second'] is not None else '—'} дн. |", "",
+        "| RFM-сегмент | Пациентов | Доля выручки | Средний LTV | Что делать |", "|---|---:|---:|---:|---|",
+        *[f"| {r['title']} | {r['patients']} | {_p(r['revenue_share'])} | {rub(r['avg_ltv'])} | {r['action']} |" for r in rfm], "",
+        "| Входная услуга | Пациентов | Вернулись за 90 дней | Средний LTV |", "|---|---:|---:|---:|",
+        *[f"| {e['title']} | {e['patients']} | {_p(e['returned'])} | {rub(e['avg_ltv'])} |"
+          for e in an["entry"] if e["judged"] >= 10], "",
         "## Графики", "",
         "| Файл | Что показывает |", "|---|---|",
         f"| `{FILES[0]}` | Выручка клиники по закончившимся месяцам |",
         f"| `{FILES[1]}` | Сколько раз приходят пациенты; красным — пришедшие один раз |",
         f"| `{FILES[2]}` | Самые прибыльные услуги |",
         f"| `{FILES[3]}` | Сколько пациентов по каждому поводу во всей базе (очередь в CRM меньше: без тех, кому уже написали или отложили) |",
-        f"| `{FILES[4]}` | Ожидаемая выручка от одной волны контактов по поводам |", "",
+        f"| `{FILES[4]}` | Ожидаемая выручка от одной волны контактов по поводам |",
+        f"| `{FILES[5]}` | Удержание: доля пациентов, пришедших снова через 1–6 месяцев после первого визита |",
+        f"| `{FILES[6]}` | RFM-сегменты: какая доля выручки на ком держится |", "",
     ]
-    (out / FILES[5]).write_text("\n".join(lines), encoding="utf-8")
+    (out / FILES[-1]).write_text("\n".join(lines), encoding="utf-8")
     return {"patients": patients, "visits": visits, "revenue": revenue, "files": FILES,
             "months": [m for m, _ in by_month]}

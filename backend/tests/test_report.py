@@ -16,6 +16,7 @@ def test_report_builds_files(session_factory, add_visit, tmp_path):
         assert (out / name).stat().st_size > 500, name
     summary = (out / "summary.md").read_text(encoding="utf-8")
     assert "17 000 ₽" in summary and "Незавершённое лечение" in summary and "×" in summary
+    assert "Выручка от повторных визитов" in summary and "RFM-сегмент" in summary
 
 
 def test_report_on_empty_base(session_factory, tmp_path):
