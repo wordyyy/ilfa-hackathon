@@ -75,7 +75,7 @@ export default function Queue() {
       {error ? <ErrorBox error={error} /> : (
         <>
           {/* на телефоне поводы — одна строка с прокруткой вбок, на большом экране — переносятся */}
-          <div ref={chips} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none]">
+          <div ref={chips} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none]">
             <Chip active={segment === null} onClick={() => pick(null)} label="Все" count={segments.data?.total} />
             {segments.data?.segments.filter((s) => s.count > 0).map((s) => (
               <Chip key={s.code} active={segment === s.code} onClick={() => pick(s.code)} label={s.title} count={s.count} />
