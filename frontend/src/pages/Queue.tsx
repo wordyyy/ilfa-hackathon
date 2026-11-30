@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Baby, Download, PhoneOff, Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
 import { api } from '../lib/api'
@@ -50,6 +50,10 @@ export default function Queue() {
   }, [empty, total, page, setParams])
 
   const pick = (code: string | null) => setParams({ seg: code ?? '' })
+  const chips = useRef<HTMLDivElement>(null)
+  useEffect(() => {  // на телефоне выбранный повод из конца строки должен быть виден, а не за краем экрана
+    chips.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [segment, segments.data])
   const current = segments.data?.segments.find((s) => s.code === segment)
   const error = segments.error ?? queue.error
   const filtered = !!params.q || ready
@@ -71,7 +75,7 @@ export default function Queue() {
       {error ? <ErrorBox error={error} /> : (
         <>
           {/* на телефоне поводы — одна строка с прокруткой вбок, на большом экране — переносятся */}
-          <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+          <div ref={chips} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none]">
             <Chip active={segment === null} onClick={() => pick(null)} label="Все" count={segments.data?.total} />
             {segments.data?.segments.filter((s) => s.count > 0).map((s) => (
               <Chip key={s.code} active={segment === s.code} onClick={() => pick(s.code)} label={s.title} count={s.count} />
@@ -167,7 +171,7 @@ export default function Queue() {
 
 function Chip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count?: number }) {
   return (
-    <button onClick={onClick}
+    <button onClick={onClick} aria-pressed={active}
       className={clsx('inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
         active ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300')}>
       {label}

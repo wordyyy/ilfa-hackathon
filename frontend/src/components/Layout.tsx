@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Calculator, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Menu, Sun, Upload, UserCog, Users, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useUser } from '../lib/auth'
@@ -43,12 +43,29 @@ export default function Layout() {
   // Меню на телефоне открыто только на том экране, где его открыли: любой переход его закрывает
   const [menuKey, setMenuKey] = useState<string | null>(null)
   const menuOpen = menuKey === location.key
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const closeMenu = () => setMenuKey(null)
   useEffect(() => {
     if (!menuOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuKey(null) }
+    const button = menuButton.current
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setMenuKey(null); return }
+      if (e.key !== 'Tab' || !panel.current) return
+      // фокус остаётся внутри открытого меню: страница под затемнением недоступна
+      const items = panel.current.querySelectorAll<HTMLElement>('a[href], button')
+      const first = items[0], last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'  // страница под меню не прокручивается
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+      if (!document.activeElement || document.activeElement === document.body) button?.focus()  // фокус — туда, откуда открыли меню
+    }
   }, [menuOpen])
 
   const content = (
@@ -114,7 +131,7 @@ export default function Layout() {
             {summary.data.due}
           </NavLink>
         ) : null}
-        <button onClick={() => setMenuKey(location.key)} aria-expanded={menuOpen} aria-controls="mobile-menu"
+        <button ref={menuButton} onClick={() => setMenuKey(location.key)} aria-expanded={menuOpen} aria-controls="mobile-menu"
           className="ml-auto inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-stone-200 hover:bg-white/10">
           <Menu className="size-5" /> Меню
         </button>
@@ -122,7 +139,7 @@ export default function Layout() {
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={closeMenu} aria-hidden="true" />
-          <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="Меню"
+          <div id="mobile-menu" ref={panel} role="dialog" aria-modal="true" aria-label="Меню"
             className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-graphite px-4 py-5 text-stone-300 shadow-xl">
             <button onClick={closeMenu} aria-label="Закрыть меню" autoFocus
               className="absolute top-4 right-3 grid size-8 place-items-center rounded-lg text-stone-400 hover:bg-white/10 hover:text-white">

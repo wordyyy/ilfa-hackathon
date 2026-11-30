@@ -35,6 +35,13 @@ html {
   outline-offset: 2px;
 }
 
+/* у текстовых полей своё мягкое кольцо фокуса — вторая обводка не нужна */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
