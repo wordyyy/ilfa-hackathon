@@ -24,7 +24,7 @@ export function plural(n: number, one: string, few: string, many: string) {
 
 export function ago(days: number | null) {
   if (days === null) return '—'
-  if (days === 0) return 'сегодня'
+  if (days === 0) return 'в день выгрузки'  // давность считается от последней даты в выгрузках, а не от сегодняшнего числа
   if (days < 31) return `${days} ${plural(days, 'день', 'дня', 'дней')} назад`
   const months = Math.round(days / 30)
   return `${months} ${plural(months, 'месяц', 'месяца', 'месяцев')} назад`

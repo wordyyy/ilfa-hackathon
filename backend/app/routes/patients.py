@@ -5,11 +5,12 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import Patient, Visit, VisitItem, get_session
 from ..profiles import as_of
+from ..search import matching_ids
 
 router = APIRouter()
 
@@ -38,10 +39,8 @@ def list_patients(q: str | None = None, sort: SortKey = "last_visit", desc: bool
     stmt = (select(Patient, visits.c.visits, visits.c.first_visit, visits.c.last_visit, ltv.label("ltv"))
             .join(visits, visits.c.patient_id == Patient.id)
             .outerjoin(revenue, revenue.c.patient_id == Patient.id))
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Patient.last_name.ilike(like), Patient.first_name.ilike(like),
-                              Patient.phone.ilike(like)))
+    if q and q.strip():
+        stmt = stmt.where(Patient.id.in_(matching_ids(session, q)))
     order = {"last_visit": visits.c.last_visit, "ltv": ltv, "visits": visits.c.visits,
              "name": Patient.last_name}[sort]
     total = session.scalar(select(func.count()).select_from(stmt.subquery()))

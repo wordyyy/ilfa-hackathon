@@ -16,6 +16,13 @@ ITEMS_HEADER = "Наименование"
 SEX_MAP = {"муж": "M", "жен": "F"}
 
 
+def person_name(text: str | None) -> str | None:
+    """Имя, набранное капслоком («ОСМАНОВ ИЛЬЯС НАРИМАНОВИЧ»), — к обычному виду, чтобы врач писался одинаково."""
+    if not text or not any(c.isalpha() for c in text) or text != text.upper():
+        return text
+    return " ".join("-".join(part.capitalize() for part in word.split("-")) for word in text.split())
+
+
 class ParseError(ValueError):
     pass
 
@@ -103,7 +110,7 @@ def parse_visit(content: bytes) -> ParsedVisit:
             continue
         visit.items.append(ParsedItem(
             service=name,
-            doctor=_text(row[1]),
+            doctor=person_name(_text(row[1])),
             qty=_num(row[2]) or 1.0,
             price=_num(row[3]),
             amount=_num(row[4]),

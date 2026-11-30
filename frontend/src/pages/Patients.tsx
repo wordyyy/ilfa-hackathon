@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Avatar, Card, ErrorBox, PageHeader, Pager, RecencyBadge } from '../components/ui'
+import { Avatar, Button, Card, ErrorBox, PageHeader, Pager, RecencyBadge } from '../components/ui'
 import { api } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
 
@@ -49,10 +49,10 @@ export default function Patients() {
     <>
       <PageHeader
         title="Пациенты"
-        subtitle={data ? `${number(data.total)} ${plural(data.total, 'пациент', 'пациента', 'пациентов')}` : ' '}
+        subtitle={data ? `${number(data.total)} ${plural(data.total, 'пациент', 'пациента', 'пациентов')} · данные на ${date(data.as_of)}` : ' '}
         action={
           <label className="relative block w-80">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -transtone-y-1/2 text-stone-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -109,6 +109,12 @@ export default function Patients() {
               ))}
             </tbody>
           </table>
+          {data && data.total === 0 && query.trim() && (
+            <div className="flex flex-col items-center gap-3 px-5 py-12 text-center text-sm text-stone-500">
+              Никого не нашли по запросу «{query.trim()}». Проверьте написание или ищите по телефону.
+              <Button variant="secondary" onClick={() => setQ('')}>Сбросить поиск</Button>
+            </div>
+          )}
           <Pager page={page} pages={pages} onChange={setPage} />
         </Card>
       )}
