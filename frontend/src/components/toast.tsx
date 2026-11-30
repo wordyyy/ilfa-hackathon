@@ -24,10 +24,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
-  useEffect(() => {
-    const timer = setTimeout(onClose, toast.action ? 8000 : 4000)
+  const closeRef = useRef(onClose)
+  useEffect(() => { closeRef.current = onClose })
+  const long = !!toast.action
+  useEffect(() => {  // таймер заводится один раз на уведомление и не сбрасывается от новых
+    const timer = setTimeout(() => closeRef.current(), long ? 8000 : 4000)
     return () => clearTimeout(timer)
-  }, [toast.action, onClose])
+  }, [long])
   return (
     <div className="pointer-events-auto flex items-center gap-3 rounded-xl bg-graphite px-4 py-3 text-sm text-stone-100 shadow-lg">
       <CircleCheck className="size-4 shrink-0 text-brand-300" />

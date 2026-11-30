@@ -134,6 +134,7 @@ class Communication(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
     outcome: Mapped[str | None] = mapped_column(String(16))  # итог контакта: no_answer / callback / booked / declined
     outcome_at: Mapped[datetime | None] = mapped_column(DateTime)
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"))  # задача, поставленная итогом
 
 
 def _add_missing_columns() -> None:

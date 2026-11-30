@@ -131,9 +131,20 @@ def undo_communication(comm_id: int, session: Session = Depends(get_session), us
         raise HTTPException(403, "Отменить можно только свою отметку")
     if c.created_at < _utcnow() - UNDO_WINDOW:
         raise HTTPException(409, "Отметку можно отменить только в первые 15 минут")
+    if c.channel == "telegram" and c.status == "sent":
+        raise HTTPException(409, "Сообщение уже ушло в Telegram — его нельзя отменить")
+    _drop_auto_task(session, c)
     session.delete(c)
     session.commit()
     return Response(status_code=204)
+
+
+def _drop_auto_task(session: Session, c: Communication) -> None:
+    """Убирает невыполненную задачу, которую поставил прежний итог этой отметки."""
+    task = session.get(Task, c.task_id) if c.task_id else None
+    if task is not None and not task.done:
+        session.delete(task)
+    c.task_id = None
 
 
 class OutcomeIn(BaseModel):
@@ -144,6 +155,8 @@ class OutcomeIn(BaseModel):
     def _callback_has_date(self):
         if self.outcome == "callback" and self.callback_date is None:
             raise ValueError("Укажите, когда перезвонить")
+        if self.callback_date is not None and self.callback_date < clinic_today():
+            raise ValueError("Дата звонка уже прошла")
         return self
 
 
@@ -151,6 +164,9 @@ class OutcomeIn(BaseModel):
 def set_outcome(comm_id: int, body: OutcomeIn, session: Session = Depends(get_session), user: User = Depends(current_user)):
     """Итог контакта. «Не дозвонился» и «перезвонить» сами ставят задачу — пациент вернётся менеджеру в нужный день."""
     c = _communication(session, comm_id)
+    if c.status != "sent":
+        raise HTTPException(409, "Итог ставится только у отправленного сообщения")
+    _drop_auto_task(session, c)  # передумали — прежняя автозадача не должна висеть
     c.outcome, c.outcome_at = body.outcome, _utcnow()
     task = None
     if body.outcome == "no_answer":
@@ -160,6 +176,8 @@ def set_outcome(comm_id: int, body: OutcomeIn, session: Session = Depends(get_se
         task = Task(patient_id=c.patient_id, user_id=user.id, title="Перезвонить", due_date=body.callback_date)
     if task is not None:
         session.add(task)
+        session.flush()
+        c.task_id = task.id
     session.commit()
     template = session.get(Template, c.template_id) if c.template_id else None
     author = session.get(User, c.user_id) if c.user_id else None

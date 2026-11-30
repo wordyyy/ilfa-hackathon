@@ -39,6 +39,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const qc = useQueryClient()
   const toast = useToast()
   const recs = useQuery({ queryKey: ['recommendations', patient.id], queryFn: () => api.recommendations(patient.id) })
+  const comms = useQuery({ queryKey: ['communications', patient.id], queryFn: () => api.patientCommunications(patient.id) })
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta })
   const [active, setActive] = useState(0)
   const [text, setText] = useState('')
@@ -69,8 +70,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
       refresh()
       if (c.duplicate) { toast('Эта отправка уже отмечена'); return }
       if (c.status !== 'sent') return
-      const what = channel === 'manual' ? (c.copied ? 'Текст скопирован, отправка отмечена' : 'Отправка отмечена') : 'Сообщение отправлено'
-      toast(what, { action: { label: 'Отменить', run: () => undo.mutate(c.id) } })
+      if (channel === 'manual') {
+        toast(c.copied ? 'Текст скопирован, отправка отмечена' : 'Отправка отмечена', { action: { label: 'Отменить', run: () => undo.mutate(c.id) } })
+      } else toast('Сообщение отправлено')  // ушедшее в Telegram не отменить
     },
   })
   const changed = () => { if (send.data) send.reset() }  // новая правка — новая отправка
@@ -79,6 +81,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     ? 'Нет согласия пациента на сообщения — отметьте его в контактах ниже.'
     : channel === 'manual' && !patient.phone ? 'Телефон не указан — добавьте его в контактах ниже.' : null
   const sent = send.data?.status === 'sent' ? send.data : null
+  // Итог ставится к последней отправке — и сразу после отметки, и вернувшись к пациенту позже (после звонка)
+  const latest = comms.data?.[0]
+  const awaitingOutcome = latest && latest.status === 'sent' && (!latest.outcome || latest.id === sent?.id) ? latest : null
   const recommendations = recs.data?.recommendations ?? []
   const others = recommendations.map((r, i) => ({ r, i })).filter(({ i }) => i !== 0)
 
@@ -160,10 +165,10 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                 {(send.data?.status === 'failed' || send.error) && (
                   <p className="text-[13px] text-rose-700">{send.data?.error ?? send.error?.message}</p>
                 )}
-                {sent && (
+                {(sent || awaitingOutcome) && (
                   <div className="space-y-3 border-t border-stone-100 pt-4">
-                    <Outcome comm={sent} />
-                    <NextPatient patientId={patient.id} variant="button" />
+                    {awaitingOutcome && <Outcome key={awaitingOutcome.id} comm={awaitingOutcome} />}
+                    {sent && <NextPatient patientId={patient.id} variant="button" />}
                   </div>
                 )}
               </>

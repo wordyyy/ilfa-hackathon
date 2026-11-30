@@ -111,3 +111,28 @@ def test_next_patient_follows_queue_order(client, people):
     assert nxt(a) == b  # текущий уже вышел из очереди — всё равно следующий по порядку
     assert nxt(a, q="гамма") == c
     assert nxt(a, segment="unfinished") == b
+
+
+def test_changing_outcome_replaces_auto_task(client, people):
+    a = people["Альфа"]
+    cid = send(client, a).json()["id"]
+    client.put(f"/api/communications/{cid}/outcome", json={"outcome": "no_answer"})
+    client.put(f"/api/communications/{cid}/outcome", json={"outcome": "no_answer"})
+    assert len(client.get(f"/api/patients/{a}/tasks").json()) == 1
+    client.put(f"/api/communications/{cid}/outcome", json={"outcome": "booked"})
+    assert client.get(f"/api/patients/{a}/tasks").json() == []
+
+
+def test_undo_removes_auto_task(client, people):
+    a = people["Альфа"]
+    cid = send(client, a).json()["id"]
+    day = (clinic_today() + timedelta(days=7)).isoformat()
+    client.put(f"/api/communications/{cid}/outcome", json={"outcome": "callback", "callback_date": day})
+    assert client.delete(f"/api/communications/{cid}").status_code == 204
+    assert client.get(f"/api/patients/{a}/tasks").json() == [] and in_queue(client, a)
+
+
+def test_outcome_validation(client, people):
+    cid = send(client, people["Альфа"]).json()["id"]
+    past = (clinic_today() - timedelta(days=1)).isoformat()
+    assert client.put(f"/api/communications/{cid}/outcome", json={"outcome": "callback", "callback_date": past}).status_code == 422
