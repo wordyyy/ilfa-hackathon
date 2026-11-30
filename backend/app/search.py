@@ -36,7 +36,9 @@ def matching_ids(session: Session, q: str) -> list[int]:
     for pid, last, first, phone in session.execute(
             select(Patient.id, Patient.last_name, Patient.first_name, Patient.phone)):
         if by_phone:
-            if phone and query_digits in phone_digits(phone):
+            own = phone_digits(phone)
+            # «+7 916 123» и «8916123» — начало номера с кодом страны, поэтому сравниваем и с 7…/8…
+            if own and any(query_digits in form for form in (own, "7" + own, "8" + own)):
                 found.append(pid)
         else:
             tokens = f"{fold(last)} {fold(first)}".replace("-", " ").split()

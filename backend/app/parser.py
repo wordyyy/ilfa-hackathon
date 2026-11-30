@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -20,7 +21,8 @@ def person_name(text: str | None) -> str | None:
     """Имя, набранное капслоком («ОСМАНОВ ИЛЬЯС НАРИМАНОВИЧ»), — к обычному виду, чтобы врач писался одинаково."""
     if not text or not any(c.isalpha() for c in text) or text != text.upper():
         return text
-    return " ".join("-".join(part.capitalize() for part in word.split("-")) for word in text.split())
+    # каждая группа букв — с заглавной: «ИВАНОВА-ПЕТРОВА И.И.» → «Иванова-Петрова И.И.»
+    return re.sub(r"[^\W\d_]+", lambda m: m[0].capitalize(), " ".join(text.split()))
 
 
 class ParseError(ValueError):
@@ -100,7 +102,7 @@ def parse_visit(content: bytes) -> ParsedVisit:
         last_name=_text(head["Фамилия"]),
         first_name=_text(head["Имя"]),
         sex=SEX_MAP.get(sex_raw[:3]),
-        author=_text(head.get("Автор")),
+        author=person_name(_text(head.get("Автор"))),
         comment=_text(head.get("Комментарий")),
     )
     for row in rows[i + 1:]:

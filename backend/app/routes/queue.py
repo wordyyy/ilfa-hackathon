@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..clock import clinic_today
 from ..db import Communication, Patient, Task, get_session
-from ..profiles import compute_profiles
+from ..profiles import as_of, compute_profiles
 from ..segments import SEGMENTS, Profile
 
 router = APIRouter()
@@ -45,6 +45,7 @@ def segments(session: Session = Depends(get_session)):
         ltv[p.segment] = ltv.get(p.segment, 0) + p.ltv
     return {
         "total": len(queue),
+        "as_of": as_of(session),  # от этой даты считается «N дней назад» в очереди
         "segments": [{"code": s.code, "title": s.title, "description": s.description, "count": counts[s.code],
                       "avg_ltv": round(ltv.get(s.code, 0) / counts[s.code], 2) if counts[s.code] else 0}
                      for s in SEGMENTS.values()],

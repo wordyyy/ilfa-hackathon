@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, Badge, Card, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
 import { api } from '../lib/api'
-import { ago, fullName, money, number, plural } from '../lib/format'
+import { ago, date, fullName, money, number, plural } from '../lib/format'
 
 const PAGE = 25
 
@@ -29,7 +29,7 @@ export default function Queue() {
       <PageHeader
         title="Возврат пациентов"
         subtitle={segments.data
-          ? `${number(segments.data.total)} ${plural(segments.data.total, 'пациент ждёт', 'пациента ждут', 'пациентов ждут')} контакта · самые важные сверху`
+          ? `${number(segments.data.total)} ${plural(segments.data.total, 'пациент ждёт', 'пациента ждут', 'пациентов ждут')} контакта · самые важные сверху · данные на ${date(segments.data.as_of)}`
           : ' '}
         action={
           <a href={api.queueExportUrl(segment)} download

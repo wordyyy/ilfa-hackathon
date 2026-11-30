@@ -76,7 +76,7 @@ export interface ImportReport {
 }
 
 export interface SegmentInfo { code: string; title: string; description: string; count: number; avg_ltv: number }
-export interface Segments { total: number; segments: SegmentInfo[] }
+export interface Segments { total: number; as_of: string; segments: SegmentInfo[] }
 
 export interface QueueItem {
   patient_id: number; last_name: string; first_name: string; sex: Sex; phone: string | null

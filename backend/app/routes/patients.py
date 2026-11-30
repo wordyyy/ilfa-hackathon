@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import bindparam, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import Patient, Visit, VisitItem, get_session
@@ -40,7 +40,9 @@ def list_patients(q: str | None = None, sort: SortKey = "last_visit", desc: bool
             .join(visits, visits.c.patient_id == Patient.id)
             .outerjoin(revenue, revenue.c.patient_id == Patient.id))
     if q and q.strip():
-        stmt = stmt.where(Patient.id.in_(matching_ids(session, q)))
+        # id подставляются в SQL литералами: на короткий запрос их тысячи, а старый SQLite ограничен 999 параметрами
+        ids = bindparam("ids", matching_ids(session, q), expanding=True, literal_execute=True)
+        stmt = stmt.where(Patient.id.in_(ids))
     order = {"last_visit": visits.c.last_visit, "ltv": ltv, "visits": visits.c.visits,
              "name": Patient.last_name}[sort]
     total = session.scalar(select(func.count()).select_from(stmt.subquery()))
