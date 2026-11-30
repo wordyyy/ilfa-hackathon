@@ -33,8 +33,13 @@ def test_link_pattern_handles_spaces_and_encoding(tmp_path):
 
 def test_frontend_works_offline():
     """Интерфейс не тянет ресурсы с чужих серверов: показ на защите не зависит от интернета."""
-    sources = [ROOT / "frontend" / "index.html", ROOT / "frontend" / "src" / "index.css"]
-    external = [p.name for p in sources if re.search(r"(src|href|url)\s*[=(]\s*[\"']?https?://", p.read_text(encoding="utf-8"))]
+    front = ROOT / "frontend"
+    sources = [front / "index.html", *(front / "src").rglob("*.ts"), *(front / "src").rglob("*.tsx"),
+               *(front / "src").rglob("*.css")]
+    remote = re.compile(r"""(src|href|url|import)\s*[=(]?\s*["']?https?://|from\s+["']https?://""")
+    external = [str(p.relative_to(front)) for p in sources if remote.search(p.read_text(encoding="utf-8"))]
     assert not external, f"внешние ресурсы в {external}"
-    fonts = ROOT / "frontend" / "public" / "fonts"
-    assert (fonts / "OFL.txt").exists() and len(list(fonts.glob("montserrat-*.woff2"))) == 4
+    css = (front / "src" / "index.css").read_text(encoding="utf-8")
+    fonts = re.findall(r'url\("(/fonts/[^"]+)"\)', css)
+    assert fonts and all((front / "public" / f.lstrip("/")).exists() for f in fonts)
+    assert (front / "public" / "fonts" / "OFL.txt").exists()  # лицензия шрифта рядом с файлами
