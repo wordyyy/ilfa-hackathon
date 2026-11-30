@@ -18,6 +18,7 @@ export function ContactCard({ patient }: { patient: PatientCard }) {
       qc.invalidateQueries({ queryKey: ['queue'] })
       qc.invalidateQueries({ queryKey: ['patients'] })
       qc.invalidateQueries({ queryKey: ['next'] })
+      qc.invalidateQueries({ queryKey: ['today'] })
       toast('Контакты сохранены')
     },
   })

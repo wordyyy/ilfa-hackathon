@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ToastProvider } from './components/toast'
 import { ErrorBox } from './components/ui'
@@ -13,8 +13,10 @@ import Login from './pages/Login'
 import PatientCard from './pages/PatientCard'
 import Patients from './pages/Patients'
 import Queue from './pages/Queue'
+import Staff from './pages/Staff'
 import Tasks from './pages/Tasks'
 import Templates from './pages/Templates'
+import Today from './pages/Today'
 
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -38,7 +40,10 @@ function AuthGate() {
       <BrowserRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<Dashboard />} />
+            {/* менеджер начинает день с «Сегодня», администратор — с обзора клиники */}
+            <Route index element={<Navigate to={me.data.role === 'admin' ? '/overview' : '/today'} replace />} />
+            <Route path="overview" element={<Dashboard />} />
+            <Route path="today" element={<Today />} />
             <Route path="queue" element={<Queue />} />
             <Route path="tasks" element={<Tasks />} />
             <Route path="patients" element={<Patients />} />
@@ -47,6 +52,7 @@ function AuthGate() {
             <Route path="journal" element={<Journal />} />
             <Route path="economics" element={<Economics />} />
             <Route path="import" element={<Import />} />
+            {me.data.role === 'admin' && <Route path="staff" element={<Staff />} />}
           </Route>
         </Routes>
       </BrowserRouter>

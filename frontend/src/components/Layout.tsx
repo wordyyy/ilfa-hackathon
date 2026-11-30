@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Calculator, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Upload, Users } from 'lucide-react'
+import { Calculator, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Sun, Upload, UserCog, Users } from 'lucide-react'
 import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -9,7 +9,8 @@ import { useUser } from '../lib/auth'
 type NavItem = { to: string; label: string; icon: typeof Users; end?: boolean; adminOnly?: boolean; badge?: boolean }
 
 const NAV: NavItem[] = [
-  { to: '/', label: 'Обзор', icon: LayoutDashboard, end: true },
+  { to: '/today', label: 'Сегодня', icon: Sun },
+  { to: '/overview', label: 'Обзор', icon: LayoutDashboard },
   { to: '/queue', label: 'Возврат пациентов', icon: HeartHandshake },
   { to: '/tasks', label: 'Задачи', icon: ListTodo, badge: true },
   { to: '/patients', label: 'Пациенты', icon: Users },
@@ -17,6 +18,7 @@ const NAV: NavItem[] = [
   { to: '/journal', label: 'Журнал', icon: History },
   { to: '/economics', label: 'Экономика', icon: Calculator },
   { to: '/import', label: 'Загрузка данных', icon: Upload, adminOnly: true },
+  { to: '/staff', label: 'Сотрудники', icon: UserCog, adminOnly: true },
 ]
 
 const QUEUE_KEY = 'queue-search'

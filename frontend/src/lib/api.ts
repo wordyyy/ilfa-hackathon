@@ -98,6 +98,13 @@ export interface Communication {
   user_name: string | null; user_id: number | null; patient_name?: string; returned?: boolean
   outcome: Outcome | null; outcome_at: string | null; duplicate?: boolean
 }
+export interface Today {
+  date: string; tasks_overdue: number; tasks_today: number; ready: number; sent_today: number; booked_today: number
+  top: { patient_id: number; last_name: string; first_name: string; segment_title: string; reason: string; ltv: number }[]
+}
+export interface StaffUser { id: number; login: string; name: string; role: 'admin' | 'manager'; role_title: string; active: boolean }
+export type StaffPatch = Partial<{ name: string; role: 'admin' | 'manager'; active: boolean; password: string }>
+
 export type Outcome = 'no_answer' | 'callback' | 'booked' | 'declined'
 export const OUTCOMES: Record<Outcome, string> = { no_answer: 'Не дозвонился', callback: 'Перезвонить', booked: 'Записался', declined: 'Отказался' }
 export interface Journal { total: number; stats: { sent: number; failed: number; contacted: number; returned: number; booked: number; conversion: number }; items: Communication[] }
@@ -118,7 +125,7 @@ export interface Task {
 }
 
 /** Что обновить после изменения задачи: списки задач, счётчик, очередь (задача может отложить контакт). */
-export const TASK_KEYS = ['tasks', 'task-summary', 'patient-tasks', 'queue', 'segments']
+export const TASK_KEYS = ['tasks', 'task-summary', 'patient-tasks', 'queue', 'segments', 'today']
 
 /** Что обновить после отметки отправки или итога контакта: историю, журнал, очередь и задачи. */
 export const CONTACT_KEYS = [...TASK_KEYS, 'communications', 'journal', 'next']
@@ -166,6 +173,10 @@ export const api = {
   setOutcome: (id: number, outcome: Outcome, callback_date?: string) =>
     send<Communication>(`/api/communications/${id}/outcome`, 'PUT', { outcome, callback_date }),
   nextPatient: (params: Params) => request<{ patient_id: number | null }>('/api/queue/next?' + qs(params)),
+  today: () => request<Today>('/api/today'),
+  users: () => request<StaffUser[]>('/api/users'),
+  createUser: (body: { login: string; name: string; role: 'admin' | 'manager'; password: string }) => send<StaffUser>('/api/users', 'POST', body),
+  updateUser: (id: number, body: StaffPatch) => send<StaffUser>(`/api/users/${id}`, 'PATCH', body),
   journal: (params: Params) => request<Journal>('/api/communications?' + qs(params)),
   templates: () => request<Template[]>('/api/templates'),
   createTemplate: (body: TemplateInput) => send<Template>('/api/templates', 'POST', body),
