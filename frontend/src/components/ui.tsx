@@ -143,8 +143,8 @@ export function Pager({ page, pages, onChange }: { page: number; pages: number; 
     <div className="flex items-center justify-between border-t border-stone-100 px-5 py-3 text-sm text-stone-500">
       <span>Страница {page + 1} из {pages}</span>
       <div className="flex gap-1">
-        <button className={btn} disabled={page === 0} onClick={() => onChange(page - 1)}><ChevronLeft className="size-4" /></button>
-        <button className={btn} disabled={page + 1 >= pages} onClick={() => onChange(page + 1)}><ChevronRight className="size-4" /></button>
+        <button className={btn} disabled={page === 0} onClick={() => onChange(page - 1)} aria-label="Предыдущая страница"><ChevronLeft className="size-4" /></button>
+        <button className={btn} disabled={page + 1 >= pages} onClick={() => onChange(page + 1)} aria-label="Следующая страница"><ChevronRight className="size-4" /></button>
       </div>
     </div>
   )

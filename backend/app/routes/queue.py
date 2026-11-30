@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from ..clock import clinic_today
 from ..db import Communication, Patient, Task, get_session
 from ..profiles import as_of, compute_profiles
+from ..search import matching_ids
 from ..segments import SEGMENTS, Profile
 
 router = APIRouter()
@@ -26,13 +27,29 @@ def _queue(session: Session) -> list[Profile]:
     return [p for p in compute_profiles(session).values() if p.segment and p.patient_id not in skip]
 
 
-def _sorted_queue(session: Session, segment: str | None) -> list[Profile]:
+def _reachable_ids(session: Session) -> set[int]:
+    """Кому можно написать прямо сейчас: есть телефон и согласие на сообщения."""
+    return set(session.scalars(select(Patient.id).where(Patient.phone.is_not(None), Patient.marketing_consent.is_(True))))
+
+
+def _filtered_queue(session: Session, segment: str | None, q: str | None) -> list[Profile]:
     if segment and segment not in SEGMENTS:
         raise HTTPException(422, "Неизвестный сегмент")
     items = _queue(session)
     if segment:
         items = [p for p in items if p.segment == segment]
+    if q and q.strip():
+        found = set(matching_ids(session, q))
+        items = [p for p in items if p.patient_id in found]
     items.sort(key=lambda p: (-p.priority, p.patient_id))
+    return items
+
+
+def _sorted_queue(session: Session, segment: str | None, q: str | None = None, ready: bool = False) -> list[Profile]:
+    items = _filtered_queue(session, segment, q)
+    if ready:
+        reachable = _reachable_ids(session)
+        items = [p for p in items if p.patient_id in reachable]
     return items
 
 
@@ -53,13 +70,17 @@ def segments(session: Session = Depends(get_session)):
 
 
 @router.get("/api/queue")
-def queue(segment: str | None = None, limit: int = Query(50, le=200), offset: int = 0,
-          session: Session = Depends(get_session)):
-    items = _sorted_queue(session, segment)
+def queue(segment: str | None = None, q: str | None = None, ready: bool = False,
+          limit: int = Query(50, le=200), offset: int = 0, session: Session = Depends(get_session)):
+    candidates = _filtered_queue(session, segment, q)
+    reachable = _reachable_ids(session)
+    ready_total = sum(p.patient_id in reachable for p in candidates)
+    items = [p for p in candidates if p.patient_id in reachable] if ready else candidates
     page = items[offset: offset + limit]
     patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_([x.patient_id for x in page])))}
     return {
         "total": len(items),
+        "ready_total": ready_total,  # сколько из выборки можно взять в работу: есть телефон и согласие
         "items": [{
             "patient_id": x.patient_id,
             "last_name": patients[x.patient_id].last_name,
@@ -85,8 +106,9 @@ EXPORT_COLUMNS = [("Пациент", 26), ("Телефон", 16), ("Соглас
 
 
 @router.get("/api/queue/export")
-def export_queue(segment: str | None = None, session: Session = Depends(get_session)):
-    items = _sorted_queue(session, segment)
+def export_queue(segment: str | None = None, q: str | None = None, ready: bool = False,
+                 session: Session = Depends(get_session)):
+    items = _sorted_queue(session, segment, q, ready)
     patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_([x.patient_id for x in items])))}
     wb = Workbook()
     ws = wb.active

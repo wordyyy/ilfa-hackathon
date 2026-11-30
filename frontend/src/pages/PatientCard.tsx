@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Phone, Stethoscope } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { CommunicationHistory } from '../components/patient/CommunicationHistory'
 import { ContactCard } from '../components/patient/ContactCard'
 import { OutreachPanel } from '../components/patient/OutreachPanel'
@@ -8,9 +8,11 @@ import { TaskCard } from '../components/patient/TaskCard'
 import { Avatar, Badge, Card, CardHeader, ErrorBox, RecencyBadge, Skeleton } from '../components/ui'
 import { api, type Visit } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
+import { backLink, type FromState } from '../lib/rowLink'
 
 export default function PatientCard() {
   const { id = '' } = useParams()
+  const back = backLink((useLocation().state as FromState | null)?.from)
   const { data: p, error, isLoading } = useQuery({ queryKey: ['patient', id], queryFn: () => api.patient(id) })
 
   if (error) return <ErrorBox error={error} />
@@ -18,8 +20,8 @@ export default function PatientCard() {
 
   return (
     <>
-      <Link to="/patients" className="mb-5 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
-        <ArrowLeft className="size-4" /> Все пациенты
+      <Link to={back.to} className="mb-5 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
+        <ArrowLeft className="size-4" /> {back.label}
       </Link>
 
       <Card className="p-6">

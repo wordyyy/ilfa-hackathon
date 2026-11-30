@@ -83,7 +83,7 @@ export interface QueueItem {
   marketing_consent: boolean; segment: string; segment_title: string; reason: string; other_segments: string[]
   priority: number; days_since_last: number; ltv: number; visits: number; is_child: boolean
 }
-export interface QueuePage { total: number; items: QueueItem[] }
+export interface QueuePage { total: number; ready_total: number; items: QueueItem[] }
 
 export interface Recommendation {
   template_id: number; title: string; segment: string; segment_title: string; score: number; reason: string; text: string
@@ -151,7 +151,7 @@ export const api = {
     send<PatientCard>(`/api/patients/${id}`, 'PATCH', body),
   segments: () => request<Segments>('/api/segments'),
   queue: (params: Params) => request<QueuePage>('/api/queue?' + qs(params)),
-  queueExportUrl: (segment: string | null) => '/api/queue/export' + (segment ? `?segment=${encodeURIComponent(segment)}` : ''),
+  queueExportUrl: (params: Params) => '/api/queue/export?' + qs(params),
   recommendations: (id: number) => request<Recommendations>(`/api/patients/${id}/recommendations`),
   patientCommunications: (id: number) => request<Communication[]>(`/api/patients/${id}/communications`),
   sendCommunication: (id: number, body: { template_id: number | null; segment: string | null; channel: Channel; text: string }) =>

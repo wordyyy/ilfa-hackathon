@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Calculator, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Upload, Users } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useUser } from '../lib/auth'
 
@@ -18,8 +19,20 @@ const NAV: NavItem[] = [
   { to: '/import', label: 'Загрузка данных', icon: Upload, adminOnly: true },
 ]
 
+const QUEUE_KEY = 'queue-search'
+
+/** Последний вид очереди (повод, поиск, страница): пункт меню возвращает к нему, а не к началу списка. */
+function savedQueueSearch() {
+  try { return sessionStorage.getItem(QUEUE_KEY) ?? '' } catch { return '' }
+}
+
 export default function Layout() {
   const user = useUser()
+  const location = useLocation()
+  useEffect(() => {
+    if (location.pathname !== '/queue') return
+    try { sessionStorage.setItem(QUEUE_KEY, location.search) } catch { /* приватный режим — просто не запоминаем */ }
+  }, [location.pathname, location.search])
   const summary = useQuery({ queryKey: ['task-summary'], queryFn: api.taskSummary, refetchInterval: 60_000 })
   const logout = async () => {
     await api.logout().catch(() => undefined)
@@ -39,7 +52,7 @@ export default function Layout() {
           {NAV.filter((n) => !n.adminOnly || user.role === 'admin').map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink
               key={to}
-              to={to}
+              to={to === '/queue' ? '/queue' + savedQueueSearch() : to}
               end={end}
               className={({ isActive }) =>
                 clsx(

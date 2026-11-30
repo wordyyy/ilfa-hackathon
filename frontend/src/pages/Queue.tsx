@@ -1,28 +1,41 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Baby, Download, PhoneOff } from 'lucide-react'
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Avatar, Badge, Card, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
+import { Baby, Download, PhoneOff, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Avatar, Badge, Button, Card, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
 import { api } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
+import { useRowLink } from '../lib/rowLink'
+import { useListParams } from '../lib/useListParams'
 
 const PAGE = 25
+const DEFAULTS = { seg: '', q: '', ready: false, page: 1 }
 
 export default function Queue() {
-  const navigate = useNavigate()
-  const [segment, setSegment] = useState<string | null>(null)
-  const [page, setPage] = useState(0)
+  const [params, setParams] = useListParams(DEFAULTS)
+  const { seg, ready } = params
+  const segment = seg || null
+  const page = Math.max(0, params.page - 1)
+  const [text, setText] = useState(params.q)
+  const { row, state } = useRowLink()
+
+  useEffect(() => {  // поиск уходит в адрес с небольшой задержкой, чтобы не дёргать сервер на каждую букву
+    const t = setTimeout(() => { if (text.trim() !== params.q) setParams({ q: text.trim() }) }, 250)
+    return () => clearTimeout(t)
+  }, [text, params.q, setParams])
+
   const segments = useQuery({ queryKey: ['segments'], queryFn: api.segments })
   const queue = useQuery({
-    queryKey: ['queue', segment, page],
-    queryFn: () => api.queue({ segment, limit: PAGE, offset: page * PAGE }),
+    queryKey: ['queue', segment, params.q, ready, page],
+    queryFn: () => api.queue({ segment, q: params.q, ready, limit: PAGE, offset: page * PAGE }),
     placeholderData: keepPreviousData,
   })
 
-  const pick = (code: string | null) => { setSegment(code); setPage(0) }
+  const pick = (code: string | null) => setParams({ seg: code ?? '' })
   const current = segments.data?.segments.find((s) => s.code === segment)
   const error = segments.error ?? queue.error
+  const filtered = !!params.q || ready
 
   return (
     <>
@@ -32,7 +45,7 @@ export default function Queue() {
           ? `${number(segments.data.total)} ${plural(segments.data.total, 'пациент ждёт', 'пациента ждут', 'пациентов ждут')} контакта · самые важные сверху · данные на ${date(segments.data.as_of)}`
           : ' '}
         action={
-          <a href={api.queueExportUrl(segment)} download
+          <a href={api.queueExportUrl({ segment, q: params.q, ready })} download
             className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
             <Download className="size-4" /> Скачать Excel
           </a>
@@ -51,6 +64,18 @@ export default function Queue() {
               {current.description}. Средний LTV в сегменте — {money(current.avg_ltv)}.
             </p>
           )}
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <label className="relative block w-full max-w-sm">
+              <span className="sr-only">Поиск в очереди</span>
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Найти в очереди: фамилия, имя или телефон"
+                className="w-full rounded-xl border border-stone-200 bg-white py-2 pr-3 pl-9 text-sm outline-none placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10" />
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+              <input type="checkbox" checked={ready} onChange={(e) => setParams({ ready: e.target.checked })} className="size-4 accent-brand-600" />
+              Только с контактом{queue.data && !ready ? ` · ${number(queue.data.ready_total)}` : ''}
+            </label>
+          </div>
           {!queue.data ? <Skeleton className="h-96" /> : (
             <Card className={clsx('overflow-x-auto transition-opacity', queue.isFetching && 'opacity-70')}>
               <table className="w-full text-sm">
@@ -64,15 +89,15 @@ export default function Queue() {
                 </thead>
                 <tbody>
                   {queue.data.items.map((q) => (
-                    <tr key={q.patient_id} onClick={() => navigate(`/patients/${q.patient_id}`)}
+                    <tr key={q.patient_id} {...row(`/patients/${q.patient_id}`)}
                       className="cursor-pointer border-b border-stone-100 align-top last:border-0 hover:bg-brand-50/40">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <Avatar p={{ id: q.patient_id, last_name: q.last_name, first_name: q.first_name }} />
                           <div>
                             <div className="flex items-center gap-1.5 font-medium text-stone-900">
-                              {fullName(q)}
-                              {q.is_child && <Baby className="size-3.5 text-sky-500" aria-label="ребёнок" />}
+                              <Link to={`/patients/${q.patient_id}`} state={state} className="hover:text-brand-700 focus-visible:underline">{fullName(q)}</Link>
+                              {q.is_child && <Baby className="size-3.5 text-sky-500" aria-label="ребёнок"><title>Ребёнок</title></Baby>}
                             </div>
                             <div className="text-xs text-stone-500">
                               {q.phone ?? <span className="inline-flex items-center gap-1 text-amber-700"><PhoneOff className="size-3" /> нет телефона</span>}
@@ -97,10 +122,15 @@ export default function Queue() {
                   ))}
                 </tbody>
               </table>
-              {queue.data.items.length === 0 && (
+              {queue.data.items.length === 0 && (filtered ? (
+                <div className="flex flex-col items-center gap-3 px-6 py-12 text-center text-sm text-stone-500">
+                  {params.q ? `В очереди никого не нашли по запросу «${params.q}».` : 'Нет пациентов с телефоном и согласием — заполните контакты в карточках.'}
+                  <Button variant="secondary" onClick={() => { setText(''); setParams({ q: '', ready: false }) }}>Сбросить фильтры</Button>
+                </div>
+              ) : (
                 <div className="px-6 py-12 text-center text-sm text-stone-500">Очередь пуста — всем, кому нужно, уже написали.</div>
-              )}
-              <Pager page={page} pages={Math.ceil(queue.data.total / PAGE)} onChange={setPage} />
+              ))}
+              <Pager page={page} pages={Math.ceil(queue.data.total / PAGE)} onChange={(p) => setParams({ page: p + 1 })} />
             </Card>
           )}
         </>

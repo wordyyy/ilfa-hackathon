@@ -2,13 +2,17 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Avatar, Button, Card, ErrorBox, PageHeader, Pager, RecencyBadge } from '../components/ui'
 import { api } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
+import { useRowLink } from '../lib/rowLink'
+import { useListParams } from '../lib/useListParams'
 
 type Sort = 'last_visit' | 'ltv' | 'visits' | 'name'
 const PAGE = 25
+const SORTS: Sort[] = ['last_visit', 'ltv', 'visits', 'name']
+const DEFAULTS = { q: '', sort: 'last_visit', desc: true, page: 1 }
 
 const COLUMNS: { key: Sort | null; label: string; className?: string }[] = [
   { key: 'name', label: 'Пациент' },
@@ -19,17 +23,18 @@ const COLUMNS: { key: Sort | null; label: string; className?: string }[] = [
 ]
 
 export default function Patients() {
-  const navigate = useNavigate()
-  const [q, setQ] = useState('')
-  const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<Sort>('last_visit')
-  const [desc, setDesc] = useState(true)
-  const [page, setPage] = useState(0)
+  const [params, setParams] = useListParams(DEFAULTS)
+  const query = params.q
+  const sort: Sort = SORTS.includes(params.sort as Sort) ? (params.sort as Sort) : 'last_visit'
+  const desc = params.desc
+  const page = Math.max(0, params.page - 1)
+  const [q, setQ] = useState(params.q)
+  const { row, state } = useRowLink()
 
-  useEffect(() => {
-    const t = setTimeout(() => { setQuery(q); setPage(0) }, 250)
+  useEffect(() => {  // поиск уходит в адрес с небольшой задержкой
+    const t = setTimeout(() => { if (q.trim() !== params.q) setParams({ q: q.trim() }) }, 250)
     return () => clearTimeout(t)
-  }, [q])
+  }, [q, params.q, setParams])
 
   const { data, error, isFetching } = useQuery({
     queryKey: ['patients', query, sort, desc, page],
@@ -38,9 +43,8 @@ export default function Patients() {
   })
 
   const toggleSort = (key: Sort) => {
-    if (key === sort) setDesc(!desc)
-    else { setSort(key); setDesc(key !== 'name') }
-    setPage(0)
+    if (key === sort) setParams({ desc: !desc })
+    else setParams({ sort: key, desc: key !== 'name' })
   }
 
   const pages = data ? Math.ceil(data.total / PAGE) : 0
@@ -84,14 +88,14 @@ export default function Patients() {
               {data?.items.map((p) => (
                 <tr
                   key={p.id}
-                  onClick={() => navigate(`/patients/${p.id}`)}
+                  {...row(`/patients/${p.id}`)}
                   className="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-brand-50/40"
                 >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <Avatar p={p} />
                       <div>
-                        <div className="font-medium text-stone-900">{fullName(p)}</div>
+                        <Link to={`/patients/${p.id}`} state={state} className="font-medium text-stone-900 hover:text-brand-700 focus-visible:underline">{fullName(p)}</Link>
                         <div className="text-xs text-stone-500">
                           {p.sex === 'F' ? 'Жен' : p.sex === 'M' ? 'Муж' : 'Пол не указан'} · с {date(p.first_visit)}
                         </div>
@@ -115,7 +119,7 @@ export default function Patients() {
               <Button variant="secondary" onClick={() => setQ('')}>Сбросить поиск</Button>
             </div>
           )}
-          <Pager page={page} pages={pages} onChange={setPage} />
+          <Pager page={page} pages={pages} onChange={(n) => setParams({ page: n + 1 })} />
         </Card>
       )}
     </>
