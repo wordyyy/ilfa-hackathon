@@ -26,7 +26,7 @@ export function ContactCard({ patient }: { patient: PatientCard }) {
         <Field label="Телефон">
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 900 000-00-00" className={inputClass} inputMode="tel" />
         </Field>
-        <label className="flex items-center gap-2 text-sm text-slate-700">
+        <label className="flex items-center gap-2 text-sm text-stone-700">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 accent-brand-600" />
           Согласие на информационные сообщения
         </label>

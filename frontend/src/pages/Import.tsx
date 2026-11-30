@@ -37,7 +37,7 @@ export default function Import() {
           onClick={() => input.current?.click()}
           className={clsx(
             'm-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-16 text-center transition-colors',
-            drag ? 'border-brand-500 bg-brand-50/60' : 'border-slate-200 hover:border-brand-500/60 hover:bg-slate-50/60',
+            drag ? 'border-brand-500 bg-brand-50/60' : 'border-stone-200 hover:border-brand-500/60 hover:bg-stone-50/60',
           )}
         >
           {upload.isPending ? (
@@ -47,10 +47,10 @@ export default function Import() {
               <UploadCloud className="size-7" />
             </span>
           )}
-          <div className="mt-4 text-base font-medium text-slate-900">
+          <div className="mt-4 text-base font-medium text-stone-900">
             {upload.isPending ? 'Разбираем карточки…' : 'Перетащите файлы сюда или нажмите, чтобы выбрать'}
           </div>
-          <div className="mt-1 text-sm text-slate-500">
+          <div className="mt-1 text-sm text-stone-500">
             Повторная загрузка тех же визитов безопасна — они обновятся, а не задвоятся
           </div>
           <input ref={input} type="file" multiple accept=".xls,.zip" hidden onChange={(e) => send(e.target.files)} />
@@ -63,7 +63,7 @@ export default function Import() {
 
       {r && (
         <Card className="mt-4 p-6">
-          <div className="flex items-center gap-2 font-medium text-slate-900">
+          <div className="flex items-center gap-2 font-medium text-stone-900">
             <CheckCircle2 className="size-5 text-emerald-600" /> Загрузка завершена
           </div>
           <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -75,10 +75,10 @@ export default function Import() {
           {r.errors.length > 0 && (
             <div className="mt-5">
               <div className="text-sm font-medium text-rose-700">Не удалось разобрать: {r.errors.length}</div>
-              <ul className="mt-2 max-h-48 space-y-1 overflow-auto text-[13px] text-slate-600">
+              <ul className="mt-2 max-h-48 space-y-1 overflow-auto text-[13px] text-stone-600">
                 {r.errors.map((e) => (
                   <li key={e.file} className="flex gap-2">
-                    <FileSpreadsheet className="size-4 shrink-0 text-slate-400" /> {e.file} — {e.error}
+                    <FileSpreadsheet className="size-4 shrink-0 text-stone-400" /> {e.file} — {e.error}
                   </li>
                 ))}
               </ul>
@@ -92,9 +92,9 @@ export default function Import() {
 
 function Result({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl bg-slate-50 p-4">
-      <div className="text-xs font-medium text-slate-500">{label}</div>
-      <div className="tabular mt-1 text-xl font-semibold text-slate-900">{number(value)}</div>
+    <div className="rounded-xl bg-stone-50 p-4">
+      <div className="text-xs font-medium text-stone-500">{label}</div>
+      <div className="tabular mt-1 text-xl font-semibold text-stone-900">{number(value)}</div>
     </div>
   )
 }

@@ -18,7 +18,7 @@ export default function PatientCard() {
 
   return (
     <>
-      <Link to="/patients" className="mb-5 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900">
+      <Link to="/patients" className="mb-5 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
         <ArrowLeft className="size-4" /> Все пациенты
       </Link>
 
@@ -27,11 +27,11 @@ export default function PatientCard() {
           <Avatar p={p} size="lg" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{fullName(p)}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-stone-900">{fullName(p)}</h1>
               {p.days_since_last !== null && <RecencyBadge days={p.days_since_last} />}
               {p.sex && <Badge>{p.sex === 'F' ? 'Жен' : 'Муж'}</Badge>}
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500">
               <span className="inline-flex items-center gap-1.5">
                 <Phone className="size-3.5" /> {p.phone ?? 'телефон не указан'}
               </span>
@@ -42,7 +42,7 @@ export default function PatientCard() {
           </div>
         </div>
 
-        <dl className="mt-6 grid grid-cols-2 gap-y-3 divide-x divide-slate-100 rounded-xl md:grid-cols-4 bg-slate-50/70 py-4">
+        <dl className="mt-6 grid grid-cols-2 gap-y-3 divide-x divide-stone-100 rounded-xl md:grid-cols-4 bg-stone-50/70 py-4">
           <Metric label="LTV" value={money(p.ltv)} />
           <Metric label="Визитов" value={number(p.visits_count)} />
           <Metric label="Первый визит" value={date(p.first_visit)} />
@@ -75,22 +75,22 @@ export default function PatientCard() {
 function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="px-5">
-      <dt className="text-xs font-medium text-slate-500">{label}</dt>
-      <dd className="tabular mt-1 text-lg font-semibold text-slate-900">{value}</dd>
-      {hint && <dd className="text-xs text-slate-500">{hint}</dd>}
+      <dt className="text-xs font-medium text-stone-500">{label}</dt>
+      <dd className="tabular mt-1 text-lg font-semibold text-stone-900">{value}</dd>
+      {hint && <dd className="text-xs text-stone-500">{hint}</dd>}
     </div>
   )
 }
 
 function VisitEntry({ v }: { v: Visit }) {
   return (
-    <li className="relative border-l border-slate-200 pb-6 pl-6 last:pb-0">
-      <span className={`absolute top-1 -left-[5px] size-[9px] rounded-full ring-4 ring-white ${v.items.length ? 'bg-brand-500' : 'bg-slate-300'}`} />
+    <li className="relative border-l border-stone-200 pb-6 pl-6 last:pb-0">
+      <span className={`absolute top-1 -left-[5px] size-[9px] rounded-full ring-4 ring-white ${v.items.length ? 'bg-brand-500' : 'bg-stone-300'}`} />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="text-sm font-medium text-slate-900">
-          {date(v.date)} <span className="font-normal text-slate-400">· визит № {v.number}</span>
+        <div className="text-sm font-medium text-stone-900">
+          {date(v.date)} <span className="font-normal text-stone-400">· визит № {v.number}</span>
         </div>
-        {v.total > 0 && <div className="tabular text-sm font-semibold text-slate-900">{money(v.total)}</div>}
+        {v.total > 0 && <div className="tabular text-sm font-semibold text-stone-900">{money(v.total)}</div>}
       </div>
       {v.comment && (
         <p className="mt-1.5 rounded-lg bg-amber-50/70 px-3 py-2 text-[13px] whitespace-pre-line text-amber-900">{v.comment}</p>
@@ -99,20 +99,20 @@ function VisitEntry({ v }: { v: Visit }) {
         <ul className="mt-2 space-y-1">
           {v.items.map((i, k) => (
             <li key={k} className="flex justify-between gap-4 text-[13px]">
-              <span className="text-slate-700">
+              <span className="text-stone-700">
                 {i.service}
-                {i.qty > 1 && <span className="text-slate-400"> × {i.qty}</span>}
-                {i.doctor && <span className="block text-xs text-slate-400">{i.doctor}</span>}
+                {i.qty > 1 && <span className="text-stone-400"> × {i.qty}</span>}
+                {i.doctor && <span className="block text-xs text-stone-400">{i.doctor}</span>}
               </span>
-              <span className="tabular shrink-0 text-slate-500">
-                {i.amount < i.price * i.qty && <s className="mr-1.5 text-slate-300">{money(i.price * i.qty)}</s>}
+              <span className="tabular shrink-0 text-stone-500">
+                {i.amount < i.price * i.qty && <s className="mr-1.5 text-stone-300">{money(i.price * i.qty)}</s>}
                 {money(i.amount)}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-[13px] text-slate-400">Без оплачиваемых услуг</p>
+        <p className="mt-1 text-[13px] text-stone-400">Без оплачиваемых услуг</p>
       )}
     </li>
   )

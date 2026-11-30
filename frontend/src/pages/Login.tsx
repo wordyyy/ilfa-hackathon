@@ -20,8 +20,8 @@ export default function Login() {
       <form onSubmit={(e) => { e.preventDefault(); submit.mutate() }} className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <img src="/favicon.svg" alt="" className="size-12" />
-          <h1 className="mt-4 text-xl font-semibold text-slate-900">Ильфа CRM</h1>
-          <p className="mt-1 text-sm text-slate-500">Вход для сотрудников клиники</p>
+          <h1 className="mt-4 text-xl font-semibold tracking-[0.25em] text-graphite">ИЛЬФА</h1>
+          <p className="mt-1 text-sm text-stone-500">CRM возврата пациентов · вход для сотрудников</p>
         </div>
         <Card className="space-y-4 p-6">
           <Field label="Логин">

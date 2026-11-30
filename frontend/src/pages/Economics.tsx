@@ -52,7 +52,7 @@ function EconomicsView({ data }: { data: EconomicsData }) {
           <CardHeader title="По сегментам" hint="Средний чек — средняя оплата за визит у пациентов сегмента" />
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-y border-slate-100 bg-slate-50/60 text-left text-xs text-slate-500">
+              <tr className="border-y border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
                 <th className="px-5 py-2.5 font-medium">Сегмент</th>
                 <th className="px-3 py-2.5 text-right font-medium">Пациентов</th>
                 <th className="px-3 py-2.5 text-right font-medium">Средний чек</th>
@@ -63,19 +63,19 @@ function EconomicsView({ data }: { data: EconomicsData }) {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.code} className="border-b border-slate-100 last:border-0">
-                  <td className="px-5 py-2.5 text-slate-800">{r.title}</td>
-                  <td className="tabular px-3 py-2.5 text-right text-slate-600">{number(r.count)}</td>
-                  <td className="tabular px-3 py-2.5 text-right whitespace-nowrap text-slate-600">{money(r.avg_check)}</td>
+                <tr key={r.code} className="border-b border-stone-100 last:border-0">
+                  <td className="px-5 py-2.5 text-stone-800">{r.title}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-stone-600">{number(r.count)}</td>
+                  <td className="tabular px-3 py-2.5 text-right whitespace-nowrap text-stone-600">{money(r.avg_check)}</td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <input type="range" min={0} max={0.6} step={0.01} value={r.rate} aria-label={`Конверсия: ${r.title}`}
                         onChange={(e) => setConv((c) => ({ ...c, [r.code]: Number(e.target.value) }))} className="w-24 accent-brand-600" />
-                      <span className="tabular w-11 text-right text-slate-700">{percent(r.rate)}</span>
+                      <span className="tabular w-11 text-right text-stone-700">{percent(r.rate)}</span>
                     </div>
                   </td>
-                  <td className="tabular px-3 py-2.5 text-right text-slate-600">{number(r.returned)}</td>
-                  <td className="tabular px-5 py-2.5 text-right font-medium whitespace-nowrap text-slate-900">{moneyCompact(r.revenue)}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-stone-600">{number(r.returned)}</td>
+                  <td className="tabular px-5 py-2.5 text-right font-medium whitespace-nowrap text-stone-900">{moneyCompact(r.revenue)}</td>
                 </tr>
               ))}
             </tbody>
@@ -98,16 +98,16 @@ function EconomicsView({ data }: { data: EconomicsData }) {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 12 }}>
                   <XAxis type="number" hide />
-                  <YAxis type="category" dataKey="title" width={120} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                  <Tooltip formatter={(v) => [money(Number(v)), 'Выручка']} contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }} />
-                  <Bar dataKey="revenue" fill="#14b8a6" radius={[0, 6, 6, 0]} isAnimationActive={false} />
+                  <YAxis type="category" dataKey="title" width={120} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#78716c' }} />
+                  <Tooltip formatter={(v) => [money(Number(v)), 'Выручка']} contentStyle={{ borderRadius: 12, border: '1px solid #e7e5e4', fontSize: 13 }} />
+                  <Bar dataKey="revenue" fill="#a8825c" radius={[0, 6, 6, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </Card>
         </div>
       </div>
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+      <p className="mt-4 text-xs leading-relaxed text-stone-500">
         Средний месяц клиники — {money(data.monthly_revenue)} (последние три месяца данных). Конверсии — стартовые допущения;
         через месяц работы их заменит фактическая доля вернувшихся из журнала коммуникаций.
       </p>

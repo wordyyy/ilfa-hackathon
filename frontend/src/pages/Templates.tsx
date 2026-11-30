@@ -45,13 +45,13 @@ export default function Templates() {
             const group = templates.filter((t) => t.segment === s.code)
             return (
               <Card key={s.code}>
-                <div className="px-5 pt-4 pb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">{s.title}</div>
+                <div className="px-5 pt-4 pb-2 text-xs font-semibold tracking-wide text-stone-400 uppercase">{s.title}</div>
                 <ul className="px-2 pb-2">
                   {group.map((t) => (
                     <li key={t.id}>
                       <button onClick={() => setSelected(t.id)}
                         className={clsx('flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors',
-                          selected === t.id ? 'bg-brand-50 text-brand-800' : 'hover:bg-slate-50', !t.active && 'opacity-50')}>
+                          selected === t.id ? 'bg-brand-50 text-brand-800' : 'hover:bg-stone-50', !t.active && 'opacity-50')}>
                         <span className="truncate">{t.title}</span>
                         <Badge>{audience(t.audience)}</Badge>
                       </button>
@@ -65,7 +65,7 @@ export default function Templates() {
         </div>
         <div className="lg:col-span-3">
           {selected === null ? (
-            <Card className="p-10 text-center text-sm text-slate-500">Выберите шаблон слева или создайте новый</Card>
+            <Card className="p-10 text-center text-sm text-stone-500">Выберите шаблон слева или создайте новый</Card>
           ) : (
             <div className="lg:sticky lg:top-8">
               <TemplateEditor key={String(selected)} template={editing ?? null} meta={meta.data} readOnly={!canEdit}
@@ -134,21 +134,21 @@ function TemplateEditor({ template, meta, readOnly, onSaved, onDeleted }: {
           <div className="flex flex-wrap gap-1.5">
             {meta.placeholders.map((p) => (
               <button key={p.key} type="button" onClick={() => insert(p.key)} title={p.title}
-                className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 hover:bg-brand-50 hover:text-brand-700">
+                className="rounded-lg bg-stone-100 px-2 py-1 font-mono text-xs text-stone-600 hover:bg-brand-50 hover:text-brand-700">
                 {`{${p.key}}`}
               </button>
             ))}
           </div>
-          <div className="rounded-xl bg-slate-50 p-4">
-            <div className="mb-1 text-xs font-medium text-slate-500">Предпросмотр</div>
-            <p className="text-[13px] leading-relaxed whitespace-pre-line text-slate-800">{preview(form.body) || '—'}</p>
+          <div className="rounded-xl bg-stone-50 p-4">
+            <div className="mb-1 text-xs font-medium text-stone-500">Предпросмотр</div>
+            <p className="text-[13px] leading-relaxed whitespace-pre-line text-stone-800">{preview(form.body) || '—'}</p>
           </div>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-stone-700">
             <input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} className="size-4 accent-brand-600" />
             Активен — участвует в подборе
           </label>
         </fieldset>
-        {readOnly ? <p className="text-xs text-slate-500">Редактировать шаблоны может администратор.</p> : <>
+        {readOnly ? <p className="text-xs text-stone-500">Редактировать шаблоны может администратор.</p> : <>
           {(save.error || remove.error) && <p className="text-sm text-rose-600">{(save.error ?? remove.error)?.message}</p>}
           <div className="flex items-center justify-between">
             {template ? (

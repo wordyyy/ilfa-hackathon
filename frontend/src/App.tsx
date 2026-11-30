@@ -29,7 +29,7 @@ const queryClient: QueryClient = new QueryClient({
 
 function AuthGate() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
-  if (me.isPending) return <div className="grid min-h-screen place-items-center text-sm text-slate-400">Загрузка…</div>
+  if (me.isPending) return <div className="grid min-h-screen place-items-center text-sm text-stone-400">Загрузка…</div>
   if (me.error instanceof AuthError) return <Login />
   if (me.error || !me.data) return <div className="p-10"><ErrorBox error={me.error} /></div>
   return (

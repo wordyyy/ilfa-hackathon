@@ -19,11 +19,11 @@ export function CommunicationHistory({ patientId }: { patientId: number }) {
         {data.map((c) => (
           <li key={c.id} className="text-[13px]">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-slate-800">{c.template_title ?? 'Своё сообщение'}</span>
+              <span className="font-medium text-stone-800">{c.template_title ?? 'Своё сообщение'}</span>
               <StatusBadge c={c} />
             </div>
-            <div className="text-xs text-slate-400">{dateTime(c.created_at)} · {c.channel === 'telegram' ? 'Telegram' : 'вручную'}{c.user_name && ` · ${c.user_name}`}</div>
-            <p className="mt-1 line-clamp-3 whitespace-pre-line text-slate-600">{c.text}</p>
+            <div className="text-xs text-stone-400">{dateTime(c.created_at)} · {c.channel === 'telegram' ? 'Telegram' : 'вручную'}{c.user_name && ` · ${c.user_name}`}</div>
+            <p className="mt-1 line-clamp-3 whitespace-pre-line text-stone-600">{c.text}</p>
           </li>
         ))}
       </ul>

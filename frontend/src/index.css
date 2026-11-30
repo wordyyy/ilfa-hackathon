@@ -1,20 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --color-brand-50: #f0fdfa;
-  --color-brand-100: #ccfbf1;
-  --color-brand-200: #99f6e4;
-  --color-brand-500: #14b8a6;
-  --color-brand-600: #0d9488;
-  --color-brand-700: #0f766e;
-  --color-brand-900: #134e4a;
+  /* Фирменная палитра клиники (ilfa-dent.ru): бронза логотипа, крем и песок, графит */
+  --color-brand-50: #faf5ef;
+  --color-brand-100: #f6e6d5;
+  --color-brand-200: #ecd8bf;
+  --color-brand-300: #d8c19f;
+  --color-brand-400: #c2a07a;
+  --color-brand-500: #a8825c;
+  --color-brand-600: #8b6a4a;
+  --color-brand-700: #6f533a;
+  --color-brand-800: #574130;
+  --color-brand-900: #3a2e24;
+  --color-cream: #f9eee3;
+  --color-graphite: #3a3a3a;
 }
 
 html {
-  background: #f6f7f9;
-  color: #0f172a;
+  background: #f7f3ee;
+  color: #1c1917;
+  letter-spacing: -0.01em; /* Montserrat шире Inter — чуть плотнее, чтобы таблицы и меню не переносились */
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "cv11", "ss01";
 }

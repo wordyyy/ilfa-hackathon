@@ -29,20 +29,20 @@ export function TaskCard({ patientId }: { patientId: number }) {
       <CardHeader title="Задачи" hint="Перезвонить, напомнить, отложить контакт" />
       <div className="space-y-3 px-6 pb-5">
         {tasks.data?.map((t) => <TaskRow key={t.id} task={t} onToggle={() => toggle.mutate(t)} />)}
-        <form onSubmit={(e) => { e.preventDefault(); create.mutate() }} className="space-y-2 rounded-xl bg-slate-50 p-3">
+        <form onSubmit={(e) => { e.preventDefault(); create.mutate() }} className="space-y-2 rounded-xl bg-stone-50 p-3">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Например: перезвонить после отпуска" className={inputClass} />
           <div className="flex flex-wrap items-center gap-1.5">
             {PRESETS.map(([label, n]) => (
               <button key={label} type="button" onClick={() => setDue(inDays(n))}
-                className={clsx('rounded-lg px-2 py-1 text-xs font-medium', due === inDays(n) ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100')}>
+                className={clsx('rounded-lg px-2 py-1 text-xs font-medium', due === inDays(n) ? 'bg-brand-600 text-white' : 'bg-white text-stone-600 hover:bg-stone-100')}>
                 {label}
               </button>
             ))}
-            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs" />
+            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="rounded-lg border border-stone-200 bg-white px-2 py-1 text-xs" />
           </div>
           {create.error && <p className="text-xs text-rose-600">{create.error.message}</p>}
           <Button type="submit" variant="secondary" className="w-full" disabled={!title.trim() || !due || create.isPending}>Добавить задачу</Button>
-          <p className="text-xs text-slate-400">Пока срок задачи не наступил, пациента нет в очереди возврата.</p>
+          <p className="text-xs text-stone-400">Пока срок задачи не наступил, пациента нет в очереди возврата.</p>
         </form>
       </div>
     </Card>

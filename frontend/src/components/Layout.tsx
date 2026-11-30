@@ -27,12 +27,12 @@ export default function Layout() {
   }
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 xl:w-64 flex-col border-r border-slate-200/80 bg-white px-4 py-5">
+      <aside className="sticky top-0 flex h-screen w-60 shrink-0 xl:w-64 flex-col bg-graphite px-4 py-5 text-stone-300">
         <div className="mb-8 flex items-center gap-2.5 px-2">
-          <img src="/favicon.svg" alt="" className="size-8" />
+          <img src="/favicon.svg" alt="" className="size-8 rounded-lg ring-1 ring-white/10" />
           <div className="leading-tight">
-            <div className="text-[15px] font-semibold text-slate-900">Ильфа</div>
-            <div className="text-xs text-slate-500">CRM возврата пациентов</div>
+            <div className="text-[15px] font-semibold tracking-[0.25em] text-cream">ИЛЬФА</div>
+            <div className="text-xs text-stone-400">CRM возврата пациентов</div>
           </div>
         </div>
         <nav className="flex flex-col gap-0.5">
@@ -44,7 +44,7 @@ export default function Layout() {
               className={({ isActive }) =>
                 clsx(
                   'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                  isActive ? 'bg-white/10 text-cream' : 'text-stone-300 hover:bg-white/5 hover:text-white',
                 )
               }
             >
@@ -57,15 +57,15 @@ export default function Layout() {
           ))}
         </nav>
         <div className="mt-auto space-y-3">
-          <div className="rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
+          <div className="rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-stone-400">
             Данные пациентов хранятся и анализируются локально. Наружу уходит только сообщение, которое менеджер отправил сам.
           </div>
-          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 px-3 py-2.5">
+          <div className="flex items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5">
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium text-slate-900">{user.name}</div>
-              {user.role_title !== user.name && <div className="text-xs text-slate-500">{user.role_title}</div>}
+              <div className="truncate text-sm font-medium text-stone-100">{user.name}</div>
+              {user.role_title !== user.name && <div className="text-xs text-stone-400">{user.role_title}</div>}
             </div>
-            <button onClick={logout} title="Выйти" className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <button onClick={logout} title="Выйти" className="grid size-8 place-items-center rounded-lg text-stone-400 hover:bg-white/10 hover:text-white">
               <LogOut className="size-4" />
             </button>
           </div>

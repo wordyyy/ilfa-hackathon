@@ -21,7 +21,7 @@ from .economics import DEFAULT_ASSUMPTIONS, economics_base, forecast, month_clos
 from .profiles import compute_profiles  # noqa: E402
 from .segments import SEGMENTS  # noqa: E402
 
-BRAND, ACCENT, INK, MUTED, GRID = "#0d9488", "#f43f5e", "#0f172a", "#64748b", "#e2e8f0"
+BRAND, ACCENT, INK, MUTED, GRID = "#8b6a4a", "#f43f5e", "#1c1917", "#78716c", "#e7e5e4"  # палитра клиники
 MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
 FILES = ["01-revenue-by-month.png", "02-visits-per-patient.png", "03-top-services.png",
          "04-return-segments.png", "05-return-forecast.png", "summary.md"]

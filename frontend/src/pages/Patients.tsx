@@ -52,12 +52,12 @@ export default function Patients() {
         subtitle={data ? `${number(data.total)} ${plural(data.total, 'пациент', 'пациента', 'пациентов')}` : ' '}
         action={
           <label className="relative block w-80">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -transtone-y-1/2 text-stone-400" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Поиск по фамилии, имени или телефону"
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-9 text-sm outline-none placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
+              className="w-full rounded-xl border border-stone-200 bg-white py-2 pr-3 pl-9 text-sm outline-none placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
             />
           </label>
         }
@@ -67,11 +67,11 @@ export default function Patients() {
         <Card className={clsx('overflow-x-auto transition-opacity', isFetching && 'opacity-70')}>
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs font-medium text-slate-500">
+              <tr className="border-b border-stone-100 bg-stone-50/60 text-left text-xs font-medium text-stone-500">
                 {COLUMNS.map((c) => (
                   <th key={c.label} className={clsx('px-5 py-3 font-medium', c.className)}>
                     {c.key ? (
-                      <button onClick={() => toggleSort(c.key!)} className="inline-flex items-center gap-1 hover:text-slate-900">
+                      <button onClick={() => toggleSort(c.key!)} className="inline-flex items-center gap-1 hover:text-stone-900">
                         {c.label}
                         {sort === c.key && (desc ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />)}
                       </button>
@@ -85,24 +85,24 @@ export default function Patients() {
                 <tr
                   key={p.id}
                   onClick={() => navigate(`/patients/${p.id}`)}
-                  className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-brand-50/40"
+                  className="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-brand-50/40"
                 >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <Avatar p={p} />
                       <div>
-                        <div className="font-medium text-slate-900">{fullName(p)}</div>
-                        <div className="text-xs text-slate-500">
+                        <div className="font-medium text-stone-900">{fullName(p)}</div>
+                        <div className="text-xs text-stone-500">
                           {p.sex === 'F' ? 'Жен' : p.sex === 'M' ? 'Муж' : 'Пол не указан'} · с {date(p.first_visit)}
                         </div>
                       </div>
                     </div>
                   </td>
-                  <td className="tabular px-5 py-3 text-right text-slate-700">{p.visits}</td>
-                  <td className="tabular px-5 py-3 text-right font-medium text-slate-900">{money(p.ltv)}</td>
+                  <td className="tabular px-5 py-3 text-right text-stone-700">{p.visits}</td>
+                  <td className="tabular px-5 py-3 text-right font-medium text-stone-900">{money(p.ltv)}</td>
                   <td className="px-5 py-3">
-                    <div className="text-slate-700">{date(p.last_visit)}</div>
-                    <div className="text-xs text-slate-500">{ago(p.days_since_last)}</div>
+                    <div className="text-stone-700">{date(p.last_visit)}</div>
+                    <div className="text-xs text-stone-500">{ago(p.days_since_last)}</div>
                   </td>
                   <td className="px-5 py-3"><RecencyBadge days={p.days_since_last} /></td>
                 </tr>

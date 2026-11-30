@@ -27,17 +27,17 @@ export default function Tasks() {
     <>
       <PageHeader title="Задачи" subtitle="Напоминания менеджеров по пациентам"
         action={
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-medium">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-sm font-medium">
             {(['open', 'done'] as const).map((s) => (
               <button key={s} onClick={() => setStatus(s)}
-                className={clsx('rounded-lg px-4 py-1.5', status === s ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>
+                className={clsx('rounded-lg px-4 py-1.5', status === s ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500')}>
                 {s === 'open' ? 'В работе' : 'Выполненные'}
               </button>
             ))}
           </div>
         } />
       {error ? <ErrorBox error={error} /> : !data ? <Skeleton className="h-64" /> : items.length === 0 ? (
-        <Card className="p-10 text-center text-sm text-slate-500">
+        <Card className="p-10 text-center text-sm text-stone-500">
           {status === 'open' ? 'Задач нет. Их можно добавить в карточке пациента.' : 'Выполненных задач пока нет.'}
         </Card>
       ) : (

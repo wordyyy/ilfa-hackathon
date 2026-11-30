@@ -37,26 +37,26 @@ export default function Dashboard() {
             <AreaChart data={chart} margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
               <defs>
                 <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#14b8a6" stopOpacity={0.25} />
-                  <stop offset="100%" stopColor="#14b8a6" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#a8825c" stopOpacity={0.25} />
+                  <stop offset="100%" stopColor="#a8825c" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#eef0f3" vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
+              <CartesianGrid stroke="#f0ebe5" vertical={false} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#78716c' }} />
               <YAxis
                 tickFormatter={(v) => moneyCompact(v)}
                 tickLine={false}
                 axisLine={false}
                 width={72}
-                tick={{ fontSize: 12, fill: '#64748b' }}
+                tick={{ fontSize: 12, fill: '#78716c' }}
               />
               <Tooltip
-                cursor={{ stroke: '#cbd5e1' }}
-                contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }}
+                cursor={{ stroke: '#d6d3d1' }}
+                contentStyle={{ borderRadius: 12, border: '1px solid #e7e5e4', fontSize: 13 }}
                 formatter={(v, name) => (name === 'revenue' ? [money(Number(v)), 'Выручка'] : [v, name])}
                 labelFormatter={(l) => l}
               />
-              <Area type="monotone" dataKey="revenue" stroke="#0d9488" strokeWidth={2.5} fill="url(#rev)" isAnimationActive={false} />
+              <Area type="monotone" dataKey="revenue" stroke="#8b6a4a" strokeWidth={2.5} fill="url(#rev)" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -69,10 +69,10 @@ export default function Dashboard() {
             {data.top_services.map((s) => (
               <li key={s.service} className="py-2.5">
                 <div className="flex items-baseline justify-between gap-4 text-sm">
-                  <span className="truncate text-slate-700" title={s.service}>{s.service}</span>
-                  <span className="tabular shrink-0 font-medium text-slate-900">{moneyCompact(s.revenue)}</span>
+                  <span className="truncate text-stone-700" title={s.service}>{s.service}</span>
+                  <span className="tabular shrink-0 font-medium text-stone-900">{moneyCompact(s.revenue)}</span>
                 </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100">
                   <div className="h-full rounded-full bg-brand-500" style={{ width: `${(s.revenue / maxService) * 100}%` }} />
                 </div>
               </li>
@@ -85,10 +85,10 @@ export default function Dashboard() {
           <table className="w-full text-sm">
             <tbody>
               {data.doctors.slice(0, 10).map((d) => (
-                <tr key={d.doctor} className="border-t border-slate-100">
-                  <td className="truncate py-2.5 pl-6 text-slate-700">{d.doctor}</td>
-                  <td className="tabular py-2.5 text-right text-slate-500">{number(d.visits)}</td>
-                  <td className="tabular py-2.5 pr-6 text-right font-medium text-slate-900">{moneyCompact(d.revenue)}</td>
+                <tr key={d.doctor} className="border-t border-stone-100">
+                  <td className="truncate py-2.5 pl-6 text-stone-700">{d.doctor}</td>
+                  <td className="tabular py-2.5 pl-3 text-right whitespace-nowrap text-stone-500">{number(d.visits)}</td>
+                  <td className="tabular py-2.5 pr-6 pl-3 text-right font-medium whitespace-nowrap text-stone-900">{moneyCompact(d.revenue)}</td>
                 </tr>
               ))}
             </tbody>

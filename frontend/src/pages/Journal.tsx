@@ -32,26 +32,26 @@ export default function Journal() {
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs text-slate-500">
+            <tr className="border-b border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
               {['Когда', 'Пациент', 'Повод', 'Шаблон', 'Канал', 'Менеджер', 'Статус'].map((h) => <th key={h} className="px-5 py-3 font-medium">{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {data.items.map((c) => (
-              <tr key={c.id} className="border-b border-slate-100 last:border-0">
-                <td className="px-5 py-3 whitespace-nowrap text-slate-500">{dateTime(c.created_at)}</td>
-                <td className="px-5 py-3"><Link to={`/patients/${c.patient_id}`} className="font-medium text-slate-900 hover:text-brand-700">{c.patient_name}</Link></td>
-                <td className="px-5 py-3 text-slate-600">{c.segment_title ?? '—'}</td>
-                <td className="px-5 py-3 text-slate-600">{c.template_title ?? 'Своё сообщение'}</td>
-                <td className="px-5 py-3 text-slate-600">{c.channel === 'telegram' ? 'Telegram' : 'Вручную'}</td>
-                <td className="px-5 py-3 text-slate-600">{c.user_name ?? '—'}</td>
+              <tr key={c.id} className="border-b border-stone-100 last:border-0">
+                <td className="px-5 py-3 whitespace-nowrap text-stone-500">{dateTime(c.created_at)}</td>
+                <td className="px-5 py-3"><Link to={`/patients/${c.patient_id}`} className="font-medium text-stone-900 hover:text-brand-700">{c.patient_name}</Link></td>
+                <td className="px-5 py-3 text-stone-600">{c.segment_title ?? '—'}</td>
+                <td className="px-5 py-3 text-stone-600">{c.template_title ?? 'Своё сообщение'}</td>
+                <td className="px-5 py-3 text-stone-600">{c.channel === 'telegram' ? 'Telegram' : 'Вручную'}</td>
+                <td className="px-5 py-3 text-stone-600">{c.user_name ?? '—'}</td>
                 <td className="px-5 py-3"><StatusBadge c={c} /></td>
               </tr>
             ))}
           </tbody>
         </table>
         {data.items.length === 0 && (
-          <div className="px-6 py-12 text-center text-sm text-slate-500">Пока пусто — отправьте первое сообщение из очереди возврата.</div>
+          <div className="px-6 py-12 text-center text-sm text-stone-500">Пока пусто — отправьте первое сообщение из очереди возврата.</div>
         )}
         <Pager page={page} pages={Math.ceil(data.total / PAGE)} onChange={setPage} />
       </Card>

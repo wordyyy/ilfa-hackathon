@@ -72,13 +72,13 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
       <div className="space-y-4 p-5">
         {recs.isLoading && <Skeleton className="h-40" />}
         {recs.data && recs.data.segments.length === 0 && (
-          <p className="text-sm text-slate-500">Поводов для связи нет: пациент был недавно или лечение идёт по плану.</p>
+          <p className="text-sm text-stone-500">Поводов для связи нет: пациент был недавно или лечение идёт по плану.</p>
         )}
         {recs.data && recs.data.segments.length > 0 && (
           <>
             <ul className="space-y-1.5">
               {recs.data.segments.map((s, i) => (
-                <li key={s.code} className={clsx('text-[13px]', i === 0 ? 'text-slate-800' : 'text-slate-500')}>
+                <li key={s.code} className={clsx('text-[13px]', i === 0 ? 'text-stone-800' : 'text-stone-500')}>
                   <span className="font-medium">{s.title}</span> — {s.reason}
                 </li>
               ))}
@@ -93,20 +93,20 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                   {recs.data.recommendations.map((r, i) => (
                     <button key={r.template_id} onClick={() => choose(i)}
                       className={clsx('rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
-                        i === active ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-600/20' : 'text-slate-500 hover:bg-slate-50')}>
+                        i === active ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-600/20' : 'text-stone-500 hover:bg-stone-50')}>
                       {r.title} · {Math.round(r.score * 100)}%
                     </button>
                   ))}
                 </div>
                 <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8}
-                  className="w-full resize-y rounded-xl border border-slate-200 p-3 text-[13px] leading-relaxed text-slate-800 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10" />
-                <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-medium">
+                  className="w-full resize-y rounded-xl border border-stone-200 p-3 text-[13px] leading-relaxed text-stone-800 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10" />
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-xs font-medium">
                   {(['manual', 'telegram'] as const).map((c) => (
                     <button key={c} onClick={() => { setChannel(c); send.reset() }}
                       disabled={c === 'telegram' && !meta.data?.telegram}
                       title={c === 'telegram' && !meta.data?.telegram ? 'Задайте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID на бэкенде' : undefined}
                       className={clsx('rounded-lg py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-                        channel === c ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>
+                        channel === c ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500')}>
                       {c === 'manual' ? 'Вручную' : 'Telegram (демо)'}
                     </button>
                   ))}

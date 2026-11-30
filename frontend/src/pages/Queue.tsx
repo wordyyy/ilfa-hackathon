@@ -33,7 +33,7 @@ export default function Queue() {
           : ' '}
         action={
           <a href={api.queueExportUrl(segment)} download
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
             <Download className="size-4" /> Скачать Excel
           </a>
         }
@@ -47,7 +47,7 @@ export default function Queue() {
             ))}
           </div>
           {current && (
-            <p className="mb-4 text-sm text-slate-500">
+            <p className="mb-4 text-sm text-stone-500">
               {current.description}. Средний LTV в сегменте — {money(current.avg_ltv)}.
             </p>
           )}
@@ -55,7 +55,7 @@ export default function Queue() {
             <Card className={clsx('overflow-x-auto transition-opacity', queue.isFetching && 'opacity-70')}>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-xs text-slate-500">
+                  <tr className="border-b border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
                     <th className="px-5 py-3 font-medium">Пациент</th>
                     <th className="px-5 py-3 font-medium">Повод</th>
                     <th className="px-5 py-3 text-right font-medium">LTV</th>
@@ -65,16 +65,16 @@ export default function Queue() {
                 <tbody>
                   {queue.data.items.map((q) => (
                     <tr key={q.patient_id} onClick={() => navigate(`/patients/${q.patient_id}`)}
-                      className="cursor-pointer border-b border-slate-100 align-top last:border-0 hover:bg-brand-50/40">
+                      className="cursor-pointer border-b border-stone-100 align-top last:border-0 hover:bg-brand-50/40">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <Avatar p={{ id: q.patient_id, last_name: q.last_name, first_name: q.first_name }} />
                           <div>
-                            <div className="flex items-center gap-1.5 font-medium text-slate-900">
+                            <div className="flex items-center gap-1.5 font-medium text-stone-900">
                               {fullName(q)}
                               {q.is_child && <Baby className="size-3.5 text-sky-500" aria-label="ребёнок" />}
                             </div>
-                            <div className="text-xs text-slate-500">
+                            <div className="text-xs text-stone-500">
                               {q.phone ?? <span className="inline-flex items-center gap-1 text-amber-700"><PhoneOff className="size-3" /> нет телефона</span>}
                             </div>
                           </div>
@@ -84,21 +84,21 @@ export default function Queue() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge tone="brand">{q.segment_title}</Badge>
                           {q.other_segments.length > 0 && (
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-stone-400">
                               +{q.other_segments.length} {plural(q.other_segments.length, 'повод', 'повода', 'поводов')}
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 text-[13px] text-slate-500">{q.reason}</div>
+                        <div className="mt-1 text-[13px] text-stone-500">{q.reason}</div>
                       </td>
-                      <td className="tabular px-5 py-3.5 text-right font-medium text-slate-900">{money(q.ltv)}</td>
-                      <td className="px-5 py-3.5 whitespace-nowrap text-slate-500">{ago(q.days_since_last)}</td>
+                      <td className="tabular px-5 py-3.5 text-right font-medium text-stone-900">{money(q.ltv)}</td>
+                      <td className="px-5 py-3.5 whitespace-nowrap text-stone-500">{ago(q.days_since_last)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {queue.data.items.length === 0 && (
-                <div className="px-6 py-12 text-center text-sm text-slate-500">Очередь пуста — всем, кому нужно, уже написали.</div>
+                <div className="px-6 py-12 text-center text-sm text-stone-500">Очередь пуста — всем, кому нужно, уже написали.</div>
               )}
               <Pager page={page} pages={Math.ceil(queue.data.total / PAGE)} onChange={setPage} />
             </Card>
@@ -113,10 +113,10 @@ function Chip({ active, onClick, label, count }: { active: boolean; onClick: () 
   return (
     <button onClick={onClick}
       className={clsx('inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
-        active ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300')}>
+        active ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300')}>
       {label}
       {count !== undefined && (
-        <span className={clsx('tabular rounded-full px-1.5 text-xs', active ? 'bg-white/20' : 'bg-slate-100 text-slate-500')}>{count}</span>
+        <span className={clsx('tabular rounded-full px-1.5 text-xs', active ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}>{count}</span>
       )}
     </button>
   )
