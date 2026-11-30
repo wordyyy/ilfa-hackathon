@@ -17,13 +17,7 @@ from sqlalchemy import (
     func,
     inspect,
 )
-from sqlalchemy.orm import (
-    DeclarativeBase,
-    Mapped,
-    mapped_column,
-    relationship,
-    sessionmaker,
-)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 DEFAULT_DB = Path(__file__).resolve().parents[2] / "data" / "ilfa.db"
 DATABASE_URL = os.environ.get("ILFA_DATABASE_URL", f"sqlite:///{DEFAULT_DB}")

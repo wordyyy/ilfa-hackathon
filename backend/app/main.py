@@ -10,17 +10,7 @@ from .auth import current_user, require_admin
 from .db import get_session, init_db
 from .importer import import_files, iter_xls
 from .routes import auth as auth_routes
-from .routes import (
-    economics,
-    outreach,
-    patients,
-    queue,
-    staff,
-    stats,
-    tasks,
-    templates,
-    today,
-)
+from .routes import economics, outreach, patients, queue, staff, stats, tasks, templates, today
 
 
 @asynccontextmanager

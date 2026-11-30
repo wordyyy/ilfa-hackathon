@@ -9,12 +9,17 @@ import { inDays } from '../lib/format'
 export default function Tasks() {
   const qc = useQueryClient()
   const [status, setStatus] = useState<'open' | 'done'>('open')
-  const { data, error } = useQuery({ queryKey: ['tasks', status], queryFn: () => api.tasks(status) })
+  // дата «сегодня» берётся вместе со списком: вкладка, открытая с вечера, утром после обновления группирует верно
+  const { data: page, error } = useQuery({
+    queryKey: ['tasks', status, 'page'],  // префикс 'tasks' — список обновляется вместе с остальными задачами
+    queryFn: async () => ({ items: await api.tasks(status), today: inDays(0) }),
+  })
+  const data = page?.items
   const toggle = useMutation({
     mutationFn: (t: Task) => api.updateTask(t.id, !t.done),
     onSuccess: () => TASK_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
   })
-  const [today] = useState(() => inDays(0))  // дата в местном времени, считается один раз при открытии страницы
+  const today = page?.today ?? ''
   const items = data ?? []
   const groups = status === 'done'
     ? [{ title: 'Выполненные', items }]

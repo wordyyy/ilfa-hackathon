@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ToastProvider } from './components/toast'
@@ -18,9 +18,28 @@ import Templates from './pages/Templates'
 import Today from './pages/Today'
 
 // Экраны с графиками (recharts — самая тяжёлая библиотека) грузятся отдельно, только когда их открывают
-const Dashboard = lazy(() => import('./pages/Dashboard'))
-const Economics = lazy(() => import('./pages/Economics'))
-const chart = (page: React.ReactNode) => <Suspense fallback={<Skeleton className="h-96" />}>{page}</Suspense>
+const RELOAD_KEY = 'chunk-reload'
+
+/**
+ * После обновления CRM на сервере у открытой вкладки старые имена файлов, и подгрузка экрана падает.
+ * Тогда страница один раз перезагружается и берёт новую версию; повторный сбой показывается как обычная ошибка.
+ */
+function lazyPage(load: () => Promise<{ default: ComponentType }>) {
+  return lazy(() => load().then((m) => {
+    try { sessionStorage.removeItem(RELOAD_KEY) } catch { /* хранилище недоступно — не страшно */ }
+    return m
+  }).catch((error) => {
+    let reloaded = false
+    try { reloaded = sessionStorage.getItem(RELOAD_KEY) === '1'; sessionStorage.setItem(RELOAD_KEY, '1') } catch { reloaded = true }
+    if (reloaded) throw error
+    window.location.reload()
+    return new Promise<never>(() => undefined)
+  }))
+}
+
+const Dashboard = lazyPage(() => import('./pages/Dashboard'))
+const Economics = lazyPage(() => import('./pages/Economics'))
+const chart = (page: ReactNode) => <Suspense fallback={<Skeleton className="h-96" />}>{page}</Suspense>
 
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({

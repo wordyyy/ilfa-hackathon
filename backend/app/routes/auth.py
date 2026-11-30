@@ -6,15 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..auth import (
-    DUMMY_HASH,
-    SESSION_COOKIE,
-    SESSION_DAYS,
-    create_session,
-    current_user,
-    user_dict,
-    verify_password,
-)
+from ..auth import DUMMY_HASH, SESSION_COOKIE, SESSION_DAYS, create_session, current_user, user_dict, verify_password
 from ..db import AuthSession, User, get_session
 
 router = APIRouter()
