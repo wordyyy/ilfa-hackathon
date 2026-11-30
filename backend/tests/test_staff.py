@@ -22,6 +22,7 @@ def test_create_and_validate(client):
     assert client.post("/api/users", json={"login": "anna", "name": "Анна 2", "role": "manager", "password": "12345678"}).status_code == 409
     assert client.post("/api/users", json={"login": "bob", "name": "Боб", "role": "manager", "password": "short"}).status_code == 422
     assert client.post("/api/users", json={"login": "bob", "name": "Боб", "role": "boss", "password": "12345678"}).status_code == 422
+    assert client.post("/api/users", json={"login": "анна", "name": "Анна", "role": "manager", "password": "12345678"}).status_code == 422
     assert any(u["login"] == "anna" for u in client.get("/api/users").json())
 
 
@@ -41,3 +42,9 @@ def test_admin_cannot_lock_self_out(client):
     assert client.patch(f"/api/users/{me}", json={"active": False}).status_code == 409
     assert client.patch(f"/api/users/{me}", json={"role": "manager"}).status_code == 409
     assert client.patch(f"/api/users/{me}", json={"name": "Админ"}).status_code == 200
+
+
+def test_own_password_change_keeps_current_session(client):
+    me = client.get("/api/auth/me").json()["id"]
+    assert client.patch(f"/api/users/{me}", json={"password": "new-admin-pass"}).status_code == 200
+    assert client.get("/api/auth/me").status_code == 200

@@ -41,18 +41,18 @@ export default function Today() {
         } />
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="Просрочено задач" value={number(t.tasks_overdue)} icon={<TriangleAlert className="size-4" />}
+        <Stat label="Просрочено задач команды" value={number(t.tasks_overdue)} icon={<TriangleAlert className="size-4" />}
           hint={t.tasks_overdue ? 'сначала закройте их' : 'всё вовремя'} />
-        <Stat label="Задач на сегодня" value={number(t.tasks_today)} icon={<ListTodo className="size-4" />} hint="звонки и напоминания" />
+        <Stat label="Задач команды на сегодня" value={number(t.tasks_today)} icon={<ListTodo className="size-4" />} hint="звонки и напоминания" />
         <Stat label="Можно взять в работу" value={number(t.ready)} icon={<HeartHandshake className="size-4" />}
           hint={`${plural(t.ready, 'пациент', 'пациента', 'пациентов')} с телефоном и согласием`} />
-        <Stat label="Отмечено сегодня" value={number(t.sent_today)} icon={<CalendarCheck className="size-4" />}
-          hint={`записались: ${number(t.booked_today)}`} />
+        <Stat label="Ваши отметки сегодня" value={number(t.sent_today)} icon={<CalendarCheck className="size-4" />}
+          hint={`из них записались: ${number(t.booked_today)}`} />
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader title="Задачи на сегодня" hint="Просроченные и на сегодня, из всех карточек" />
+          <CardHeader title="Задачи на сегодня" hint="Просроченные и на сегодня — общие для всей команды" />
           <div className="space-y-4 px-6 pb-5">
             {tasks.isLoading && <Skeleton className="h-24" />}
             {tasks.data && due.length === 0 && <p className="text-sm text-stone-500">На сегодня задач нет. Можно сразу брать пациентов из очереди.</p>}

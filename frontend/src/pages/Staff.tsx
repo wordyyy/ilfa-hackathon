@@ -16,7 +16,7 @@ export default function Staff() {
   const [form, setForm] = useState(EMPTY)
   const create = useMutation({
     mutationFn: () => api.createUser(form),
-    onSuccess: (u) => { setForm(EMPTY); qc.invalidateQueries({ queryKey: ['users'] }); toast(`${u.name} добавлен(а), вход по логину ${u.login}`) },
+    onSuccess: (u) => { setForm(EMPTY); qc.invalidateQueries({ queryKey: ['users'] }); toast(`Сотрудник «${u.name}» добавлен, логин для входа — ${u.login}`) },
   })
 
   return (
@@ -70,13 +70,13 @@ function StaffRow({ u, self }: { u: StaffUser; self: boolean }) {
     mutationFn: (body: StaffPatch) => api.updateUser(u.id, body),
     onSuccess: (_, body) => {
       qc.invalidateQueries({ queryKey: ['users'] })
-      if (body.password) { setPassword(null); toast(`Пароль для ${u.name} изменён, прежние входы завершены`) }
-      else if (body.active === false) toast(`${u.name} отключён(а)`)
-      else if (body.active) toast(`${u.name} снова может входить`)
+      if (body.password) { setPassword(null); toast(`Пароль для «${u.name}» изменён, прежние входы завершены`) }
+      else if (body.active === false) toast(`Доступ для «${u.name}» отключён`)
+      else if (body.active) toast(`Вход для «${u.name}» снова открыт`)
     },
   })
   const toggleActive = () => {
-    if (u.active && !window.confirm(`Отключить ${u.name}? Сотрудник сразу выйдет на всех устройствах и не сможет войти, пока вы его не включите.`)) return
+    if (u.active && !window.confirm(`Отключить доступ для «${u.name}»? Вход завершится на всех устройствах, войти снова можно будет только после включения.`)) return
     update.mutate({ active: !u.active })
   }
 

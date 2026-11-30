@@ -1,8 +1,8 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ToastProvider } from './components/toast'
-import { ErrorBox } from './components/ui'
+import { Card, ErrorBox } from './components/ui'
 import { api, AuthError } from './lib/api'
 import { UserContext } from './lib/auth'
 import Dashboard from './pages/Dashboard'
@@ -30,6 +30,15 @@ const queryClient: QueryClient = new QueryClient({
   },
 })
 
+function NotFound() {
+  return (
+    <Card className="p-10 text-center text-sm text-stone-500">
+      Такой страницы нет или она доступна только администратору.{' '}
+      <Link to="/" className="font-medium text-brand-700 underline">Вернуться к работе</Link>
+    </Card>
+  )
+}
+
 function AuthGate() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   if (me.isPending) return <div className="grid min-h-screen place-items-center text-sm text-stone-400">Загрузка…</div>
@@ -53,6 +62,7 @@ function AuthGate() {
             <Route path="economics" element={<Economics />} />
             <Route path="import" element={<Import />} />
             {me.data.role === 'admin' && <Route path="staff" element={<Staff />} />}
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
       </BrowserRouter>

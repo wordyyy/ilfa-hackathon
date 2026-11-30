@@ -1,17 +1,19 @@
 """Сотрудники: администратор заводит, отключает и меняет пароль из интерфейса, без терминала."""
 
+import re
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..auth import ROLES, hash_password, require_admin
+from ..auth import ROLES, SESSION_COOKIE, hash_password, require_admin
 from ..db import AuthSession, User, get_session
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 Role = Literal["admin", "manager"]
+LOGIN = re.compile(r"^[a-z0-9._-]{2,64}$")
 
 
 def staff_dict(u: User) -> dict:
@@ -29,7 +31,7 @@ class UserIn(BaseModel):
     @classmethod
     def _login(cls, v: str) -> str:
         v = v.strip().lower()
-        if len(v) < 2 or not v.replace("-", "").replace("_", "").replace(".", "").isalnum():
+        if not LOGIN.match(v):  # только латиница: иначе с другой раскладкой сотрудник не войдёт
             raise ValueError("Логин: латинские буквы, цифры, точка, дефис или подчёркивание")
         return v
 
@@ -41,8 +43,12 @@ class UserPatch(BaseModel):
     password: str | None = Field(default=None, min_length=8, max_length=200)
 
 
-def _end_sessions(session: Session, user: User) -> None:
-    session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+def _end_sessions(session: Session, user: User, keep: str | None = None) -> None:
+    """Завершает входы сотрудника; `keep` — текущая сессия администратора, сменившего пароль самому себе."""
+    stmt = delete(AuthSession).where(AuthSession.user_id == user.id)
+    if keep:
+        stmt = stmt.where(AuthSession.token != keep)
+    session.execute(stmt)
 
 
 @router.get("/api/users")
@@ -61,7 +67,7 @@ def create_user(body: UserIn, session: Session = Depends(get_session)):
 
 
 @router.patch("/api/users/{user_id}")
-def update_user(user_id: int, body: UserPatch, session: Session = Depends(get_session),
+def update_user(user_id: int, body: UserPatch, request: Request, session: Session = Depends(get_session),
                 admin: User = Depends(require_admin)):
     u = session.get(User, user_id)
     if u is None:
@@ -74,7 +80,8 @@ def update_user(user_id: int, body: UserPatch, session: Session = Depends(get_se
         u.role = body.role
     if body.password is not None:
         u.password_hash = hash_password(body.password)
-        _end_sessions(session, u)  # новый пароль — старые входы больше не действуют
+        # новый пароль — старые входы больше не действуют (кроме того, откуда пароль меняют себе)
+        _end_sessions(session, u, keep=request.cookies.get(SESSION_COOKIE) if u.id == admin.id else None)
     if body.active is not None:
         u.active = body.active
         if not body.active:
