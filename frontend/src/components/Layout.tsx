@@ -32,7 +32,7 @@ export default function Layout() {
           <img src="/favicon.svg" alt="" className="size-8 rounded-lg ring-1 ring-white/10" />
           <div className="leading-tight">
             <div className="text-[15px] font-semibold tracking-[0.25em] text-cream">ИЛЬФА</div>
-            <div className="text-xs text-stone-400">CRM возврата пациентов</div>
+            <div className="text-[11px] whitespace-nowrap text-stone-400">CRM возврата пациентов</div>
           </div>
         </div>
         <nav className="flex flex-col gap-0.5">

@@ -5,7 +5,7 @@ import { initials } from '../lib/format'
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={clsx('rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]', className)}>
+    <div className={clsx('rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04)]', className)}>
       {children}
     </div>
   )
@@ -52,7 +52,7 @@ const AVATAR_TONES = [
   'bg-brand-100 text-brand-800',
   'bg-sky-100 text-sky-800',
   'bg-violet-100 text-violet-800',
-  'bg-amber-100 text-amber-800',
+  'bg-lime-100 text-lime-800',
   'bg-rose-100 text-rose-800',
   'bg-emerald-100 text-emerald-800',
 ]

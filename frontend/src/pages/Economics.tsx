@@ -53,29 +53,29 @@ function EconomicsView({ data }: { data: EconomicsData }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-y border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
-                <th className="px-5 py-2.5 font-medium">Сегмент</th>
-                <th className="px-3 py-2.5 text-right font-medium">Пациентов</th>
-                <th className="px-3 py-2.5 text-right font-medium">Средний чек</th>
-                <th className="px-3 py-2.5 font-medium">Конверсия</th>
-                <th className="px-3 py-2.5 text-right font-medium">Вернутся</th>
-                <th className="px-5 py-2.5 text-right font-medium">Выручка</th>
+                <th className="px-4 py-2.5 font-medium">Сегмент</th>
+                <th className="px-2 py-2.5 text-right font-medium">Пациентов</th>
+                <th className="px-2 py-2.5 text-right font-medium">Средний чек</th>
+                <th className="px-2 py-2.5 font-medium">Конверсия</th>
+                <th className="px-2 py-2.5 text-right font-medium">Вернутся</th>
+                <th className="px-4 py-2.5 text-right font-medium">Выручка</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.code} className="border-b border-stone-100 last:border-0">
-                  <td className="px-5 py-2.5 text-stone-800">{r.title}</td>
-                  <td className="tabular px-3 py-2.5 text-right text-stone-600">{number(r.count)}</td>
-                  <td className="tabular px-3 py-2.5 text-right whitespace-nowrap text-stone-600">{money(r.avg_check)}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-4 py-2.5 text-stone-800">{r.title}</td>
+                  <td className="tabular px-2 py-2.5 text-right text-stone-600">{number(r.count)}</td>
+                  <td className="tabular px-2 py-2.5 text-right whitespace-nowrap text-stone-600">{money(r.avg_check)}</td>
+                  <td className="px-2 py-2.5">
                     <div className="flex items-center gap-2">
                       <input type="range" min={0} max={0.6} step={0.01} value={r.rate} aria-label={`Конверсия: ${r.title}`}
-                        onChange={(e) => setConv((c) => ({ ...c, [r.code]: Number(e.target.value) }))} className="w-24 accent-brand-600" />
-                      <span className="tabular w-11 text-right text-stone-700">{percent(r.rate)}</span>
+                        onChange={(e) => setConv((c) => ({ ...c, [r.code]: Number(e.target.value) }))} className="w-20 accent-brand-600" />
+                      <span className="tabular w-10 shrink-0 text-right text-stone-700">{percent(r.rate)}</span>
                     </div>
                   </td>
-                  <td className="tabular px-3 py-2.5 text-right text-stone-600">{number(r.returned)}</td>
-                  <td className="tabular px-5 py-2.5 text-right font-medium whitespace-nowrap text-stone-900">{moneyCompact(r.revenue)}</td>
+                  <td className="tabular px-2 py-2.5 text-right text-stone-600">{number(r.returned)}</td>
+                  <td className="tabular px-4 py-2.5 text-right font-medium whitespace-nowrap text-stone-900">{moneyCompact(r.revenue)}</td>
                 </tr>
               ))}
             </tbody>
