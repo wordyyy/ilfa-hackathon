@@ -29,3 +29,12 @@ def test_link_pattern_handles_spaces_and_encoding(tmp_path):
     md = "![a](<docs/a b.png>) [b](docs/c%20d.md) [c](https://x.y) [d](#раздел)"
     targets = [unquote(t.strip("<>")) for t in LINK.findall(md)]
     assert targets == ["docs/a b.png", "docs/c d.md", "https://x.y", "#раздел"]
+
+
+def test_frontend_works_offline():
+    """Интерфейс не тянет ресурсы с чужих серверов: показ на защите не зависит от интернета."""
+    sources = [ROOT / "frontend" / "index.html", ROOT / "frontend" / "src" / "index.css"]
+    external = [p.name for p in sources if re.search(r"(src|href|url)\s*[=(]\s*[\"']?https?://", p.read_text(encoding="utf-8"))]
+    assert not external, f"внешние ресурсы в {external}"
+    fonts = ROOT / "frontend" / "public" / "fonts"
+    assert (fonts / "OFL.txt").exists() and len(list(fonts.glob("montserrat-*.woff2"))) == 4
