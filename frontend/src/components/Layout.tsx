@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Calculator, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Menu, Sun, Upload, UserCog, Users, X } from 'lucide-react'
+import { Calculator, ChartColumnIncreasing, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Menu, Sun, Upload, UserCog, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -11,6 +11,7 @@ type NavItem = { to: string; label: string; icon: typeof Users; end?: boolean; a
 const NAV: NavItem[] = [
   { to: '/today', label: 'Сегодня', icon: Sun },
   { to: '/overview', label: 'Обзор', icon: LayoutDashboard },
+  { to: '/analytics', label: 'Аналитика', icon: ChartColumnIncreasing },
   { to: '/queue', label: 'Возврат пациентов', icon: HeartHandshake },
   { to: '/tasks', label: 'Задачи', icon: ListTodo, badge: true },
   { to: '/patients', label: 'Пациенты', icon: Users },

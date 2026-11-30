@@ -102,6 +102,16 @@ export interface Today {
   date: string; tasks_overdue: number; tasks_today: number; ready: number; sent_today: number; booked_today: number
   top: { patient_id: number; last_name: string; first_name: string; segment_title: string; reason: string; ltv: number }[]
 }
+export interface Analytics {
+  as_of: string; first_date: string | null
+  kpi: { patients: number; repeat_share: number | null; one_visit_share: number | null; repeat_revenue_share: number | null
+    median_days_to_second: number | null; returned_90: number | null; returned_90_judged: number }
+  cohorts: { month: string; patients: number; retention: (number | null)[] }[]
+  rfm: { code: string; title: string; description: string; action: string; patients: number; share: number | null
+    revenue: number; revenue_share: number | null; avg_ltv: number }[]
+  entry: { category: string; title: string; patients: number; returned: number | null; judged: number; avg_ltv: number }[]
+  weekdays: { weekday: string; visits: number; revenue: number }[]
+}
 export interface StaffUser { id: number; login: string; name: string; role: 'admin' | 'manager'; role_title: string; active: boolean }
 export type StaffPatch = Partial<{ name: string; role: 'admin' | 'manager'; active: boolean; password: string }>
 
@@ -174,6 +184,7 @@ export const api = {
     send<Communication>(`/api/communications/${id}/outcome`, 'PUT', { outcome, callback_date }),
   nextPatient: (params: Params) => request<{ patient_id: number | null }>('/api/queue/next?' + qs(params)),
   today: () => request<Today>('/api/today'),
+  analytics: () => request<Analytics>('/api/analytics'),
   users: () => request<StaffUser[]>('/api/users'),
   createUser: (body: { login: string; name: string; role: 'admin' | 'manager'; password: string }) => send<StaffUser>('/api/users', 'POST', body),
   updateUser: (id: number, body: StaffPatch) => send<StaffUser>(`/api/users/${id}`, 'PATCH', body),

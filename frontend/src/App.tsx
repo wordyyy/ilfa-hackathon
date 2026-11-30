@@ -39,6 +39,7 @@ function lazyPage(load: () => Promise<{ default: ComponentType }>) {
 
 const Dashboard = lazyPage(() => import('./pages/Dashboard'))
 const Economics = lazyPage(() => import('./pages/Economics'))
+const Analytics = lazyPage(() => import('./pages/Analytics'))
 const chart = (page: ReactNode) => <Suspense fallback={<Skeleton className="h-96" />}>{page}</Suspense>
 
 const queryClient: QueryClient = new QueryClient({
@@ -75,6 +76,7 @@ function AuthGate() {
             {/* менеджер начинает день с «Сегодня», администратор — с обзора клиники */}
             <Route index element={<Navigate to={me.data.role === 'admin' ? '/overview' : '/today'} replace />} />
             <Route path="overview" element={chart(<Dashboard />)} />
+            <Route path="analytics" element={chart(<Analytics />)} />
             <Route path="today" element={<Today />} />
             <Route path="queue" element={<Queue />} />
             <Route path="tasks" element={<Tasks />} />
