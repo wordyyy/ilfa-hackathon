@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Phone, Stethoscope } from 'lucide-react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CommunicationHistory } from '../components/patient/CommunicationHistory'
 import { ContactCard } from '../components/patient/ContactCard'
 import { OutreachPanel } from '../components/patient/OutreachPanel'
@@ -8,11 +8,12 @@ import { TaskCard } from '../components/patient/TaskCard'
 import { Avatar, Badge, Card, CardHeader, ErrorBox, RecencyBadge, Skeleton } from '../components/ui'
 import { api, type Visit } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
-import { backLink, type FromState } from '../lib/rowLink'
+import { backLink } from '../lib/rowLink'
 
 export default function PatientCard() {
   const { id = '' } = useParams()
-  const back = backLink((useLocation().state as FromState | null)?.from)
+  const [search] = useSearchParams()
+  const back = backLink(search.get('from'))
   const { data: p, error, isLoading } = useQuery({ queryKey: ['patient', id], queryFn: () => api.patient(id) })
 
   if (error) return <ErrorBox error={error} />

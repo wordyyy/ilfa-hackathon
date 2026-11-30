@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
 import { api } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
-import { useRowLink } from '../lib/rowLink'
+import { cardUrl, useRowLink } from '../lib/rowLink'
 import { useListParams } from '../lib/useListParams'
 
 const PAGE = 25
@@ -18,7 +18,12 @@ export default function Queue() {
   const segment = seg || null
   const page = Math.max(0, params.page - 1)
   const [text, setText] = useState(params.q)
-  const { row, state } = useRowLink()
+  const [syncedQ, setSyncedQ] = useState(params.q)
+  if (params.q !== syncedQ) {  // адрес поменялся снаружи (меню, «назад», сброс) — показываем его в поле поиска
+    setSyncedQ(params.q)
+    if (text.trim() !== params.q) setText(params.q)
+  }
+  const { row, from } = useRowLink()
 
   useEffect(() => {  // поиск уходит в адрес с небольшой задержкой, чтобы не дёргать сервер на каждую букву
     const t = setTimeout(() => { if (text.trim() !== params.q) setParams({ q: text.trim() }) }, 250)
@@ -26,11 +31,23 @@ export default function Queue() {
   }, [text, params.q, setParams])
 
   const segments = useQuery({ queryKey: ['segments'], queryFn: api.segments })
+  const known = !segment || !!segments.data?.segments.some((s) => s.code === segment)
   const queue = useQuery({
     queryKey: ['queue', segment, params.q, ready, page],
     queryFn: () => api.queue({ segment, q: params.q, ready, limit: PAGE, offset: page * PAGE }),
     placeholderData: keepPreviousData,
+    enabled: !segment || (!!segments.data && known),
   })
+
+  useEffect(() => {  // повод из старой закладки, которого больше нет, — показываем всю очередь вместо ошибки
+    if (segments.data && !known) setParams({ seg: '' })
+  }, [segments.data, known, setParams])
+
+  const total = queue.data?.total ?? 0
+  const empty = queue.data?.items.length === 0
+  useEffect(() => {  // список сократился (пациентам написали) — со страницы за концом переходим на последнюю
+    if (empty && total > 0 && page > 0) setParams({ page: Math.ceil(total / PAGE) })
+  }, [empty, total, page, setParams])
 
   const pick = (code: string | null) => setParams({ seg: code ?? '' })
   const current = segments.data?.segments.find((s) => s.code === segment)
@@ -75,6 +92,9 @@ export default function Queue() {
               <input type="checkbox" checked={ready} onChange={(e) => setParams({ ready: e.target.checked })} className="size-4 accent-brand-600" />
               Только с контактом{queue.data && !ready ? ` · ${number(queue.data.ready_total)}` : ''}
             </label>
+            {filtered && queue.data && (
+              <span className="text-sm text-stone-500">Найдено: {number(queue.data.total)}</span>
+            )}
           </div>
           {!queue.data ? <Skeleton className="h-96" /> : (
             <Card className={clsx('overflow-x-auto transition-opacity', queue.isFetching && 'opacity-70')}>
@@ -89,14 +109,14 @@ export default function Queue() {
                 </thead>
                 <tbody>
                   {queue.data.items.map((q) => (
-                    <tr key={q.patient_id} {...row(`/patients/${q.patient_id}`)}
+                    <tr key={q.patient_id} {...row(q.patient_id)}
                       className="cursor-pointer border-b border-stone-100 align-top last:border-0 hover:bg-brand-50/40">
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           <Avatar p={{ id: q.patient_id, last_name: q.last_name, first_name: q.first_name }} />
                           <div>
                             <div className="flex items-center gap-1.5 font-medium text-stone-900">
-                              <Link to={`/patients/${q.patient_id}`} state={state} className="hover:text-brand-700 focus-visible:underline">{fullName(q)}</Link>
+                              <Link to={cardUrl(q.patient_id, from)} className="hover:text-brand-700 focus-visible:underline">{fullName(q)}</Link>
                               {q.is_child && <Baby className="size-3.5 text-sky-500" aria-label="ребёнок"><title>Ребёнок</title></Baby>}
                             </div>
                             <div className="text-xs text-stone-500">

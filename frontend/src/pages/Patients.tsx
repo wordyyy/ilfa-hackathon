@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { Avatar, Button, Card, ErrorBox, PageHeader, Pager, RecencyBadge } from '../components/ui'
 import { api } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
-import { useRowLink } from '../lib/rowLink'
+import { cardUrl, useRowLink } from '../lib/rowLink'
 import { useListParams } from '../lib/useListParams'
 
 type Sort = 'last_visit' | 'ltv' | 'visits' | 'name'
@@ -29,7 +29,12 @@ export default function Patients() {
   const desc = params.desc
   const page = Math.max(0, params.page - 1)
   const [q, setQ] = useState(params.q)
-  const { row, state } = useRowLink()
+  const [syncedQ, setSyncedQ] = useState(params.q)
+  if (params.q !== syncedQ) {  // адрес поменялся снаружи (меню, «назад») — показываем его в поле поиска
+    setSyncedQ(params.q)
+    if (q.trim() !== params.q) setQ(params.q)
+  }
+  const { row, from } = useRowLink()
 
   useEffect(() => {  // поиск уходит в адрес с небольшой задержкой
     const t = setTimeout(() => { if (q.trim() !== params.q) setParams({ q: q.trim() }) }, 250)
@@ -48,6 +53,10 @@ export default function Patients() {
   }
 
   const pages = data ? Math.ceil(data.total / PAGE) : 0
+  const empty = data?.items.length === 0
+  useEffect(() => {  // страница из адреса оказалась за концом списка — переходим на последнюю
+    if (empty && pages > 0 && page > 0) setParams({ page: pages })
+  }, [empty, pages, page, setParams])
 
   return (
     <>
@@ -88,14 +97,14 @@ export default function Patients() {
               {data?.items.map((p) => (
                 <tr
                   key={p.id}
-                  {...row(`/patients/${p.id}`)}
+                  {...row(p.id)}
                   className="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-brand-50/40"
                 >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <Avatar p={p} />
                       <div>
-                        <Link to={`/patients/${p.id}`} state={state} className="font-medium text-stone-900 hover:text-brand-700 focus-visible:underline">{fullName(p)}</Link>
+                        <Link to={cardUrl(p.id, from)} className="font-medium text-stone-900 hover:text-brand-700 focus-visible:underline">{fullName(p)}</Link>
                         <div className="text-xs text-stone-500">
                           {p.sex === 'F' ? 'Жен' : p.sex === 'M' ? 'Муж' : 'Пол не указан'} · с {date(p.first_visit)}
                         </div>

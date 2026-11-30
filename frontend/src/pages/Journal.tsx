@@ -5,12 +5,12 @@ import { StatusBadge } from '../components/patient/CommunicationHistory'
 import { Card, ErrorBox, PageHeader, Pager, Skeleton, Stat } from '../components/ui'
 import { api } from '../lib/api'
 import { dateTime, number, percent, plural } from '../lib/format'
-import { useFromState } from '../lib/rowLink'
+import { cardUrl, useFrom } from '../lib/rowLink'
 
 const PAGE = 25
 
 export default function Journal() {
-  const from = useFromState()
+  const from = useFrom()
   const [page, setPage] = useState(0)
   const { data, error } = useQuery({
     queryKey: ['journal', page],
@@ -42,7 +42,7 @@ export default function Journal() {
             {data.items.map((c) => (
               <tr key={c.id} className="border-b border-stone-100 last:border-0">
                 <td className="px-5 py-3 whitespace-nowrap text-stone-500">{dateTime(c.created_at)}</td>
-                <td className="px-5 py-3"><Link to={`/patients/${c.patient_id}`} state={from} className="font-medium text-stone-900 hover:text-brand-700">{c.patient_name}</Link></td>
+                <td className="px-5 py-3"><Link to={cardUrl(c.patient_id, from)} className="font-medium text-stone-900 hover:text-brand-700">{c.patient_name}</Link></td>
                 <td className="px-5 py-3 text-stone-600">{c.segment_title ?? '—'}</td>
                 <td className="px-5 py-3 text-stone-600">{c.template_title ?? 'Своё сообщение'}</td>
                 <td className="px-5 py-3 text-stone-600">{c.channel === 'telegram' ? 'Telegram' : 'Вручную'}</td>
