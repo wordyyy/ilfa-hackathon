@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .. import telegram
 from ..auth import current_user
-from ..clock import clinic_today
+from ..clock import clinic_today, clinic_tz
 from ..db import Communication, Patient, Task, Template, User, Visit, get_session
 from ..decision import choose_templates
 from ..messages import context_for, render
@@ -41,7 +41,7 @@ def _utcnow() -> datetime:
 
 
 def _local_date(utc_naive: datetime) -> date:
-    return utc_naive.replace(tzinfo=timezone.utc).astimezone().date()
+    return utc_naive.replace(tzinfo=timezone.utc).astimezone(clinic_tz()).date()  # день клиники, а не сервера
 
 
 def comm_dict(c: Communication, template_title: str | None, user_name: str | None = None) -> dict:

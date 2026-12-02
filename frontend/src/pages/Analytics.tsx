@@ -169,10 +169,10 @@ function Rfm({ data }: { data: Data }) {
                 <span aria-hidden="true">→</span>{s.action}
               </div>
             </td>
-            <td className="tabular px-3 py-2.5 text-right whitespace-nowrap text-stone-700">
+            <td className="tabular px-3 py-3 text-right whitespace-nowrap text-stone-700">
               {number(s.patients)} <span className="text-xs text-stone-400">· {pct(s.share)}</span>
             </td>
-            <td className="px-3 py-2.5">
+            <td className="px-3 py-3">
               <div className="flex items-center gap-2">
                 <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-stone-100">
                   <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.round((s.revenue_share ?? 0) * 100)}%` }} />
@@ -180,7 +180,7 @@ function Rfm({ data }: { data: Data }) {
                 <span className="tabular text-stone-700">{pct(s.revenue_share)}</span>
               </div>
             </td>
-            <td className="tabular px-5 py-2.5 text-right whitespace-nowrap text-stone-900">{s.patients ? moneyCompact(s.avg_ltv) : '—'}</td>
+            <td className="tabular px-5 py-3 text-right whitespace-nowrap text-stone-900">{s.patients ? moneyCompact(s.avg_ltv) : '—'}</td>
           </tr>
         ))}
       </tbody>

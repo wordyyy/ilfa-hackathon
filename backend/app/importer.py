@@ -114,6 +114,11 @@ def import_files(session: Session, files: Iterable[Card]) -> ImportReport:
         except ParseError as e:
             report.errors.append({"file": name, "error": str(e)})
             continue
+        except Exception:
+            # текст в числовой ячейке («1 шт» в количестве) и прочие сюрпризы: один файл не должен ронять всю загрузку.
+            # Само исключение в отчёт не кладём — в нём содержимое ячейки
+            report.errors.append({"file": name, "error": "Не удалось разобрать карточку: неожиданное значение в ячейке"})
+            continue
         _upsert(session, pv, patients, visits, report, name)
         if report.files % 500 == 0:
             session.flush()

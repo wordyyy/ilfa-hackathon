@@ -103,7 +103,7 @@ export function ErrorBox({ error }: { error: unknown }) {
   return (
     <Card className="border-rose-200 bg-rose-50/60 p-5 text-sm text-rose-800">
       Не удалось загрузить данные: {error instanceof Error ? error.message : String(error)}.
-      <span className="block text-rose-700/80">Проверьте, что бэкенд запущен на :8000.</span>
+      <span className="block text-rose-700/80">Обновите страницу или обратитесь к администратору.</span>
     </Card>
   )
 }

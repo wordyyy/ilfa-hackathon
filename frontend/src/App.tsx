@@ -88,7 +88,7 @@ function AuthGate() {
             <Route path="templates" element={<Templates />} />
             <Route path="journal" element={<Journal />} />
             <Route path="economics" element={chart(<Economics />)} />
-            <Route path="import" element={<Import />} />
+            {me.data.role === 'admin' && <Route path="import" element={<Import />} />}
             {me.data.role === 'admin' && <Route path="staff" element={<Staff />} />}
             {me.data.role === 'admin' && <Route path="doctors" element={<Doctors />} />}
             <Route path="*" element={<NotFound />} />

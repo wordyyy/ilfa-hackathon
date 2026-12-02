@@ -19,6 +19,9 @@ export function ContactCard({ patient }: { patient: PatientCard }) {
       qc.invalidateQueries({ queryKey: ['patients'] })
       qc.invalidateQueries({ queryKey: ['next'] })
       qc.invalidateQueries({ queryKey: ['today'] })
+      // телефон и согласие меняют «можно написать» в сегментах и пометки в их списках
+      qc.invalidateQueries({ queryKey: ['segment-catalog'] })
+      qc.invalidateQueries({ queryKey: ['segment-patients'] })
       toast('Контакты сохранены')
     },
   })

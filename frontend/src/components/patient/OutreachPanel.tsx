@@ -4,6 +4,7 @@ import { Check, ChevronDown, Copy, Send, Sparkles, TriangleAlert } from 'lucide-
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, CONTACT_KEYS, type Channel, type PatientCard, type VisitEvidence } from '../../lib/api'
+import { useUser } from '../../lib/auth'
 import { date } from '../../lib/format'
 
 import { useToast } from '../../lib/toast'
@@ -72,6 +73,7 @@ function EvidenceVisits({ evidence, visitIds }: { evidence?: VisitEvidence[]; vi
 
 export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const qc = useQueryClient()
+  const user = useUser()
   const toast = useToast()
   const recs = useQuery({ queryKey: ['recommendations', patient.id], queryFn: () => api.recommendations(patient.id) })
   const comms = useQuery({ queryKey: ['communications', patient.id], queryFn: () => api.patientCommunications(patient.id) })
@@ -144,6 +146,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
       </div>
       <div className="space-y-4 p-5">
         {recs.isLoading && <Skeleton className="h-40" />}
+        {recs.error && <p role="alert" className="text-[13px] text-rose-700">Не удалось загрузить рекомендацию: {recs.error.message}</p>}
         {needsReview && (
           <div className="flex gap-2 rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -173,7 +176,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
           <>
             {recommendations.length === 0 ? (
               <p className="rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">
-                Нет подходящего шаблона. <Link to="/templates" className="font-medium underline">Добавьте его</Link> для этого повода.
+                {user.role === 'admin'
+                  ? <>Нет подходящего шаблона. <Link to="/templates" className="font-medium underline">Добавьте его</Link> для этого повода.</>
+                  : 'Нет подходящего шаблона — попросите администратора добавить его для этого повода.'}
               </p>
             ) : (
               <>
@@ -209,7 +214,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                   {(['manual', 'telegram'] as const).map((c) => (
                     <button key={c} onClick={() => { setChannel(c); changed() }}
                       disabled={c === 'telegram' && !meta.data?.telegram}
-                      title={c === 'telegram' && !meta.data?.telegram ? 'Задайте TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID на бэкенде' : undefined}
+                      title={c === 'telegram' && !meta.data?.telegram ? 'Отправка в Telegram не настроена' : undefined}
                       className={clsx('rounded-lg py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                         channel === c ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500')}>
                       {c === 'manual' ? 'Вручную' : 'Telegram (демо)'}
