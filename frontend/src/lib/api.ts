@@ -16,9 +16,11 @@ export interface PatientRow {
   ltv: number
 }
 
+export type PatientStatus = 'active' | 'cooling' | 'lost'
 export interface PatientList {
   total: number
   as_of: string
+  statuses: Record<PatientStatus, number>
   items: PatientRow[]
 }
 

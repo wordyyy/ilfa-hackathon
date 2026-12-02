@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -28,12 +29,25 @@ def _patient_stats():
 
 
 SortKey = Literal["last_visit", "ltv", "visits", "name"]
+Status = Literal["active", "cooling", "lost"]
+# Статус по давности последнего визита — те же границы, что у цветной метки в списке
+ACTIVE_DAYS, COOLING_DAYS = 60, 180
+
+
+def _status_filter(status: Status, last_visit, today: date):
+    active_from, cooling_from = today - timedelta(days=ACTIVE_DAYS), today - timedelta(days=COOLING_DAYS)
+    if status == "active":
+        return last_visit >= active_from
+    if status == "cooling":
+        return (last_visit < active_from) & (last_visit >= cooling_from)
+    return last_visit < cooling_from
 
 
 @router.get("/api/patients")
-def list_patients(q: str | None = None, sort: SortKey = "last_visit", desc: bool = True,
+def list_patients(q: str | None = None, status: Status | None = None, sort: SortKey = "last_visit", desc: bool = True,
                   limit: int = Query(50, le=500), offset: int = 0,
                   session: Session = Depends(get_session)):
+    today = as_of(session)
     visits, revenue = _patient_stats()
     ltv = func.coalesce(revenue.c.ltv, 0)
     stmt = (select(Patient, visits.c.visits, visits.c.first_visit, visits.c.last_visit, ltv.label("ltv"))
@@ -43,15 +57,21 @@ def list_patients(q: str | None = None, sort: SortKey = "last_visit", desc: bool
         # id подставляются в SQL литералами: на короткий запрос их тысячи, а старый SQLite ограничен 999 параметрами
         ids = bindparam("ids", matching_ids(session, q), expanding=True, literal_execute=True)
         stmt = stmt.where(Patient.id.in_(ids))
+    # счётчики статусов — с учётом поиска, но без выбранного статуса: по ним видно, куда переключиться
+    found = stmt.subquery()
+    statuses = {s: session.scalar(select(func.count()).select_from(found).where(_status_filter(s, found.c.last_visit, today)))
+                for s in ("active", "cooling", "lost")}
+    if status:
+        stmt = stmt.where(_status_filter(status, visits.c.last_visit, today))
     order = {"last_visit": visits.c.last_visit, "ltv": ltv, "visits": visits.c.visits,
              "name": Patient.last_name}[sort]
     total = session.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = session.execute(stmt.order_by(order.desc() if desc else order.asc())
                            .limit(limit).offset(offset)).all()
-    today = as_of(session)
     return {
         "total": total,
         "as_of": today,
+        "statuses": statuses,
         "items": [{
             "id": p.id, "last_name": p.last_name, "first_name": p.first_name, "sex": p.sex,
             "phone": p.phone, "visits": n, "first_visit": first, "last_visit": last,

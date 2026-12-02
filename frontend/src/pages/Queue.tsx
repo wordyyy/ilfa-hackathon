@@ -74,8 +74,8 @@ export default function Queue() {
       />
       {error ? <ErrorBox error={error} /> : (
         <>
-          {/* на телефоне поводы — одна строка с прокруткой вбок, на большом экране — переносятся */}
-          <div ref={chips} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none]">
+          {/* на телефоне поводы — одна строка с прокруткой вбок, на большом экране — ровная сетка */}
+          <div ref={chips} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 sm:[mask-image:none] lg:grid-cols-5">
             <Chip active={segment === null} onClick={() => pick(null)} label="Все" count={segments.data?.total} />
             {segments.data?.segments.filter((s) => s.count > 0).map((s) => (
               <Chip key={s.code} active={segment === s.code} onClick={() => pick(s.code)} label={s.title} count={s.count} />
@@ -172,11 +172,11 @@ export default function Queue() {
 function Chip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count?: number }) {
   return (
     <button onClick={onClick} aria-pressed={active}
-      className={clsx('inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+      className={clsx('inline-flex shrink-0 items-center justify-between gap-2 rounded-full border px-3.5 py-1.5 text-left text-sm leading-tight font-medium whitespace-nowrap transition-colors sm:rounded-xl sm:py-2 sm:whitespace-normal',
         active ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300')}>
       {label}
       {count !== undefined && (
-        <span className={clsx('tabular rounded-full px-1.5 text-xs', active ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}>{count}</span>
+        <span className={clsx('tabular shrink-0 rounded-full px-1.5 py-0.5 text-xs', active ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}>{number(count)}</span>
       )}
     </button>
   )

@@ -1,11 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Download, Gift, HeartHandshake, Lightbulb, Search } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, Button, Card, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
+import { Avatar, Button, Card, CardHeader, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
 import { api, type SegmentKind, type SegmentSummary } from '../lib/api'
-import { ago, date, fullName, money, moneyCompact, number, percent, plural } from '../lib/format'
+import { ago, date, fullName, money, number, percent, plural } from '../lib/format'
 import { cardUrl, useRowLink } from '../lib/rowLink'
 import { useListParams } from '../lib/useListParams'
 
@@ -48,22 +48,31 @@ export default function Segments() {
       <PageHeader title="Сегменты пациентов"
         subtitle={`${number(data.patients)} ${patientsWord(data.patients)} · данные на ${date(data.as_of)} · нажмите на сегмент, чтобы получить список для рассылки`} />
 
-      <Group title="По поведению" hint="Давность последнего визита × частота. Каждый пациент входит ровно в один сегмент — доли в сумме дают 100 %">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {data.behavior.map((s) => (
-            <SegmentCard key={s.code} s={s} active={kind === 'behavior' && params.code === s.code} onClick={() => choose('behavior', s.code)}
-              footer={`${pct(s.revenue_share)} выручки · LTV ${moneyCompact(s.avg_ltv)}`} />
-          ))}
-        </div>
-      </Group>
-
-      <Group title="По поводу для связи" hint="Причина написать из истории лечения. У пациента может быть несколько поводов, поэтому доли в сумме больше 100 %">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {data.reasons.map((s) => (
-            <SegmentCard key={s.code} s={s} active={kind === 'reason' && params.code === s.code} onClick={() => choose('reason', s.code)} />
-          ))}
-        </div>
-      </Group>
+      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card className="overflow-hidden">
+          <CardHeader title="По поведению" hint="Давность последнего визита × частота. Каждый пациент — ровно в одном сегменте" />
+          <div className="flex h-2.5 gap-px overflow-hidden rounded-full px-6" role="img" aria-label="Доли сегментов в базе">
+            {data.behavior.filter((s) => s.patients > 0).map((s, i, all) => (
+              <div key={s.code} title={`${s.title} — ${pct(s.share)}`} style={{ flexGrow: s.patients, background: TONES[s.code] ?? '#a8a29e' }}
+                className={clsx('h-full basis-0', i === 0 && 'rounded-l-full', i === all.length - 1 && 'rounded-r-full')} />
+            ))}
+          </div>
+          <ul className="p-2">
+            {data.behavior.map((s) => (
+              <SegmentRow key={s.code} s={s} tone={TONES[s.code]} active={kind === 'behavior' && params.code === s.code}
+                onClick={() => choose('behavior', s.code)} extra={`${pct(s.revenue_share)} выручки`} />
+            ))}
+          </ul>
+        </Card>
+        <Card className="overflow-hidden">
+          <CardHeader title="По поводу для связи" hint="Причина написать из истории лечения. У пациента может быть несколько поводов" />
+          <ul className="p-2 pt-0">
+            {data.reasons.map((s) => (
+              <SegmentRow key={s.code} s={s} active={kind === 'reason' && params.code === s.code} onClick={() => choose('reason', s.code)} bar />
+            ))}
+          </ul>
+        </Card>
+      </div>
 
       {/* высота держится, пока список грузится: иначе странице некуда прокрутиться к нему */}
       <div ref={panel} className={clsx('scroll-mt-20 md:scroll-mt-6', selected && 'min-h-[calc(100vh-3rem)]')}>
@@ -79,32 +88,36 @@ export default function Segments() {
   )
 }
 
-function Group({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
-  return (
-    <section className="mb-6">
-      <h2 className="text-[15px] font-semibold text-stone-900">{title}</h2>
-      <p className="mt-0.5 mb-3 text-[13px] text-stone-500">{hint}</p>
-      {children}
-    </section>
-  )
+/** Цвета сегментов по поведению: от «держим» (тёмная бронза) до «теряем» (тёплый красный) и «случайных» (серый). */
+const TONES: Record<string, string> = {
+  loyal: '#6f5238', growing: '#a8825c', new: '#d8c19f', cooling: '#e0a84f', episodic: '#a8a29e', lost: '#d9776a', casual: '#d6d3d1',
 }
 
-function SegmentCard({ s, active, onClick, footer }: { s: SegmentSummary; active: boolean; onClick: () => void; footer?: string }) {
+function SegmentRow({ s, active, onClick, tone, extra, bar }: {
+  s: SegmentSummary; active: boolean; onClick: () => void; tone?: string; extra?: string; bar?: boolean
+}) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active}
-      className={clsx('flex h-full flex-col rounded-2xl border bg-white p-4 text-left shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-colors',
-        active ? 'border-brand-500 ring-2 ring-brand-500/20' : 'border-stone-200/80 hover:border-brand-500/60')}>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-medium text-stone-900">{s.title}</span>
-        <span className="tabular shrink-0 text-sm font-semibold text-stone-900">{pct(s.share)}</span>
-      </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-100">
-        <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((s.share ?? 0) * 100))}%` }} />
-      </div>
-      <div className="tabular mt-2 text-[13px] text-stone-700">{number(s.patients)} {patientsWord(s.patients)}</div>
-      <div className="mt-1 text-xs text-stone-500">{s.description}</div>
-      {footer && <div className="tabular mt-auto pt-2 text-xs text-stone-500">{footer}</div>}
-    </button>
+    <li>
+      <button type="button" onClick={onClick} aria-pressed={active}
+        className={clsx('flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left transition-colors',
+          active ? 'bg-brand-50 ring-1 ring-brand-500/30 ring-inset' : 'hover:bg-stone-50')}>
+        {tone && <span className="size-2.5 shrink-0 rounded-full" style={{ background: tone }} />}
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-stone-900">{s.title}</span>
+          <span className="block text-xs text-stone-500">{s.description}</span>
+        </span>
+        {extra && <span className="tabular hidden w-28 shrink-0 text-right text-xs text-stone-500 sm:block">{extra}</span>}
+        {bar && (
+          <span className="hidden h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-stone-100 sm:block">
+            <span className="block h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((s.share ?? 0) * 100))}%` }} />
+          </span>
+        )}
+        <span className="w-16 shrink-0 text-right">
+          <span className="tabular block text-sm font-semibold text-stone-900">{pct(s.share)}</span>
+          <span className="tabular block text-xs text-stone-500">{number(s.patients)} пац.</span>
+        </span>
+      </button>
+    </li>
   )
 }
 

@@ -6,8 +6,11 @@ export const money = (v: number) => rub.format(v)
 export const number = (v: number) => num.format(v)
 export const moneyCompact = (v: number) => `${compact.format(v)} ₽`
 
-export const date = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' г.', '') : '—'
+/** Дата в формате ДД.ММ.ГГ. Строка разбирается как есть, без сдвига на часовой пояс браузера. */
+export const date = (iso: string | null) => {
+  const m = iso ? /^(\d{4})-(\d\d)-(\d\d)/.exec(iso) : null
+  return m ? `${m[3]}.${m[2]}.${m[1].slice(2)}` : '—'
+}
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
 export const monthLabel = (ym: string) => {
@@ -38,8 +41,8 @@ export const initials = (p: { last_name: string; first_name: string }) =>
 /** Бэкенд отдаёт время в UTC без зоны — помечаем явно, чтобы браузер показал местное. */
 export const dateTime = (iso: string) =>
   new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z').toLocaleString('ru-RU', {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-  })
+    day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).replace(',', '')
 
 /** Процент по-русски: десятичная запятая и неразрывный пробел перед знаком. */
 export const percent = (fraction: number, digits = 0) =>

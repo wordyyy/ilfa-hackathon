@@ -102,9 +102,6 @@ export default function Layout() {
         ))}
       </nav>
       <div className="mt-auto space-y-3 pt-6">
-        <div className="rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-stone-400">
-          Данные пациентов хранятся и анализируются локально. Наружу уходит только сообщение, которое менеджер отправил сам.
-        </div>
         <div className="flex items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-stone-100">{user.name}</div>

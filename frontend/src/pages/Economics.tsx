@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Calculator, TrendingUp, Users, Wallet } from 'lucide-react'
 import { useState } from 'react'
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardHeader, ErrorBox, Field, inputClass, PageHeader, Skeleton, Stat } from '../components/ui'
 import { api, type Economics as EconomicsData } from '../lib/api'
 import { money, moneyCompact, number, percent } from '../lib/format'
@@ -26,6 +25,7 @@ function EconomicsView({ data }: { data: EconomicsData }) {
     return { ...s, rate: conv[s.code], returned, revenue: returned * s.avg_check }
   })
   const patients = rows.reduce((a, r) => a + r.count, 0)
+  const maxRevenue = Math.max(0, ...rows.map((r) => r.revenue))
   const returned = rows.reduce((a, r) => a + r.returned, 0)
   const revenue = rows.reduce((a, r) => a + r.revenue, 0)
   const cost = (patients * minutes / 60) * hourly + fixed
@@ -94,16 +94,20 @@ function EconomicsView({ data }: { data: EconomicsData }) {
           </Card>
           <Card>
             <CardHeader title="Выручка по сегментам" />
-            <div className="px-3 pb-4" style={{ height: rows.length * 34 + 16 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 12 }}>
-                  <XAxis type="number" hide />
-                  <YAxis type="category" dataKey="title" width={120} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#78716c' }} />
-                  <Tooltip formatter={(v) => [money(Number(v)), 'Выручка']} contentStyle={{ borderRadius: 12, border: '1px solid #e7e5e4', fontSize: 13 }} />
-                  <Bar dataKey="revenue" fill="#a8825c" radius={[0, 6, 6, 0]} isAnimationActive={false} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            {/* строки с полосой вместо графика: длинные названия поводов не накладываются друг на друга */}
+            <ul className="space-y-3 px-6 pb-5">
+              {rows.map((r) => (
+                <li key={r.title}>
+                  <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                    <span className="text-stone-700">{r.title}</span>
+                    <span className="tabular shrink-0 font-medium text-stone-900">{moneyCompact(r.revenue)}</span>
+                  </div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-stone-100">
+                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${maxRevenue > 0 ? Math.max(1, Math.round((r.revenue / maxRevenue) * 100)) : 0}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
           </Card>
         </div>
       </div>

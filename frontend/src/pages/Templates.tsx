@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, CardHeader, ErrorBox, Field, inputClass, PageHeader, Skeleton } from '../components/ui'
 import { api, type Meta, type Template, type TemplateInput } from '../lib/api'
 import { useUser } from '../lib/auth'
+import { plural } from '../lib/format'
 
 const SAMPLE: Record<string, string> = {
   имя: 'Анна', фамилия: 'Смирнова', врач: 'Арина Романовна', давность: '3 месяца',
@@ -28,47 +29,55 @@ export default function Templates() {
 
   const templates = list.data
   const editing = typeof requested === 'number' ? templates.find((t) => t.id === requested) : undefined
-  // устаревшая ссылка на удалённый шаблон или ?id=new у менеджера — показываем заглушку, а не пустую форму
-  const selected = requested === 'new' ? (canEdit ? 'new' : null) : editing ? editing.id : null
+  // без выбора (или по устаревшей ссылке) сразу открыт первый шаблон — пустой панели справа не бывает
+  const first = meta.data.segments.flatMap((s) => templates.filter((t) => t.segment === s.code))[0]
+  const shown = requested === 'new' && canEdit ? null : editing ?? first
+  const selected: number | 'new' | null = requested === 'new' && canEdit ? 'new' : shown?.id ?? null
   const audience = (code: string) => meta.data.audiences.find((a) => a.code === code)?.title ?? code
 
   return (
     <>
       <PageHeader
         title="Шаблоны сообщений"
-        subtitle="Тексты пишут люди, модель выбирает подходящий под пациента"
+        subtitle={`${templates.length} ${plural(templates.length, 'шаблон', 'шаблона', 'шаблонов')} · подбираются по поводу и аудитории пациента`}
         action={canEdit && <Button onClick={() => setSelected('new')}><Plus className="size-4" /> Новый шаблон</Button>}
       />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <div className="space-y-4 lg:col-span-2">
+        <Card className="self-start overflow-hidden lg:col-span-2">
           {meta.data.segments.map((s) => {
             const group = templates.filter((t) => t.segment === s.code)
             return (
-              <Card key={s.code}>
-                <div className="px-5 pt-4 pb-2 text-xs font-semibold tracking-wide text-stone-400 uppercase">{s.title}</div>
-                <ul className="px-2 pb-2">
+              <section key={s.code} className="border-b border-stone-100 last:border-0">
+                <div className="flex items-baseline justify-between gap-3 bg-stone-50/60 px-5 py-2 text-xs font-medium text-stone-500">
+                  <span>{s.title}</span>
+                  <span className="tabular shrink-0 text-stone-400">{group.length}</span>
+                </div>
+                <ul className="p-1.5">
                   {group.map((t) => (
                     <li key={t.id}>
-                      <button onClick={() => setSelected(t.id)}
-                        className={clsx('flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors',
-                          selected === t.id ? 'bg-brand-50 text-brand-800' : 'hover:bg-stone-50', !t.active && 'opacity-50')}>
-                        <span className="truncate">{t.title}</span>
-                        <Badge>{audience(t.audience)}</Badge>
+                      <button onClick={() => setSelected(t.id)} aria-current={selected === t.id}
+                        className={clsx('block w-full rounded-xl px-3.5 py-2 text-left transition-colors',
+                          selected === t.id ? 'bg-brand-50' : 'hover:bg-stone-50', !t.active && 'opacity-50')}>
+                        <span className="flex items-center justify-between gap-2">
+                          <span className={clsx('truncate text-sm font-medium', selected === t.id ? 'text-brand-800' : 'text-stone-900')}>{t.title}</span>
+                          <Badge>{t.active ? audience(t.audience) : 'выключен'}</Badge>
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-stone-500">{preview(t.body)}</span>
                       </button>
                     </li>
                   ))}
-                  {group.length === 0 && <li className="px-3 py-2 text-[13px] text-amber-700">Нет шаблонов — пациенты сегмента останутся без рекомендации</li>}
+                  {group.length === 0 && <li className="px-3.5 py-2 text-[13px] text-amber-700">Нет шаблонов — пациенты с этим поводом останутся без рекомендации</li>}
                 </ul>
-              </Card>
+              </section>
             )
           })}
-        </div>
+        </Card>
         <div className="lg:col-span-3">
           {selected === null ? (
-            <Card className="p-10 text-center text-sm text-stone-500">Выберите шаблон слева или создайте новый</Card>
+            <Card className="p-10 text-center text-sm text-stone-500">Шаблонов пока нет{canEdit ? ' — создайте первый' : ''}</Card>
           ) : (
             <div className="lg:sticky lg:top-8">
-              <TemplateEditor key={String(selected)} template={editing ?? null} meta={meta.data} readOnly={!canEdit}
+              <TemplateEditor key={String(selected)} template={shown ?? null} meta={meta.data} readOnly={!canEdit}
                 onSaved={(t) => setSelected(t.id)} onDeleted={() => setSelected(null)} />
             </div>
           )}

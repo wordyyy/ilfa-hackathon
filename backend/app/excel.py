@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from datetime import date
 from io import BytesIO
 
 from fastapi import Response
@@ -24,9 +25,11 @@ def sheet_response(title: str, columns: Sequence[tuple[str, int]], rows: Iterabl
     for row in rows:
         ws.append(list(row))
     for row in ws.iter_rows(min_row=2):
-        for cell in row:  # имя или комментарий из выгрузки, начинающиеся с «=», не должны стать формулой
+        for cell in row:
             if isinstance(cell.value, str) and cell.value.startswith("="):
-                cell.data_type = "s"
+                cell.data_type = "s"  # имя или комментарий из выгрузки, начинающиеся с «=», не должны стать формулой
+            elif isinstance(cell.value, date):
+                cell.number_format = "DD.MM.YY"  # даты — как в интерфейсе
     for i, (_, width) in enumerate(columns, start=1):
         ws.column_dimensions[get_column_letter(i)].width = width
     ws.freeze_panes = "A2"

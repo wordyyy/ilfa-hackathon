@@ -44,7 +44,7 @@ def test_implant_control():
         ("2026-03-01", [("Приём (осмотр, консультация) врача-стоматолога повторный", 0)], None),
     ), AS_OF, NO_VIP)
     assert p.segment == "implant_control"
-    assert "01.02.2026" in p.triggers[0].reason
+    assert "01.02.26" in p.triggers[0].reason
 
 
 def test_implant_with_hygiene_after_is_fine():

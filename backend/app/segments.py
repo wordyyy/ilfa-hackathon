@@ -129,7 +129,7 @@ class Profile:
 
 
 def _fmt(d: date) -> str:
-    return d.strftime("%d.%m.%Y")
+    return d.strftime("%d.%m.%y")
 
 
 def _short(text: str, limit: int = 80) -> str:

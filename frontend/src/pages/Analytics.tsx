@@ -29,17 +29,9 @@ export default function Analytics() {
       <PageHeader title="Аналитика пациентов"
         subtitle={`По выгрузкам с ${date(data.first_date)} по ${date(data.as_of)} · ${number(k.patients)} ${plural(k.patients, 'пациент', 'пациента', 'пациентов')}`} />
 
-      <Card className="mb-4 border-brand-200 bg-brand-50/60 p-5">
-        <p className="text-[15px] leading-relaxed text-stone-800">
-          <span className="font-semibold">{pct(k.repeat_revenue_share)} выручки приносят повторные визиты</span>, а {pct(k.one_visit_share)} пациентов
-          пришли один раз и больше не возвращались. Возврат пациентов — главный рычаг роста: каждый вернувшийся пациент
-          приносит выручку, которой не было бы без контакта.
-        </p>
-      </Card>
-
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Stat label="Выручка от повторных визитов" value={pct(k.repeat_revenue_share)} icon={<TrendingUp className="size-4" />} hint="всё, кроме первого визита" />
-        <Stat label="Приходят повторно" value={pct(k.repeat_share)} icon={<Repeat className="size-4" />} hint="пациентов с 2+ визитами" />
+        <Stat label="Приходят повторно" value={pct(k.repeat_share)} icon={<Repeat className="size-4" />} hint={`пациентов с 2+ визитами; ${pct(k.one_visit_share)} пришли один раз`} />
         <Stat label="Вернулись за 90 дней" value={pct(k.returned_90)} icon={<Undo2 className="size-4" />}
           hint={`с оплатой — ${pct(k.returned_paid_90)}; из ${number(k.returned_90_judged)} новых пациентов`} />
         <Stat label="Второй визит" value={k.median_days_to_second === null ? '—' : `${number(k.median_days_to_second)} дн.`}
