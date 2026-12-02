@@ -223,3 +223,42 @@ def test_zero_quantity_does_not_prove_performance(session_factory):
         assert profile.review.evidence.related_visits[0].visit_number == 11
         history = load_histories(session, [patient_id])[0]
         assert history.visits[1].items[0].qty == 0
+
+
+@pytest.mark.parametrize(("service", "unfinished", "needs_review"), [
+    ("Фиксация постоянной коронки 26", False, False),
+    ("Фиксация постоянной коронки 36", True, False),
+    ("Фиксация постоянной коронки", False, True),
+    ("Фиксация постоянной коронки 26 руб.", False, True),
+    ("Фиксация постоянной коронки 26.04.2026", False, True),
+    ("Фиксация постоянной коронки 26,00", False, True),
+    ("Фиксация постоянной коронки 26 апреля", False, True),
+    ("Фиксация постоянной коронки 26, 36", False, True),
+    ("Фиксация постоянной коронки 26 / 36", False, True),
+])
+def test_completion_matches_crown_and_tooth(client, session_factory, service, unfinished, needs_review):
+    with session_factory() as session:
+        import_files(session, [
+            _xls(10, "2026-03-01", comment="Рекомендована фиксация постоянной коронки 26"),
+            _xls(11, "2026-04-10", items=((service, "Врач Ортопед", 1, 500, 500),)),
+        ])
+        patient_id = _id(session)
+    result = _get(client, patient_id, "2026-05-01")
+    assert ("unfinished" in {segment["code"] for segment in result["segments"]}) == unfinished
+    assert (result["status"] == "needs_review") == needs_review
+
+
+@pytest.mark.parametrize("service", ["Гигиенический инструктаж", "Возврат за профессиональную гигиену"])
+def test_nonprocedural_receipt_preserves_hygiene_review_and_last_performance(client, session_factory, service):
+    with session_factory() as session:
+        import_files(session, [
+            _xls(9, "2025-10-01", items=(HYGIENE,)),
+            _xls(10, "2026-04-01", comment="Рекомендована гигиена"),
+            _xls(11, "2026-05-10", items=((service, HYGIENE[1], 1, 500, 500),)),
+        ])
+        patient_id = _id(session)
+    result = _get(client, patient_id, "2026-06-01")
+    assert result["status"] == "needs_review"
+    assert [visit["visit_number"] for visit in result["review_evidence"]] == ["10", "11"]
+    hygiene = next(segment for segment in result["segments"] if segment["code"] == "hygiene_due")
+    assert hygiene["evidence"][0]["visit_number"] == "9"

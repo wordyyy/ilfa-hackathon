@@ -46,9 +46,16 @@ _COMPLETED = re.compile(
 _GENERIC_OUTCOME = re.compile(r"\b(?:рекомендация|назначение|лечение|процедура)\b")
 _UNPERFORMED_ITEM = re.compile(
     r"\b(?:этап\w*|временн\w*|консультаци\w*|подготовк\w*|отмен\w*|планир\w*|обучен\w*|"
-    r"рекомендаци\w*|набор\w*|паста\w*|щетк\w*|ершик\w*|на дому)\b"
+    r"рекомендаци\w*|набор\w*|паста\w*|щетк\w*|ершик\w*|на дому|возврат|гигиеническ\w+\s+инструктаж\w*)\b"
 )
 _TOOTH = re.compile(r"\bзуб(?:а|е)?\s*(?:№\s*)?([1-8]\.?[1-8])\b|\b([1-8]\.?[1-8])\s+зуб(?:а|е)?\b")
+_CROWN_FIXATION = r"\b(?:установ\w+|фиксац\w+)\s+(?:постоянн\w+\s+)?коронк\w*"
+_CROWN_TOOTH = re.compile(
+    rf"{_CROWN_FIXATION}\s+(?:№\s*)?([1-8][1-8])\b"
+    r"(?![.]\d|\s*[,/–—-]\s*\d|\s*(?:₽|руб\b|рубл\w*\b|шт\b|ед(?:иниц\w*)?\b|"
+    r"январ\w*|феврал\w*|март\w*|апрел\w*|ма[йяе]\b|июн\w*|июл\w*|"
+    r"август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*))"
+)
 _CLAUSE_BREAK = re.compile(r"[;\n!]+|(?<!\d)\.|\.(?!\d)")
 _DATE = re.compile(r"(?<!\d)(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})(?!\d)")
 _RELATIVE_DATE = re.compile(
@@ -73,13 +80,14 @@ class _Procedure:
 
 _HYGIENE = _Procedure("профессиональная гигиена", "hygiene", re.compile(r"гигиен|чистк\w+ зубов"))
 _IMPLANT_CONTROL = _Procedure("контроль имплантата", "diagnostics", re.compile(r"\bконтрол\w*"))
+_CROWN = _Procedure("установка коронки", "prosthetics", re.compile(_CROWN_FIXATION), tooth_specific=True)
 _PROCEDURES = (
     _HYGIENE,
     _Procedure("лечение кариеса", "therapy", re.compile(r"лечени\w+ кариес"), tooth_specific=True),
     _Procedure("лечение каналов", "therapy", re.compile(r"лечени\w+ (?:корневых )?канал|эндодонт"), tooth_specific=True),
     _Procedure("удаление зуба", "surgery", re.compile(r"удалени\w+ зуб|удалить зуб"), tooth_specific=True),
     _Procedure("установка имплантата", "implant", re.compile(r"установ\w+ (?:дентальн\w+ )?имплантат"), tooth_specific=True),
-    _Procedure("установка коронки", "prosthetics", re.compile(r"(?:установ\w+|фиксац\w+) коронк"), tooth_specific=True),
+    _CROWN,
 )
 
 
@@ -117,8 +125,11 @@ def _trigger(code: str, reason: str, evidence: Evidence, cutoff: date) -> Trigge
     return Trigger(code, reason, (cutoff - evidence.visit_date).days, evidence)
 
 
-def _tooth(text: str) -> str | None:
+def _tooth(text: str, procedure: _Procedure) -> str | None:
     teeth = {(a or b).replace(".", "") for a, b in _TOOTH.findall(text)}
+    # A detached number can denote a date, price or quantity. Only accept it after this catalogue wording.
+    if procedure == _CROWN:
+        teeth.update(_CROWN_TOOTH.findall(text))
     return teeth.pop() if len(teeth) == 1 else None
 
 
@@ -191,7 +202,7 @@ def _plans(visit: VisitRec) -> list[_Plan]:
                 review_reason = "Сверьте рекомендацию и отметку о выполнении или отмене в комментарии"
             elif _CANCELLED.search(other) and not (_named_procedure(other) or _APPOINTMENT.search(other)):
                 review_reason = "Уточните, к какой рекомендации относится отметка об отмене"
-        plans.append(_Plan(visit, procedure, _tooth(clause), due, review_reason))
+        plans.append(_Plan(visit, procedure, _tooth(clause, procedure), due, review_reason))
     if not plans and any(_PLAN.search(_normalize(i.service)) for i in visit.items):
         plans.append(_Plan(visit, review_reason="В визите указана временная конструкция. Уточните следующий этап"))
     return [plan for plan in plans if plan.procedure is not None] or plans
@@ -214,7 +225,7 @@ def _followup(visit: VisitRec, plan: _Plan) -> Literal["closed", "review"] | Non
     related = False
     for clause in _clauses(visit):
         exact = _same_procedure(clause, procedure)
-        tooth = _tooth(clause)
+        tooth = _tooth(clause, procedure)
         if plan.tooth and tooth and tooth != plan.tooth:
             continue
         same_target = exact and (not procedure.tooth_specific or plan.tooth is not None and tooth == plan.tooth)
@@ -236,7 +247,7 @@ def _followup(visit: VisitRec, plan: _Plan) -> Literal["closed", "review"] | Non
     for item in visit.items:
         service = _normalize(item.service)
         exact = _same_procedure(service, procedure)
-        tooth = _tooth(service)
+        tooth = _tooth(service, procedure)
         if plan.tooth and tooth and tooth != plan.tooth:
             continue
         same_target = exact and (not procedure.tooth_specific or plan.tooth is not None and tooth == plan.tooth)
