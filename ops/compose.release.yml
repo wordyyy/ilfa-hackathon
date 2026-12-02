@@ -1,0 +1,5 @@
+services:
+  backend:
+    image: ilfa-demo-backend:release-${ILFA_RELEASE_TAG:?Set ILFA_RELEASE_TAG}
+  frontend:
+    image: ilfa-demo-frontend:release-${ILFA_RELEASE_TAG:?Set ILFA_RELEASE_TAG}

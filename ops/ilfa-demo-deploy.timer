@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub main for Ilfa demo releases
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

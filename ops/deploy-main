@@ -1,0 +1,307 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+root=/srv/ilfa
+ops=$root/ops
+state=$ops/state
+repo=$ops/repository.git
+releases=$root/releases
+env_file=$root/demo/compose.env
+database=$root/data/ilfa.db
+project=ilfa-demo
+url=http://127.0.0.1:8080
+origin=git@github.com:wordyyy/ilfa-hackathon.git
+legacy_sha=87e068ba7394ae5df2100a3b8856fc7c4d23fed0
+legacy_dir=$root/ilfa-rag-decision
+last_good=$state/last-good
+pending=$state/pending
+rejected=$state/rejected
+ssh_command='ssh -i /root/.ssh/ilf_deploy -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/root/.ssh/ilf_github_known_hosts'
+
+log() { printf '%s\n' "$*" >&2; }
+die() { log "$*"; exit 1; }
+
+protected() {
+    local owner mode
+    [[ ! -L "$1" ]] || die "Unexpected symbolic link: $1"
+    read -r owner mode < <(stat -c '%u %a' -- "$1") || die "Cannot inspect $1"
+    [[ "$owner" == 0 ]] && (( (8#$mode & 022) == 0 )) ||
+        die "Expected root ownership and no group or world write access: $1"
+}
+
+write_marker() {
+    printf '%s\n' "$2" > "$1.new" && mv -T -- "$1.new" "$1"
+}
+
+read_marker() {
+    local sha
+    IFS= read -r sha < "$1" || return 1
+    [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+    printf '%s\n' "$sha"
+}
+
+source_git() { git --git-dir="$repo" "$@"; }
+engine() { env -i PATH="$PATH" HOME=/root docker --host unix:///var/run/docker.sock "$@"; }
+
+compose() {
+    local sha=$1 release=$releases/$1
+    shift
+    env -i PATH="$PATH" HOME=/root ILFA_RELEASE_TAG="$sha" \
+        docker --host unix:///var/run/docker.sock compose \
+        --project-name "$project" --project-directory "$release" --env-file "$env_file" \
+        -f "$release/docker-compose.yml" -f "$release/docker-compose.decision.yml" \
+        -f "$ops/compose.release.yml" "$@"
+}
+
+archive_release() {
+    local sha=$1 temp
+    if [[ -d "$releases/$sha" ]]; then
+        protected "$releases/$sha"
+        return
+    fi
+    temp=$(mktemp -d "$releases/.$sha.XXXXXXXX")
+    if ! source_git archive --format=tar "$sha" |
+        tar --no-same-owner --no-same-permissions -xf - -C "$temp"; then
+        rm -rf -- "$temp"
+        die "Could not archive release $sha"
+    fi
+    mv -T -- "$temp" "$releases/$sha"
+}
+
+validate_compose() {
+    local sha=$1 release=$releases/$1 path
+    for path in "$release" "$release/docker-compose.yml" "$release/docker-compose.decision.yml" \
+        "$release/backend" "$release/frontend" "$release/backend/Dockerfile" "$release/frontend/Dockerfile"; do
+        protected "$path"
+    done
+    compose "$sha" config --format json | python3 -c '
+import json
+import sys
+
+release, sha, data = sys.argv[1:]
+config = json.load(sys.stdin)
+services = config["services"]
+networks = config.get("networks", {})
+backend = services["backend"]
+frontend = services["frontend"]
+
+def require(condition, message):
+    if not condition:
+        sys.exit(f"Unsafe ilfa-demo configuration: {message}")
+
+for name, service in (("backend", backend), ("frontend", frontend)):
+    build = service.get("build", {})
+    require(build.get("context") == release and build.get("dockerfile") == f"{name}/Dockerfile",
+            f"{name} must build from its archived Dockerfile")
+    require(service.get("image") == f"ilfa-demo-{name}:release-{sha}",
+            f"{name} image is outside the release tags")
+    require(not any(service.get(key) for key in ("container_name", "network_mode", "pid", "ipc",
+                                               "volumes_from", "privileged", "devices", "cap_add")),
+            f"{name} must stay within its Compose project")
+    attached = service.get("networks", {})
+    require("default" in attached, f"{name} must use the project default network")
+    for key in attached:
+        network = networks[key]
+        require(key in ("default", "decision") and network.get("name") == f"ilfa-demo_{key}"
+                and not network.get("external") and network.get("driver", "bridge") == "bridge",
+                f"{name} may attach only to ilfa-demo project networks")
+
+mounts = backend.get("volumes", [])
+require(len(mounts) == 1 and mounts[0].get("type") == "bind"
+        and mounts[0].get("source") == data and mounts[0].get("target") == "/app/data"
+        and not mounts[0].get("read_only") and not frontend.get("volumes"),
+        "only the established SQLite directory may be mounted")
+require(not backend.get("ports"), "backend must not publish host ports")
+ports = frontend.get("ports", [])
+require(len(ports) == 1 and str(ports[0].get("published")) == "8080"
+        and ports[0].get("target") == 80 and ports[0].get("host_ip") == "127.0.0.1"
+        and ports[0].get("protocol", "tcp") == "tcp",
+        "frontend must publish 127.0.0.1:8080 to port 80")
+' "$releases/$sha" "$sha" "$root/data"
+}
+
+running_container() {
+    local ids
+    ids=$(engine ps --quiet --filter "label=com.docker.compose.project=$project" \
+        --filter "label=com.docker.compose.service=$1") || return
+    [[ -n "$ids" && "$ids" != *$'\n'* ]] || return 1
+    printf '%s\n' "$ids"
+}
+
+http_healthy() {
+    local page
+    curl --noproxy '*' -fsS --max-time 4 "$url/api/health" 2>/dev/null |
+        python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("status") != "ok")' 2>/dev/null ||
+        return 1
+    page=$(curl --noproxy '*' -fsS --max-time 4 --output /dev/null \
+        --write-out '%{http_code} %{content_type}' "$url/" 2>/dev/null) || return
+    [[ "$page" == '200 text/html'* ]]
+}
+
+wait_healthy() {
+    local sha=$1 backend_image frontend_image backend frontend attempt
+    backend_image=$(engine image inspect -f '{{.Id}}' "$project-backend:release-$sha") || return
+    frontend_image=$(engine image inspect -f '{{.Id}}' "$project-frontend:release-$sha") || return
+    for ((attempt = 0; attempt < 30; attempt++)); do
+        if backend=$(running_container backend) && frontend=$(running_container frontend) &&
+            [[ $(engine inspect -f '{{.Image}}' "$backend") == "$backend_image" ]] &&
+            [[ $(engine inspect -f '{{.Image}}' "$frontend") == "$frontend_image" ]] &&
+            http_healthy; then
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+bootstrap() {
+    local service container workdir files image
+    source_git merge-base --is-ancestor "$legacy_sha" refs/remotes/origin/main ||
+        die "Published main does not contain the running release $legacy_sha"
+    archive_release "$legacy_sha"
+    validate_compose "$legacy_sha"
+    http_healthy || die "The running legacy release failed its health check"
+    for service in backend frontend; do
+        container=$(running_container "$service") || die "Expected one running $project $service"
+        workdir=$(engine inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$container")
+        files=$(engine inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$container")
+        [[ "$workdir" == "$legacy_dir" &&
+            "$files" == "$legacy_dir/docker-compose.yml,$legacy_dir/docker-compose.decision.yml" ]] ||
+            die "Unexpected Compose source for the running $service"
+        image=$(engine inspect -f '{{.Image}}' "$container")
+        engine image tag "$image" "$project-$service:release-$legacy_sha"
+    done
+    write_marker "$last_good" "$legacy_sha"
+    log "Recorded running release $legacy_sha"
+}
+
+backup_db() {
+    python3 - "$database" "$state/backups" "$1" <<'PY'
+import os
+from contextlib import closing
+from pathlib import Path
+import signal
+import sqlite3
+import sys
+import tempfile
+import time
+
+source, backup_dir, sha = sys.argv[1:]
+backup_dir = Path(backup_dir)
+backup_dir.mkdir(exist_ok=True)
+fd, name = tempfile.mkstemp(prefix=".snapshot-", dir=backup_dir)
+os.close(fd)
+temporary = Path(name)
+snapshot = backup_dir / f"{time.time_ns()}-{sha}.sqlite3"
+def expire(_signum, _frame):
+    raise TimeoutError("Timed out creating SQLite snapshot")
+
+signal.signal(signal.SIGALRM, expire)
+signal.alarm(120)
+try:
+    with closing(sqlite3.connect(Path(source).as_uri() + "?mode=ro", uri=True)) as db:
+        with closing(sqlite3.connect(temporary)) as backup:
+            db.backup(backup)
+            if backup.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                sys.exit("SQLite snapshot failed integrity_check")
+            if backup.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                sys.exit("SQLite snapshot failed foreign_key_check")
+    os.replace(temporary, snapshot)
+finally:
+    temporary.unlink(missing_ok=True)
+    signal.alarm(0)
+
+for old in sorted(backup_dir.glob("[0-9]*-*.sqlite3"), reverse=True)[5:]:
+    try:
+        old.unlink()
+    except OSError as error:
+        print(f"Could not remove expired SQLite snapshot: {error}", file=sys.stderr)
+print(f"Verified SQLite snapshot {snapshot}", flush=True)
+PY
+}
+
+start_release() {
+    local sha=$1
+    compose "$sha" up -d --force-recreate --no-deps --no-build --pull never backend &&
+        compose "$sha" up -d --force-recreate --no-deps --no-build --pull never frontend
+}
+
+recover_release() {
+    local sha
+    sha=$(read_marker "$last_good") || return
+    log "Recovering last good release $sha"
+    validate_compose "$sha" && start_release "$sha" && wait_healthy "$sha" &&
+        rm -f -- "$pending" || return
+    log "Recovered release $sha"
+}
+
+on_exit() {
+    local status=$?
+    trap - EXIT INT TERM
+    if (( status != 0 )) && [[ -f "$pending" ]]; then
+        recover_release || log "Automatic rollback failed; recovery is pending"
+    fi
+    exit "$status"
+}
+
+protected "$root"
+protected "$ops"
+protected "$root/demo"
+protected "$env_file"
+protected "$ops/compose.release.yml"
+mkdir -p -- "$state" "$releases"
+protected "$state"
+protected "$releases"
+exec 9>"$state/lock"
+flock -n 9 || exit 0
+
+if [[ -f "$pending" ]]; then
+    recover_release || die "Cannot recover the interrupted deployment"
+fi
+
+if [[ ! -d "$repo" ]]; then
+    staging=$(mktemp -d "$ops/.repository.XXXXXXXX")
+    if ! git init --bare --quiet "$staging" ||
+        ! git --git-dir="$staging" remote add origin "$origin"; then
+        rm -rf -- "$staging"
+        die "Could not initialize the release repository"
+    fi
+    mv -T -- "$staging" "$repo"
+fi
+protected "$repo"
+[[ $(source_git rev-parse --is-bare-repository) == true &&
+    $(source_git remote) == origin &&
+    $(source_git remote get-url --all origin) == "$origin" ]] ||
+    die "Unexpected Git repository or remote"
+GIT_SSH_COMMAND="$ssh_command" source_git fetch --no-tags --no-recurse-submodules origin \
+    '+refs/heads/main:refs/remotes/origin/main'
+
+[[ -f "$last_good" ]] || bootstrap
+active=$(read_marker "$last_good") || die "Invalid last-good release marker"
+candidate=$(source_git rev-parse --verify 'refs/remotes/origin/main^{commit}')
+[[ "$candidate" == "$active" ]] && exit 0
+source_git merge-base --is-ancestor "$active" "$candidate" ||
+    die "Published main cannot fast-forward the last good release $active"
+if [[ -f "$rejected" && $(read_marker "$rejected") == "$candidate" ]]; then
+    exit 0
+fi
+
+log "Preparing $project release $candidate (currently $active)"
+archive_release "$candidate"
+validate_compose "$candidate"
+compose "$candidate" build backend
+compose "$candidate" build frontend
+backup_db "$candidate"
+
+trap on_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+write_marker "$pending" "$candidate"
+if ! start_release "$candidate" || ! wait_healthy "$candidate"; then
+    write_marker "$rejected" "$candidate"
+    die "Release $candidate failed during cutover or health verification"
+fi
+write_marker "$last_good" "$candidate"
+rm -f -- "$pending" "$rejected"
+log "Deployed and verified release $candidate"

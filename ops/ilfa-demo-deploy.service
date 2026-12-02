@@ -1,0 +1,12 @@
+[Unit]
+Description=Deploy GitHub main to the Ilfa demo
+Wants=network-online.target
+Requires=docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/ilfa/ops/deploy-main
+TimeoutStartSec=45min
+TimeoutStopSec=5min
+UMask=0077
