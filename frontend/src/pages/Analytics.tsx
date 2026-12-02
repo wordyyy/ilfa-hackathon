@@ -160,11 +160,14 @@ function Rfm({ data }: { data: Data }) {
       <tbody>
         {data.rfm.map((s) => (
           <tr key={s.code} className="border-b border-stone-100 align-top last:border-0">
-            <td className="px-5 py-2.5">
-              <Link to={`/segments?code=${s.code}`} className="font-medium text-stone-900 hover:text-brand-700 focus-visible:underline"
+            <td className="px-5 py-3">
+              <Link to={`/segments?code=${s.code}`} className="font-semibold text-stone-900 hover:text-brand-700 focus-visible:underline"
                 title="Пациенты сегмента">{s.title}</Link>
-              <div className="text-xs text-stone-500">{s.description}</div>
-              <div className="mt-0.5 text-xs text-brand-700">→ {s.action}</div>
+              <div className="mt-0.5 text-xs text-stone-500">{s.description}</div>
+              {/* действие — плашкой: его не спутать с описанием сегмента */}
+              <div className="mt-1.5 inline-flex items-baseline gap-1.5 rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-800">
+                <span aria-hidden="true">→</span>{s.action}
+              </div>
             </td>
             <td className="tabular px-3 py-2.5 text-right whitespace-nowrap text-stone-700">
               {number(s.patients)} <span className="text-xs text-stone-400">· {pct(s.share)}</span>

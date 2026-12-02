@@ -120,7 +120,7 @@ export default function Queue() {
                         <div className="flex items-start gap-3 sm:items-center">
                           <Avatar p={{ id: q.patient_id, last_name: q.last_name, first_name: q.first_name }} />
                           <div>
-                            <div className="flex items-center gap-1.5 font-medium text-stone-900">
+                            <div className="flex items-center gap-1.5 font-semibold text-stone-900">
                               <Link to={cardUrl(q.patient_id, from)} className="hover:text-brand-700 focus-visible:underline">{fullName(q)}</Link>
                               {q.is_child && <Baby className="size-3.5 text-sky-500" aria-label="ребёнок"><title>Ребёнок</title></Baby>}
                             </div>
@@ -129,8 +129,8 @@ export default function Queue() {
                             </div>
                             <div className="mt-1.5 sm:hidden">  {/* на телефоне повод — под именем, без отдельной колонки */}
                               <Badge tone="brand">{q.segment_title}</Badge>
-                              <div className="mt-1 text-[13px] text-stone-500">{q.reason}</div>
-                              <div className="mt-1 text-xs text-stone-400">{money(q.ltv)} · был {ago(q.days_since_last)}</div>
+                              <div className="mt-1.5 text-[13px] text-stone-700">{q.reason}</div>
+                              <div className="mt-1.5 text-xs text-stone-500"><span className="font-medium text-stone-700">{money(q.ltv)}</span> · был {ago(q.days_since_last)}</div>
                             </div>
                           </div>
                         </div>
@@ -139,12 +139,12 @@ export default function Queue() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge tone="brand">{q.segment_title}</Badge>
                           {q.other_segments.length > 0 && (
-                            <span className="text-xs text-stone-400">
+                            <span className="text-xs text-stone-500">
                               +{q.other_segments.length} {plural(q.other_segments.length, 'повод', 'повода', 'поводов')}
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 text-[13px] text-stone-500">{q.reason}</div>
+                        <div className="mt-1.5 text-[13px] text-stone-700">{q.reason}</div>
                       </td>
                       <td className="tabular hidden px-5 py-3.5 text-right font-medium text-stone-900 sm:table-cell">{money(q.ltv)}</td>
                       <td className="hidden px-5 py-3.5 whitespace-nowrap text-stone-500 sm:table-cell">{ago(q.days_since_last)}</td>

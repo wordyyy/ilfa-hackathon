@@ -163,7 +163,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
           <ul className="space-y-1.5">
             {recs.data.segments.map((s, i) => (
               <li key={s.code} className={clsx('text-[13px]', i === 0 ? 'text-stone-800' : 'text-stone-500')}>
-                <span className="font-medium">{s.title}</span> — {s.reason}
+                <span className={clsx('font-semibold', i === 0 && 'text-stone-900')}>{s.title}</span> — {s.reason}
                 <EvidenceVisits evidence={s.evidence} visitIds={visitIds} />
               </li>
             ))}

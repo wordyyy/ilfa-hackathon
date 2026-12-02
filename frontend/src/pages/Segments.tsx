@@ -117,8 +117,8 @@ function SegmentRow({ s, active, onClick, tone, extra, bar, description, value, 
           active ? 'bg-brand-50 ring-1 ring-brand-500/30 ring-inset' : 'hover:bg-stone-50')}>
         {tone && <span className="size-2.5 shrink-0 rounded-full" style={{ background: tone }} />}
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-stone-900">{s.title}</span>
-          <span className="block text-xs text-stone-500">{description ?? s.description}</span>
+          <span className="block text-sm font-semibold text-stone-900">{s.title}</span>
+          <span className="mt-0.5 block text-xs text-stone-500">{description ?? s.description}</span>
         </span>
         {extra && <span className="tabular hidden w-28 shrink-0 text-right text-xs text-stone-500 sm:block">{extra}</span>}
         {bar && (
@@ -163,9 +163,10 @@ function Members({ kind, s, q: query, page: pageParam, setParams }: {
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 sm:px-6">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-stone-900">{s.title}</h2>
-          <p className="mt-0.5 text-[13px] text-stone-500">
-            {s.description} · {number(s.patients)} {patientsWord(s.patients)}, {pct(s.share)} базы ·
-            {' '}можно написать {number(s.reachable)} (есть телефон и согласие)
+          <p className="mt-0.5 text-[13px] text-stone-500">{s.description}</p>
+          <p className="mt-2 text-[13px] text-stone-700">
+            <span className="font-semibold text-stone-900">{number(s.patients)}</span> {patientsWord(s.patients)}, {pct(s.share)} базы ·
+            {' '}можно написать <span className="font-semibold text-stone-900">{number(s.reachable)}</span> (есть телефон и согласие)
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
