@@ -105,3 +105,23 @@ def test_pending_comment_analysis_retries_and_discards_outdated_response(client,
     with session_factory() as session:
         job = session.scalar(select(CommentSegmentation))
         assert job.segment is None and job.checked_through is None
+
+
+def test_model_cannot_confirm_a_rule_topic_without_a_comment_reference(client, session_factory, add_visit, monkeypatch):
+    patient_id = add_visit("Приватный Пациент", "2026-01-01", [("Профессиональная гигиена", "Врач", 2000)])
+    _import(client, "Обсудили лечение.")
+
+    def repeats_rule(request):
+        state = json.loads(request.content)["state"]
+        assert "hygiene_due" in state["crm"]["segments"]
+        assert state["comment_clauses"] == ["обсудили лечение"]
+        return httpx.Response(200, json={"answers": {"segment": {"choice": "hygiene_due"}}})
+
+    _intercept(monkeypatch, repeats_rule)
+    assert asyncio.run(comment_segmentation.process_one(session_factory))
+    with session_factory() as session:
+        job = session.get(CommentSegmentation, patient_id)
+        assert job.checked_through is not None and job.segment is None
+    card = client.get(f"/api/patients/{patient_id}/recommendations").json()
+    hygiene = next(reason for reason in card["segments"] if reason["code"] == "hygiene_due")
+    assert hygiene["sources"] == ["rules"]

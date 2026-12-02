@@ -15,7 +15,7 @@ from time import perf_counter
 import httpx
 
 from app.catalog import classify
-from app.comment_segmentation import _payload
+from app.comment_segmentation import _admit_segment, _payload
 from app.db import SessionLocal
 from app.decision import _SEEDED_TEMPLATE_INTENTS, DECISION_URL
 from app.history_evidence import assess_history
@@ -174,7 +174,7 @@ def prepare(out):
     for case in cases:
         if "expected" in case:
             continue
-        choices = case["payload"]["questions"][case["task"]]["criteria"]
+        choices = dict(sorted(case["payload"]["questions"][case["task"]]["criteria"].items()))
         row = {"id": case["id"], "task": case["task"], "choices": choices}
         if case["task"] == "template":
             row["templates"] = {
@@ -243,16 +243,19 @@ def summarize(out):
         acceptable = set(map(str, label.get("acceptable_template_ids", ()))) if task == "template" else set()
         if expected:
             acceptable.add(expected)
-        variants = ("graph", "graph_crm") if task == "segment" else ("graph_crm_candidates",)
+        variants = ("graph", "graph_crm", "graph_crm_checked") if task == "segment" else ("graph_crm_candidates",)
         group = "control" if "expected" in case else "archive"
         for variant in ("rules", *variants):
             stats = results[task, group, variant]
-            response = answers.get((case["id"], variant), {})
+            raw_variant = "graph_crm" if variant == "graph_crm_checked" else variant
+            response = answers.get((case["id"], raw_variant), {})
             choice = case["baseline"] if variant == "rules" else response.get("choice")
             stats["cases"] += 1
             if choice is None:
                 stats["errors" if response else "pending"] += 1
                 continue
+            if variant == "graph_crm_checked":
+                choice = _admit_segment(case["payload"]["state"], choice) or "none"
             stats["answers"] += 1
             stats["review_or_none"] += choice in {"review", "none"}
             stats["different_from_rules"] += choice != case["baseline"]
@@ -265,7 +268,7 @@ def summarize(out):
                 elif label.get("preferred_template_id"):
                     stats["with_preference"] += 1
                     stats["matches_preference"] += choice == str(label["preferred_template_id"])
-            if variant != "rules":
+            if variant not in {"rules", "graph_crm_checked"}:
                 durations[task, group, variant].append(response["ms"])
     print(json.dumps({
         "/".join(key): dict(stats) | ({"p50_ms": median(durations[key])} if durations[key] else {})

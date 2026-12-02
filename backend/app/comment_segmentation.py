@@ -26,6 +26,12 @@ OPTIONS = {
     "hygiene_due": "Явно рекомендована профессиональная гигиена.",
     "none": "Нет ясного повода, указана лишь выполненная услуга, отмена, условие или обсуждение.",
 }
+_TOPIC_WORDS = {
+    "unfinished": re.compile(r"лечен|временн|корон|пломб|канал|кариес|этап|продолж"),
+    "implant_control": re.compile(r"имплант"),
+    "ortho_missed": re.compile(r"ортодонт|брекет|коррекц"),
+    "hygiene_due": re.compile(r"гигиен|чистк"),
+}
 # Пропускаем медицинские слова и маркеры контекста, без имён, номеров и произвольного текста.
 _COMMENT_WORDS = re.compile(
     r"\b(?:не|нет|без|если|для|после|до|пока|через|только|возможн[а-я]*|рекоменд[а-я]*|назнач[а-я]*|"
@@ -93,9 +99,19 @@ async def _classify(payload: dict) -> str | None:
             response = await client.post(url, json=payload)
             response.raise_for_status()
     answer = response.json()["answers"]["segment"]["choice"]
+    return _admit_segment(payload["state"], answer)
+
+
+def _admit_segment(state: dict, answer: str) -> str | None:
     if answer not in OPTIONS:
         raise ValueError("Unknown comment segment")
-    return None if answer == "none" else answer
+    if answer == "none":
+        return None
+    if answer in state["crm"]["segments"] and not any(
+        _TOPIC_WORDS[answer].search(clause) for clause in state["comment_clauses"]
+    ):
+        return None
+    return answer
 
 
 async def process_one(session_factory=SessionLocal) -> bool:
