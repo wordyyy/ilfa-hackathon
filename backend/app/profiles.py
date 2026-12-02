@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Collection
 from datetime import date
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .clock import clinic_today
 from .db import Patient, Visit, VisitItem
 from .history_evidence import assess_history
 from .segments import History, ItemRec, Profile, VisitRec, build_profile
@@ -68,12 +70,31 @@ def compute_profiles(session: Session, patient_ids: Collection[int] | None = Non
     return {h.patient_id: build_profile(h, today, vip) for h in load_histories(session, patient_ids)}
 
 
+def recommendation_date() -> date:
+    historical_cutoff = os.getenv("ILFA_RECOMMENDATION_AS_OF")
+    return date.fromisoformat(historical_cutoff) if historical_cutoff else clinic_today()
+
+
+def begin_read_snapshot(session: Session) -> None:
+    connection = session.connection()
+    if connection.dialect.name == "sqlite" and not connection.connection.driver_connection.in_transaction:
+        # sqlite3 в режиме legacy не открывает транзакцию на SELECT.
+        connection.exec_driver_sql("BEGIN")
+
+
+def compute_recommendation_profiles(
+    session: Session, cutoff: date, patient_ids: Collection[int] | None = None,
+) -> dict[int, Profile]:
+    """Поводы и необходимость сверки из одного среза истории."""
+    begin_read_snapshot(session)
+    vip = vip_threshold(session, cutoff=cutoff)
+    profiles = {}
+    for history in load_histories(session, patient_ids, cutoff=cutoff):
+        profile = build_profile(history, cutoff, vip, include_triggers=False)
+        assess_history(history, profile, cutoff)
+        profiles[profile.patient_id] = profile
+    return profiles
+
+
 def compute_recommendation_profile(session: Session, patient_id: int, cutoff: date) -> Profile | None:
-    """История карточки и порог сравнения на единую дату расчёта."""
-    histories = load_histories(session, [patient_id], cutoff=cutoff)
-    if not histories:
-        return None
-    history = histories[0]
-    profile = build_profile(history, cutoff, vip_threshold(session, cutoff=cutoff), include_triggers=False)
-    assess_history(history, profile, cutoff)
-    return profile
+    return compute_recommendation_profiles(session, cutoff, [patient_id]).get(patient_id)

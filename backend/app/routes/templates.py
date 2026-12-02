@@ -7,7 +7,7 @@ from .. import telegram
 from ..auth import require_admin
 from ..db import Communication, Template, User, get_session
 from ..messages import PLACEHOLDERS
-from ..recommender import AUDIENCES
+from ..recommender import AUDIENCES, eligible_templates
 from ..segments import SEGMENTS
 
 router = APIRouter()
@@ -38,6 +38,12 @@ class TemplateIn(BaseModel):
 def template_dict(t: Template) -> dict:
     return {"id": t.id, "code": t.code, "title": t.title, "segment": t.segment, "audience": t.audience,
             "body": t.body, "active": t.active}
+
+
+def outreach_catalog(session: Session) -> list[dict]:
+    return eligible_templates([
+        template_dict(t) for t in session.scalars(select(Template).where(Template.active).order_by(Template.id))
+    ])
 
 
 @router.get("/api/meta")

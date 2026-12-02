@@ -17,7 +17,8 @@ def people(add_visit, client):
     add_visit("Свежий Сергей", "2026-09-30", [("Лечение кариеса", DOC, 3000)])
     ids = {}
     for name, amount in (("Альфа", 90000), ("Бета", 50000), ("Гамма", 10000)):
-        ids[name] = add_visit(f"{name} Пациент", "2026-08-01", [("Лечение кариеса", DOC, amount)], comment="Презентация плана")
+        ids[name] = add_visit(f"{name} Пациент", "2026-08-01", [("Лечение кариеса", DOC, amount)],
+                              comment="Рекомендована профессиональная гигиена")
         client.patch(f"/api/patients/{ids[name]}", json={"phone": "+7 916 000 00 00", "marketing_consent": True})
     return ids
 

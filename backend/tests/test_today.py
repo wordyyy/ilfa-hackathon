@@ -12,7 +12,8 @@ DOC = "Миловзорова Арина Романовна"
 @pytest.fixture
 def two(add_visit, client):
     add_visit("Свежий Сергей", "2026-09-30", [("Лечение кариеса", DOC, 3000)])
-    ids = [add_visit(f"{n} Пациент", "2026-08-01", [("Лечение кариеса", DOC, amt)], comment="Презентация плана")
+    ids = [add_visit(f"{n} Пациент", "2026-08-01", [("Лечение кариеса", DOC, amt)],
+                     comment="Рекомендована профессиональная гигиена")
            for n, amt in (("Альфа", 90000), ("Бета", 50000))]
     for pid in ids:
         client.patch(f"/api/patients/{pid}", json={"phone": "+7 916 000 00 00", "marketing_consent": True})

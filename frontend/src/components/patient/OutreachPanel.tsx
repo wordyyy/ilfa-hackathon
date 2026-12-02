@@ -157,7 +157,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
           </div>
         )}
         {!needsReview && recs.data?.segments.length === 0 && (
-          <p className="text-sm text-stone-500">Поводов для связи нет: пациент был недавно или лечение идёт по плану.</p>
+          <p className="text-sm text-stone-500">По доступной истории нет повода для контакта.</p>
         )}
         {recs.data && recs.data.segments.length > 0 && (
           <ul className="space-y-1.5">
@@ -193,7 +193,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                     {showOthers && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {[{ r: recommendations[0], i: 0 }, ...others].map(({ r, i }) => (
-                          <button key={r.template_id} onClick={() => choose(i)} title={`Совпадение с пациентом: ${Math.round(r.score * 100)} %`}
+                          <button key={r.template_id} onClick={() => choose(i)}
                             className={clsx('rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
                               i === active ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-600/20' : 'text-stone-500 hover:bg-stone-50')}>
                             {r.title}{i === 0 && ' (рекомендуем)'}

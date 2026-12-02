@@ -83,9 +83,11 @@ export interface Segments { total: number; as_of: string; segments: SegmentInfo[
 export interface QueueItem {
   patient_id: number; last_name: string; first_name: string; sex: Sex; phone: string | null
   marketing_consent: boolean; segment: string; segment_title: string; reason: string; other_segments: string[]
+  status: 'ready' | 'needs_review' | 'no_template'
+  primary_segment: string | null
   priority: number; days_since_last: number; ltv: number; visits: number; is_child: boolean
 }
-export interface QueuePage { total: number; ready_total: number; items: QueueItem[] }
+export interface QueuePage { total: number; ready_total: number; as_of: string; items: QueueItem[] }
 
 export interface Recommendation {
   template_id: number; title: string; segment: string; segment_title: string; score: number; reason: string; text: string
@@ -98,7 +100,8 @@ export interface VisitEvidence {
   due_date?: string | null
 }
 export interface Recommendations {
-  status: 'ready' | 'needs_review'
+  status: QueueItem['status'] | 'no_outreach'
+  primary_segment: string | null
   review_reason: string | null
   review_evidence?: VisitEvidence[]
   segments: {

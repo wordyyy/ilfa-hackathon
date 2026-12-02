@@ -63,7 +63,7 @@ export default function Queue() {
       <PageHeader
         title="Возврат пациентов"
         subtitle={segments.data
-          ? `${number(segments.data.total)} ${plural(segments.data.total, 'пациент ждёт', 'пациента ждут', 'пациентов ждут')} контакта · самые важные сверху · данные на ${date(segments.data.as_of)}`
+          ? `${number(segments.data.total)} ${plural(segments.data.total, 'пациент', 'пациента', 'пациентов')} в очереди · расчёт на ${date(segments.data.as_of)}`
           : ' '}
         action={
           <a href={api.queueExportUrl({ segment, q: params.q, ready })} download
@@ -95,7 +95,7 @@ export default function Queue() {
             </label>
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-stone-700">
               <input type="checkbox" checked={ready} onChange={(e) => setParams({ ready: e.target.checked })} className="size-4 accent-brand-600" />
-              Только с контактом{queue.data && !ready ? ` · ${number(queue.data.ready_total)}` : ''}
+              Готовы к контакту{queue.data && !ready ? ` · ${number(queue.data.ready_total)}` : ''}
             </label>
             {filtered && queue.data && (
               <span className="text-sm text-stone-500">Найдено: {number(queue.data.total)}</span>
@@ -128,7 +128,8 @@ export default function Queue() {
                               {q.phone ?? <span className="inline-flex items-center gap-1 text-amber-700"><PhoneOff className="size-3" /> нет телефона</span>}
                             </div>
                             <div className="mt-1.5 sm:hidden">  {/* на телефоне повод — под именем, без отдельной колонки */}
-                              <Badge tone="brand">{q.segment_title}</Badge>
+                              <Badge tone={q.status === 'needs_review' ? 'amber' : 'brand'}>{q.segment_title}</Badge>
+                              {q.status === 'no_template' && <span className="ml-1 text-xs text-amber-700">Нет шаблона</span>}
                               <div className="mt-1 text-[13px] text-stone-500">{q.reason}</div>
                               <div className="mt-1 text-xs text-stone-400">{money(q.ltv)} · был {ago(q.days_since_last)}</div>
                             </div>
@@ -137,7 +138,8 @@ export default function Queue() {
                       </td>
                       <td className="hidden max-w-md px-5 py-3.5 sm:table-cell">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge tone="brand">{q.segment_title}</Badge>
+                          <Badge tone={q.status === 'needs_review' ? 'amber' : 'brand'}>{q.segment_title}</Badge>
+                          {q.status === 'no_template' && <span className="text-xs text-amber-700">Нет шаблона</span>}
                           {q.other_segments.length > 0 && (
                             <span className="text-xs text-stone-400">
                               +{q.other_segments.length} {plural(q.other_segments.length, 'повод', 'повода', 'поводов')}
@@ -154,11 +156,11 @@ export default function Queue() {
               </table>
               {queue.data.items.length === 0 && (filtered ? (
                 <div className="flex flex-col items-center gap-3 px-6 py-12 text-center text-sm text-stone-500">
-                  {params.q ? `В очереди никого не нашли по запросу «${params.q}».` : 'Нет пациентов с телефоном и согласием — заполните контакты в карточках.'}
+                  {params.q ? `В очереди никого не нашли по запросу «${params.q}».` : 'В этой выборке пока нет пациентов, готовых к контакту.'}
                   <Button variant="secondary" onClick={() => { setText(''); setParams({ q: '', ready: false }) }}>Сбросить фильтры</Button>
                 </div>
               ) : (
-                <div className="px-6 py-12 text-center text-sm text-stone-500">Очередь пуста — всем, кому нужно, уже написали.</div>
+                <div className="px-6 py-12 text-center text-sm text-stone-500">В очереди нет пациентов по выбранному поводу.</div>
               ))}
               <Pager page={page} pages={Math.ceil(queue.data.total / PAGE)} onChange={(p) => setParams({ page: p + 1 })} />
             </Card>

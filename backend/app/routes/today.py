@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from ..auth import current_user
 from ..clock import clinic_today, day_start_utc
 from ..db import Communication, Patient, Task, User, get_session
+from ..profiles import recommendation_date
 from ..segments import SEGMENTS
-from .queue import _filtered_queue, _reachable_ids
+from .queue import _sorted_queue
 
 router = APIRouter()
 TOP = 5
@@ -18,11 +19,10 @@ TOP = 5
 def today(session: Session = Depends(get_session), user: User = Depends(current_user)):
     day = clinic_today()
     open_tasks = select(func.count(Task.id)).where(Task.done.is_(False))
-    reachable = _reachable_ids(session)
-    ready = [p for p in _filtered_queue(session, None, None) if p.patient_id in reachable]
+    ready = _sorted_queue(session, None, None, True, recommendation_date())
     start = day_start_utc()
     mine = select(func.count(Communication.id)).where(Communication.user_id == user.id, Communication.status == "sent")
-    top = ready[:TOP]
+    top = [choice.profile for choice in ready[:TOP]]
     names = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_([x.patient_id for x in top])))}
     return {
         "date": day,

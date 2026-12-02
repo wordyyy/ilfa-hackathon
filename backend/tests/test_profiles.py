@@ -68,7 +68,7 @@ def test_get_reads_only_patient_and_recalculates_after_xls_import(client, sessio
     with session_factory() as session:
         assert import_files(session, [completed]).created == 1
     after = _get(client, patient_id, day)
-    assert after["status"] == "ready"
+    assert after["status"] == "no_outreach"
     assert "unfinished" not in {segment["code"] for segment in after["segments"]}
     assert _get(client, patient_id, "2026-04-01")["segments"][0]["code"] == "unfinished"
 
@@ -109,7 +109,7 @@ def test_same_day_service_cannot_close_recommendation(client, session_factory):
     assert [v["visit_number"] for v in review["review_evidence"]] == ["10", "11"]
     with session_factory() as session:
         import_files(session, [_xls(12, "2026-03-02", items=(HYGIENE,))])
-    assert _get(client, patient_id, "2026-05-01")["status"] == "ready"
+    assert _get(client, patient_id, "2026-05-01")["status"] == "no_outreach"
 
 
 @pytest.mark.parametrize("comment", [

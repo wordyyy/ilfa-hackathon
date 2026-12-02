@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from .segments import Profile
 
@@ -28,6 +29,17 @@ class Recommendation:
     template_id: int
     score: float
     reason: str
+
+
+@dataclass(frozen=True)
+class OutreachChoice:
+    profile: Profile
+    status: Literal["ready", "needs_review", "no_template", "no_outreach"]
+    recommendations: list[Recommendation]
+
+    @property
+    def primary_segment(self) -> str | None:
+        return self.profile.segment if self.status != "needs_review" else None
 
 
 def features_of(p: Profile) -> dict:
@@ -70,3 +82,15 @@ def recommend(features: dict, templates: list[dict], top: int = 3) -> list[Recom
         scored.append(Recommendation(t["id"], round(score, 2), features["reasons"][t["segment"]]))
     scored.sort(key=lambda r: -r.score)
     return scored[:top]
+
+
+def select_outreach(profile: Profile, templates: list[dict]) -> OutreachChoice:
+    if profile.review is not None:
+        return OutreachChoice(profile, "needs_review", [])
+    if profile.segment is None:
+        return OutreachChoice(profile, "no_outreach", [])
+
+    candidates = [template for template in templates if template["segment"] == profile.segment]
+    recommendations = recommend(features_of(profile), candidates)
+    status = "ready" if recommendations else "no_template"
+    return OutreachChoice(profile, status, recommendations)

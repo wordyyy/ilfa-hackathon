@@ -1,9 +1,7 @@
 import logging
-import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
-from anyio.from_thread import run as run_async
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
@@ -13,12 +11,11 @@ from .. import telegram
 from ..auth import current_user
 from ..clock import clinic_today
 from ..db import Communication, Patient, Task, Template, User, Visit, get_session
-from ..decision import choose_templates
 from ..messages import context_for, render
-from ..profiles import compute_recommendation_profile
-from ..recommender import eligible_templates, features_of
+from ..profiles import begin_read_snapshot, compute_recommendation_profile, recommendation_date
+from ..recommender import select_outreach
 from ..segments import SEGMENTS, Evidence
-from .templates import template_dict
+from .templates import outreach_catalog
 
 router = APIRouter()
 _LOG = logging.getLogger("uvicorn.error.ilfa.outreach")
@@ -73,55 +70,45 @@ def _visit_evidence(evidence: Evidence | None) -> list[dict]:
 def recommendations(
     patient_id: int, response: Response, as_of: date | None = None, session: Session = Depends(get_session),
 ):
-    connection = session.connection()
-    if connection.dialect.name == "sqlite" and not connection.connection.driver_connection.in_transaction:
-        # sqlite3 в режиме legacy не открывает транзакцию на SELECT.
-        connection.exec_driver_sql("BEGIN")
+    begin_read_snapshot(session)
     patient = _patient(session, patient_id)
-    historical_cutoff = os.getenv("ILFA_RECOMMENDATION_AS_OF")
-    cutoff = as_of or (date.fromisoformat(historical_cutoff) if historical_cutoff else clinic_today())
+    cutoff = as_of or recommendation_date()
     profile = compute_recommendation_profile(session, patient_id, cutoff)
     response.headers["Cache-Control"] = "no-store"
     result = {
-        "status": "ready", "review_reason": None, "review_evidence": [], "segments": [], "recommendations": [],
+        "status": "no_outreach", "primary_segment": None, "review_reason": None, "review_evidence": [],
+        "segments": [], "recommendations": [],
         "as_of": cutoff, "decision_source": "rules", "decision_duration_ms": 0,
     }
     if profile is None:
-        _LOG.info("recommendation_view status=ready segments=0")
+        _LOG.info("recommendation_view status=no_outreach")
         return result
     result["segments"] = [
         {"code": t.code, "title": SEGMENTS[t.code].title, "reason": t.reason, "evidence": _visit_evidence(t.evidence)}
         for t in profile.triggers
     ]
+    templates = outreach_catalog(session) if profile.segment and profile.review is None else []
+    choice = select_outreach(profile, templates)
+    result.update(status=choice.status, primary_segment=choice.primary_segment)
     if profile.review is not None:
         _LOG.info("recommendation_view status=needs_review source=rules")
         return result | {
-            "status": "needs_review", "review_reason": profile.review.reason,
+            "review_reason": profile.review.reason,
             "review_evidence": _visit_evidence(profile.review.evidence),
         }
 
-    templates = eligible_templates([
-        template_dict(t) for t in session.scalars(select(Template).where(Template.active).order_by(Template.id))
-    ])
     by_id = {t["id"]: t for t in templates}
-    first_name, last_name = patient.first_name, patient.last_name
-    session.rollback()  # История и шаблоны считаны. Не держим транзакцию во время запроса к модели.
-    decision = run_async(choose_templates, features_of(profile), templates)
-    result.update(decision_source=decision.source, decision_duration_ms=decision.duration_ms)
-    if decision.needs_review:
-        _LOG.info("recommendation_view status=needs_review source=%s", decision.source)
-        return result | {"status": "needs_review", "review_reason": "Нужно проверить, какой шаблон подходит для повода."}
 
     triggers = {t.code: t for t in profile.triggers}
-    for r in decision.recommendations:
+    for r in choice.recommendations:
         t = by_id[r.template_id]
-        ctx = context_for(first_name, last_name, profile, triggers[t["segment"]])
+        ctx = context_for(patient.first_name, patient.last_name, profile, triggers[t["segment"]])
         result["recommendations"].append({
             "template_id": t["id"], "title": t["title"], "segment": t["segment"],
             "segment_title": SEGMENTS[t["segment"]].title, "score": r.score, "reason": r.reason,
             "text": render(t["body"], ctx),
         })
-    _LOG.info("recommendation_view status=ready source=%s templates=%d", decision.source, len(decision.recommendations))
+    _LOG.info("recommendation_view status=%s source=rules templates=%d", choice.status, len(choice.recommendations))
     return result
 
 
