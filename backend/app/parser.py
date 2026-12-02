@@ -154,7 +154,7 @@ def parse_visit(content: bytes) -> ParsedVisit:
         visit.items.append(ParsedItem(
             service=name,
             doctor=person_name(_text(row[1])),
-            qty=_num(row[2]) or 1.0,
+            qty=_num(row[2]) if row[2] not in ("", None) else 1.0,
             price=_num(row[3]),
             amount=_num(row[4]),
         ))

@@ -1,20 +1,26 @@
-"""Подбор шаблона сообщения под пациента.
-
-КОНТРАКТ ДЛЯ МОДЕЛИ. Аналитики заменяют тело `recommend` своей моделью,
-сигнатура и формат ответа не меняются — API и интерфейс трогать не нужно.
-  features  — dict из `features_of(profile)`
-  templates — активные шаблоны: {"id", "segment", "audience", "title", "body", ...}
-  ответ     — список Recommendation, лучшие первыми
-"""
+"""Проверка применимости и ранжирование шаблонов по правилам."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from .segments import Profile
 
 AUDIENCES = {"any": "Все", "adult": "Взрослые", "child": "Дети", "female": "Женщины", "male": "Мужчины",
              "vip": "Ценные пациенты"}
+
+_UNVERIFIED_CLAIMS = re.compile(
+    r"\b(?:вы\s+(?:уже\s+)?(?:записан[ыа]?|записал(?:ись|ась|ся)|пропустили)|"
+    r"(?:ваша|вашу|вашей)\s+(?:запись|записи)|"
+    r"у\s+вас\s+(?:уже\s+)?(?:запланирова\w*|назначен\w*)|"
+    r"(?:запись|при[её]м|визит|осмотр)\s+(?:уже\s+)?(?:подтвержд[её]н\w*|назначен\w*|запланирован\w*)|"
+    r"мы\s+(?:уже\s+)?(?:вас\s+)?записали|мы\s+начали\s+лечение\s+и\s+договорились|"
+    r"мы\s+остановились\s+на\s+середине\s+лечения|за\s+вами\s+закрепл[её]н|"
+    r"для\s+вас\s*[—–-]?\s*приоритетная\s+запись|"
+    r"(?:ваш|ваша)\s+(?:реб[её]нок|дочь|сын)|вам\s+исполнил(?:ось|ся))\b|\{\s*врач\s*\}",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -43,8 +49,17 @@ def _audience_fits(audience: str, f: dict) -> bool:
     }.get(audience, False)
 
 
+def eligible_templates(templates: list[dict]) -> list[dict]:
+    """Убирает шаблоны, которым нужны сведения о возрасте, будущей записи или назначенном враче."""
+    return [
+        t for t in templates
+        if t["audience"] not in {"adult", "child"}
+        and not _UNVERIFIED_CLAIMS.search(f'{t["title"]} {t["body"]}')
+    ]
+
+
 def recommend(features: dict, templates: list[dict], top: int = 3) -> list[Recommendation]:
-    """Правила-заглушка: шаблон повода с большим весом выше, адресный шаблон выше общего."""
+    """Шаблон повода с большим весом выше, адресный шаблон выше общего."""
     segments = features["segments"]
     scored = []
     for t in templates:
