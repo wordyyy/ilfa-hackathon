@@ -1,4 +1,4 @@
-"""Разбор .xls-карточки визита из информационной системы клиники.
+"""Разбор карточки визита из информационной системы клиники: .xls или пересохранённая в Excel .xlsx.
 
 Структура файла: сверху пары «ключ — значение» (№, Дата визита, Фамилия, Имя,
 Пол, Автор, Комментарий…), затем строка-заголовок «Наименование | Врач |
@@ -7,11 +7,14 @@
 
 from __future__ import annotations
 
+import io
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
+import openpyxl
 import xlrd
+from openpyxl.utils.datetime import from_excel
 
 ITEMS_HEADER = "Наименование"
 SEX_MAP = {"муж": "M", "жен": "F"}
@@ -63,9 +66,18 @@ def _num(value) -> float:
     return float(str(value).replace("\xa0", "").replace(" ", "").replace(",", "."))
 
 
-def _date(value, book: xlrd.Book) -> date:
-    if isinstance(value, float):  # дата, сохранённая как число Excel
-        return xlrd.xldate_as_datetime(value, book.datemode).date()
+def _date(value, datemode: int | None) -> date:
+    """datemode — из .xls (1900/1904); None — .xlsx, где даты обычно уже приходят объектами."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, (int, float)):  # дата, сохранённая как число Excel
+        try:
+            d = xlrd.xldate_as_datetime(value, datemode) if datemode is not None else from_excel(value)
+        except Exception as e:
+            raise ParseError(f"Не удалось разобрать дату визита: {value!r}") from e
+        return d.date() if isinstance(d, datetime) else d
     s = str(value).strip()
     for fmt in ("%d.%m.%Y", "%d.%m.%Y %H:%M:%S", "%Y-%m-%d"):
         try:
@@ -75,13 +87,30 @@ def _date(value, book: xlrd.Book) -> date:
     raise ParseError(f"Не удалось разобрать дату визита: {s!r}")
 
 
-def parse_visit(content: bytes) -> ParsedVisit:
+UNREADABLE = "Файл повреждён или это не таблица Excel (.xls, .xlsx)"
+
+
+def _rows(content: bytes) -> tuple[list[list], int | None]:
+    """Строки первого листа (пустые ячейки — "") и datemode для дат-чисел. Формат — по содержимому, не по имени."""
+    if not content:
+        raise ParseError("Файл пустой")
     try:
-        book = xlrd.open_workbook(file_contents=content)
-    except Exception as e:  # xlrd бросает разные исключения на битых файлах
-        raise ParseError(f"Файл не читается как .xls: {e}") from e
-    sheet = book.sheet_by_index(0)
-    rows = [sheet.row_values(r) for r in range(sheet.nrows)]
+        if content.startswith(b"PK\x03\x04"):  # .xlsx — это zip-контейнер
+            book = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+            try:
+                rows = [["" if c is None else c for c in r] for r in book.worksheets[0].iter_rows(values_only=True)]
+            finally:
+                book.close()
+            return rows, None
+        xls = xlrd.open_workbook(file_contents=content)
+        sheet = xls.sheet_by_index(0)
+        return [sheet.row_values(r) for r in range(sheet.nrows)], xls.datemode
+    except Exception as e:  # xlrd и openpyxl бросают на битых файлах самые разные исключения
+        raise ParseError(UNREADABLE) from e
+
+
+def parse_visit(content: bytes) -> ParsedVisit:
+    rows, datemode = _rows(content)
 
     head: dict[str, object] = {}
     i = 0
@@ -98,7 +127,7 @@ def parse_visit(content: bytes) -> ParsedVisit:
     sex_raw = (_text(head.get("Пол")) or "").lower()
     visit = ParsedVisit(
         number=int(_num(head["№"])),
-        visit_date=_date(head["Дата визита"], book),
+        visit_date=_date(head["Дата визита"], datemode),
         last_name=_text(head["Фамилия"]),
         first_name=_text(head["Имя"]),
         sex=SEX_MAP.get(sex_raw[:3]),

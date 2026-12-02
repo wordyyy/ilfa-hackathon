@@ -21,7 +21,7 @@ from .auth import ROLES, disable_user, upsert_user
 from .db import DEFAULT_DB, SessionLocal, init_db
 from .demo import reset_demo, seed_demo
 from .features import build_dataset, write_csv
-from .importer import import_files, iter_dir, iter_xls
+from .importer import import_files, iter_cards, iter_dir
 
 DEMO_USERS = [("ILFA_DEMO_ADMIN_PASSWORD", "admin", "Администратор", "admin"),
               ("ILFA_DEMO_MANAGER_PASSWORD", "manager", "Менеджер", "manager")]
@@ -37,7 +37,7 @@ def _positive_int(value: str) -> int:
 def _import(path: Path) -> None:
     if not path.exists():
         sys.exit(f"Папка или файл с выгрузками не найдены: {path}")
-    files = iter_dir(path) if path.is_dir() else iter_xls(path.name, path.read_bytes())
+    files = iter_dir(path) if path.is_dir() else iter_cards(path.name, path.read_bytes())
     t = time.time()
     with SessionLocal() as session:
         report = import_files(session, files)
@@ -51,7 +51,7 @@ def _import(path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(prog="app.cli")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    imp = sub.add_parser("import", help="загрузить .xls / .zip из папки или файла")
+    imp = sub.add_parser("import", help="загрузить .xls / .xlsx / .zip из папки или файла")
     imp.add_argument("path", type=Path)
     usr = sub.add_parser("user", help="создать пользователя или сменить ему пароль")
     usr.add_argument("login")

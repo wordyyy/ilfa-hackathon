@@ -1,4 +1,4 @@
-"""Загрузка карточек визитов в базу: отдельные .xls, zip-архивы или папка."""
+"""Загрузка карточек визитов в базу: отдельные .xls / .xlsx, zip-архивы или папка."""
 
 from __future__ import annotations
 
@@ -24,21 +24,35 @@ class ImportReport:
     errors: list[dict] = field(default_factory=list)
 
 
-def iter_xls(name: str, content: bytes) -> Iterator[tuple[str, bytes]]:
-    """Раскрывает zip-архивы; отдаёт пары (имя файла, содержимое .xls)."""
+CARD_SUFFIXES = (".xls", ".xlsx")
+
+
+def is_card(name: str) -> bool:
+    """Карточка визита — .xls или .xlsx, но не служебные файлы: ._* (macOS) и ~$* (Excel, пока файл открыт)."""
+    base = Path(name).name
+    return base.lower().endswith(CARD_SUFFIXES) and not base.startswith(("._", "~$"))
+
+
+def iter_cards(name: str, content: bytes) -> Iterator[tuple[str, bytes]]:
+    """Раскрывает zip-архивы; отдаёт пары (имя файла, содержимое карточки)."""
     if name.lower().endswith(".zip"):
-        with zipfile.ZipFile(io.BytesIO(content)) as z:
+        try:
+            z = zipfile.ZipFile(io.BytesIO(content))
+        except zipfile.BadZipFile:
+            yield name, content  # битый архив попадёт в отчёт об ошибках разбора, а не уронит всю загрузку
+            return
+        with z:
             for info in z.infolist():
-                if not info.is_dir() and info.filename.lower().endswith(".xls"):
+                if not info.is_dir() and "__MACOSX/" not in info.filename and is_card(info.filename):
                     yield Path(info.filename).name, z.read(info)
-    elif name.lower().endswith(".xls"):
+    elif is_card(name):
         yield name, content
 
 
 def iter_dir(path: Path) -> Iterator[tuple[str, bytes]]:
     for f in sorted(path.rglob("*")):
-        if f.is_file() and f.suffix.lower() in (".xls", ".zip"):
-            yield from iter_xls(f.name, f.read_bytes())
+        if f.is_file() and (is_card(f.name) or f.suffix.lower() == ".zip"):
+            yield from iter_cards(f.name, f.read_bytes())
 
 
 def _upsert(session: Session, pv: ParsedVisit, patients: dict, visits: dict, report: ImportReport) -> None:

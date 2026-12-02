@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .auth import current_user, require_admin
 from .db import get_session, init_db
-from .importer import import_files, iter_xls
+from .importer import import_files, iter_cards
 from .routes import analytics, economics, outreach, patients, queue, staff, stats, tasks, templates, today
 from .routes import auth as auth_routes
 
@@ -34,10 +34,10 @@ def health():
 
 @app.post("/api/import", dependencies=[Depends(require_admin)])
 async def upload(files: list[UploadFile], session: Session = Depends(get_session)):
-    """Принимает .xls-карточки визитов и/или zip-архивы с ними."""
+    """Принимает карточки визитов .xls / .xlsx и/или zip-архивы с ними."""
     payload = []
     for f in files:
-        payload.extend(iter_xls(f.filename or "", await f.read()))
+        payload.extend(iter_cards(f.filename or "", await f.read()))
     if not payload:
-        raise HTTPException(400, "Не найдено ни одного .xls-файла")
+        raise HTTPException(400, "Не найдено ни одной карточки визита: подходят .xls, .xlsx и zip-архивы с ними")
     return import_files(session, payload).__dict__
