@@ -21,6 +21,7 @@ function heat(v: number | null, max: number) {
 export default function Analytics() {
   const { data, error } = useQuery({ queryKey: ['analytics'], queryFn: api.analytics })
   const catalog = useQuery({ queryKey: ['segment-catalog'], queryFn: api.segmentCatalog })
+  const maxLinkRate = Math.max(0.0001, ...(catalog.data?.links ?? []).map((l) => l.rate ?? 0))
   if (error) return <ErrorBox error={error} />
   if (!data) return <Skeleton className="h-96" />
   const k = data.kpi
@@ -82,7 +83,7 @@ export default function Analytics() {
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-stone-100">
-                        <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((l.rate ?? 0) * 100 * 4))}%` }} />
+                        <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.round(((l.rate ?? 0) / maxLinkRate) * 100)}%` }} />
                       </div>
                       <span className="tabular text-stone-900">{l.rate == null ? '—' : percent(l.rate, 1)}</span>
                     </div>

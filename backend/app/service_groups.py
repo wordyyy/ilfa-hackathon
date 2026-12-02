@@ -46,8 +46,11 @@ _RULES: list[tuple[str, re.Pattern[str]]] = [
     ("prosthetics", re.compile(r"коронк|винир|вкладк|протез|абатмент|оттиск|одонтопрепар|моделирован|фиксация реставрац")),
     ("caries", re.compile(r"кариес")),
     ("consultation", re.compile(r"при[её]м|консультац|осмотр")),
-    ("diagnostics", re.compile(r"томограф|рентген|сканирован|диагност|пантом|кт |аксиограф|чекап")),
+    ("diagnostics", re.compile(r"томограф|рентген|сканирован|диагност|пантом|\bкт\b|аксиограф|чекап")),
 ]
+
+
+MAIN_GROUPS: tuple[str, ...] = tuple(code for code in GROUP_TITLES if code != ALL and code not in PARENT)
 
 
 def groups_of(service: str) -> tuple[str, ...]:

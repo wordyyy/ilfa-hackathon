@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 from .segments import History
-from .service_groups import GROUP_TITLES, main_group
+from .service_groups import GROUP_TITLES, MAIN_GROUPS, main_group
 
 LINK_WINDOW = 90     # дней от первого визита до следующего
 CHECK_AFTER = 30     # дней тишины, после которых пациента пора сверить
@@ -58,7 +58,7 @@ def build_links(histories: list[History], as_of: date) -> list[dict]:
                     for b in groups[following] - groups[first]:
                         happened[(a, b)] += 1
             if quiet:
-                for b in GROUP_TITLES:
+                for b in MAIN_GROUPS:
                     if b != a and b not in ever:
                         waiting[(a, b)].append(h.patient_id)
     links = []

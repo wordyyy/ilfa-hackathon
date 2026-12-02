@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { ArrowDown, Award, ChevronDown, Repeat, Wallet } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Badge, Card, ErrorBox, PageHeader, Skeleton, Stat } from '../components/ui'
-import { api, type DoctorGroup, type DoctorRow } from '../lib/api'
+import { api, type DoctorRow } from '../lib/api'
 import { date, money, number, percent } from '../lib/format'
 import { useListParams } from '../lib/useListParams'
 
@@ -38,7 +38,6 @@ export default function Doctors() {
   const maxRate = Math.max(0.0001, ...rated.map((r) => r.rate ?? 0))
   const topCheck = rated.length ? rated.reduce((a, b) => (b.avg_check > a.avg_check ? b : a)) : null
   const best = rated.find((r) => r.doctor === group.best)
-  const title = (g: DoctorGroup) => g.title
 
   return (
     <>
@@ -51,7 +50,7 @@ export default function Doctors() {
             onClick={() => { setParams({ group: g.code }); setOpen(null) }}
             className={clsx('flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-left text-sm leading-tight font-medium transition-colors',
               g.code === group.code ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300')}>
-            <span>{g.parent && <span className="opacity-60">↳ </span>}{title(g)}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{g.parent && <span className="opacity-60">↳ </span>}{g.title}</span>
             <span className={clsx('tabular shrink-0 rounded-full px-1.5 py-0.5 text-xs', g.code === group.code ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}
               title="Врачей в группе">{g.doctors}</span>
           </button>
