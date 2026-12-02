@@ -44,14 +44,25 @@ read_marker() {
 source_git() { git --git-dir="$repo" "$@"; }
 engine() { env -i PATH="$PATH" HOME=/root docker --host unix:///var/run/docker.sock "$@"; }
 
+decision_enabled() {
+    # Older releases interpret this flag as synchronous template ranking.
+    [[ -f "$releases/$1/backend/app/comment_segmentation.py" ]] &&
+        grep -qx 'ILFA_DECISION_ENABLED=1' "$env_file"
+}
+
 compose() {
-    local sha=$1 release=$releases/$1
+    local sha=$1 release=$releases/$1 enabled=0
+    local -a profiles=()
     shift
-    env -i PATH="$PATH" HOME=/root ILFA_RELEASE_TAG="$sha" \
+    if decision_enabled "$sha"; then
+        enabled=1
+        profiles=(--profile decision)
+    fi
+    env -i PATH="$PATH" HOME=/root ILFA_RELEASE_TAG="$sha" ILFA_DECISION_ENABLED="$enabled" \
         docker --host unix:///var/run/docker.sock compose \
         --project-name "$project" --project-directory "$release" --env-file "$env_file" \
         -f "$release/docker-compose.yml" -f "$release/docker-compose.decision.yml" \
-        -f "$ops/compose.release.yml" "$@"
+        -f "$ops/compose.release.yml" "${profiles[@]}" "$@"
 }
 
 archive_release() {
@@ -70,16 +81,17 @@ archive_release() {
 }
 
 validate_compose() {
-    local sha=$1 release=$releases/$1 path
+    local sha=$1 release=$releases/$1 path enabled=0
     for path in "$release" "$release/docker-compose.yml" "$release/docker-compose.decision.yml" \
         "$release/backend" "$release/frontend" "$release/backend/Dockerfile" "$release/frontend/Dockerfile"; do
         protected "$path"
     done
+    if decision_enabled "$sha"; then enabled=1; fi
     compose "$sha" config --format json | python3 -c '
 import json
 import sys
 
-release, sha, data = sys.argv[1:]
+release, sha, data, model, enabled = sys.argv[1:]
 config = json.load(sys.stdin)
 services = config["services"]
 networks = config.get("networks", {})
@@ -118,7 +130,34 @@ require(len(ports) == 1 and str(ports[0].get("published")) == "8080"
         and ports[0].get("target") == 80 and ports[0].get("host_ip") == "127.0.0.1"
         and ports[0].get("protocol", "tcp") == "tcp",
         "frontend must publish 127.0.0.1:8080 to port 80")
-' "$releases/$sha" "$sha" "$root/data"
+require(backend.get("environment", {}).get("ILFA_DECISION_ENABLED") == enabled,
+        "backend model flag must match the release")
+require(set(services) == ({"backend", "frontend", "decision"} if enabled == "1"
+                          else {"backend", "frontend"}), "unexpected Compose services")
+if enabled == "1":
+    decision = services["decision"]
+    network = networks["decision"]
+    require(network.get("internal") and not network.get("external")
+            and network.get("name") == "ilfa-demo_decision"
+            and network.get("driver", "bridge") == "bridge"
+            and set(decision.get("networks", {})) == {"decision"}
+            and "decision" in backend.get("networks", {}),
+            "model requires the private decision network")
+    require(not any(decision.get(key) for key in ("build", "ports", "network_mode", "container_name",
+                                                 "pid", "ipc", "volumes_from", "privileged",
+                                                 "devices", "cap_add")),
+            "model must stay within the decision network")
+    require(decision.get("image") == "ghcr.io/ggml-org/llama.cpp@sha256:"
+            "7749304db2a3d77d469eaebd7c7d094a54e132ad3e060955531bca4cdcba0373",
+            "model server image must match the cached image")
+    mounts = decision.get("volumes", [])
+    require(len(mounts) == 1 and mounts[0].get("type") == "bind"
+            and mounts[0].get("source") == model and mounts[0].get("read_only")
+            and mounts[0].get("target") == "/models/Kev-4B-Q4_K_M.gguf",
+            "model must mount the established GGUF file read-only")
+    require(backend["environment"].get("ILFA_DECISION_URL") == "http://decision:9931/v1/systemone",
+            "backend must use the private model endpoint")
+' "$releases/$sha" "$sha" "$root/data" "$root/models/Kev-4B-Q4_K_M.gguf" "$enabled"
 }
 
 running_container() {
@@ -140,14 +179,17 @@ http_healthy() {
 }
 
 wait_healthy() {
-    local sha=$1 backend_image frontend_image backend frontend attempt
+    local sha=$1 backend_image frontend_image backend frontend decision attempt
     backend_image=$(engine image inspect -f '{{.Id}}' "$project-backend:release-$sha") || return
     frontend_image=$(engine image inspect -f '{{.Id}}' "$project-frontend:release-$sha") || return
     for ((attempt = 0; attempt < 30; attempt++)); do
         if backend=$(running_container backend) && frontend=$(running_container frontend) &&
             [[ $(engine inspect -f '{{.Image}}' "$backend") == "$backend_image" ]] &&
             [[ $(engine inspect -f '{{.Image}}' "$frontend") == "$frontend_image" ]] &&
-            http_healthy; then
+            http_healthy &&
+            { ! decision_enabled "$sha" ||
+                { decision=$(running_container decision) &&
+                    [[ $(engine inspect -f '{{.State.Health.Status}}' "$decision") == healthy ]]; }; }; then
             return 0
         fi
         sleep 2
@@ -222,9 +264,15 @@ PY
 }
 
 start_release() {
-    local sha=$1
-    compose "$sha" up -d --force-recreate --no-deps --no-build --pull never backend &&
-        compose "$sha" up -d --force-recreate --no-deps --no-build --pull never frontend
+    local sha=$1 decision
+    if decision_enabled "$sha"; then
+        compose "$sha" up -d --wait --wait-timeout 75 --no-deps --no-build --pull never decision || return
+    fi
+    compose "$sha" up -d --force-recreate --no-deps --no-build --pull never backend || return
+    compose "$sha" up -d --force-recreate --no-deps --no-build --pull never frontend || return
+    if ! decision_enabled "$sha" && decision=$(running_container decision); then
+        engine stop --time 5 "$decision" >/dev/null || return
+    fi
 }
 
 recover_release() {
