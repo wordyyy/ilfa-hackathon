@@ -87,7 +87,18 @@ docker compose run --rm backend uv run --no-dev python -m app.cli import /app/da
 docker compose run --rm -it backend uv run --no-dev python -m app.cli user admin "Администратор" --role admin
 ```
 
-Интерфейс: http://localhost:8080. Порт по умолчанию открыт только для этого компьютера: CRM работает с медицинскими данными, открывать её в сеть стоит осознанно (поменять `127.0.0.1:8080:80` в `docker-compose.yml`). База лежит в `data/ilfa.db` на хосте и переживает перезапуск.
+Интерфейс доступен на http://localhost:8080. Compose публикует порт только на loopback. База лежит в `data/ilfa.db` на хосте и переживает перезапуск. `ILFA_DATA_DIR` указывает другой каталог с проверенной базой.
+
+Для VPS [серверная конфигурация](docker-compose.decision.yml) добавляет Kev‑4B во внутренней сети. Веса должны лежать в `/srv/ilfa/models` либо по пути `ILFA_DECISION_MODEL`. SHA‑256 проверенных весов — `33ae6b18926502b2209a1bf7d3b61a350d65938441515c686bb87d226a19eff9`. [Ревизия весов](https://huggingface.co/ggml-org/Kev-4B-GGUF/blob/d924f2e2c3872da8b8aaf3eb4453b4126deceb79/Kev-4B-Q4_K_M.gguf)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.decision.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.decision.yml --profile decision up -d decision
+docker compose -f docker-compose.yml -f docker-compose.decision.yml exec -T backend \
+  uv run --no-dev python -c "import httpx; httpx.get('http://decision:9931/health').raise_for_status()"
+```
+
+После прогрева добавьте `ILFA_DECISION_ENABLED=1` в `.env` и выполните `docker compose -f docker-compose.yml -f docker-compose.decision.yml up -d --force-recreate backend frontend`. При пересоздании Nginx заново получит адрес backend. Для отката установите `ILFA_DECISION_ENABLED=0` и повторите команду. Для исторического демо добавьте `ILFA_RECOMMENDATION_AS_OF=2026-09-30` в `.env`. На VPS с 2 vCPU задайте `ILFA_DECISION_THREADS=1` и `ILFA_DECISION_CPUS=1`.
 
 ### Пользователи и роли
 

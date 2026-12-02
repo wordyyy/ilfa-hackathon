@@ -1,0 +1,57 @@
+x-log-rotation: &log-rotation
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  backend:
+    environment:
+      ILFA_DECISION_ENABLED: ${ILFA_DECISION_ENABLED:-0}
+      ILFA_DECISION_URL: http://decision:9931/v1/systemone
+      ILFA_RECOMMENDATION_AS_OF: ${ILFA_RECOMMENDATION_AS_OF:-}
+    networks: [default, decision]
+    mem_limit: 2g
+    logging: *log-rotation
+
+  frontend:
+    mem_limit: 256m
+    logging: *log-rotation
+
+  decision:
+    image: ghcr.io/ggml-org/llama.cpp@sha256:7749304db2a3d77d469eaebd7c7d094a54e132ad3e060955531bca4cdcba0373
+    profiles: [decision]
+    command:
+      - --model
+      - /models/Kev-4B-Q4_K_M.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "9931"
+      - --n-gpu-layers
+      - "0"
+      - --ctx-size
+      - "2048"
+      - --parallel
+      - "1"
+      - --cache-ram
+      - "0"
+      - --no-webui
+      - --threads
+      - "${ILFA_DECISION_THREADS:-2}"
+    volumes:
+      - type: bind
+        source: ${ILFA_DECISION_MODEL:-/srv/ilfa/models/Kev-4B-Q4_K_M.gguf}
+        target: /models/Kev-4B-Q4_K_M.gguf
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [decision]
+    cpus: ${ILFA_DECISION_CPUS:-2}
+    mem_limit: 6g
+    logging: *log-rotation
+    restart: unless-stopped
+
+networks:
+  decision:
+    internal: true
