@@ -4,6 +4,7 @@ from functools import partial
 from io import BytesIO
 
 import httpx
+import pytest
 from openpyxl import Workbook
 from sqlalchemy import select
 
@@ -107,14 +108,18 @@ def test_pending_comment_analysis_retries_and_discards_outdated_response(client,
         assert job.segment is None and job.checked_through is None
 
 
-def test_model_cannot_confirm_a_rule_topic_without_a_comment_reference(client, session_factory, add_visit, monkeypatch):
+@pytest.mark.parametrize("comment", ["Обсудили лечение.", "Гигиена выполнена. Гигиена не требуется."])
+def test_model_cannot_confirm_a_rule_topic_without_a_comment_reference(
+    client, session_factory, add_visit, monkeypatch, comment,
+):
     patient_id = add_visit("Приватный Пациент", "2026-01-01", [("Профессиональная гигиена", "Врач", 2000)])
-    _import(client, "Обсудили лечение.")
+    _import(client, comment)
 
     def repeats_rule(request):
         state = json.loads(request.content)["state"]
         assert "hygiene_due" in state["crm"]["segments"]
-        assert state["comment_clauses"] == ["обсудили лечение"]
+        if comment.startswith("Гигиена"):
+            assert "гигиена не требуется" in state["comment_clauses"]
         return httpx.Response(200, json={"answers": {"segment": {"choice": "hygiene_due"}}})
 
     _intercept(monkeypatch, repeats_rule)

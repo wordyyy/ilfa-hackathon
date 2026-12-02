@@ -32,9 +32,14 @@ _TOPIC_WORDS = {
     "ortho_missed": re.compile(r"ортодонт|брекет|коррекц"),
     "hygiene_due": re.compile(r"гигиен|чистк"),
 }
+_NEGATION_OR_CONDITION = re.compile(
+    r"\b(?:не\s+(?:нуж[а-я]*|треб[а-я]*|рекоменд[а-я]*|назнач[а-я]*)|"
+    r"отмен[а-я]*|отказ[а-я]*|если|при\s+необходим[а-я]*)\b"
+)
 # Пропускаем медицинские слова и маркеры контекста, без имён, номеров и произвольного текста.
 _COMMENT_WORDS = re.compile(
-    r"\b(?:не|нет|без|если|для|после|до|пока|через|только|возможн[а-я]*|рекоменд[а-я]*|назнач[а-я]*|"
+    r"\b(?:не|нет|без|если|для|при|после|до|пока|через|только|необходим[а-я]*|треб[а-я]*|"
+    r"возможн[а-я]*|рекоменд[а-я]*|назнач[а-я]*|"
     r"отмен[а-я]*|отказ[а-я]*|запис[а-я]*|обсуд[а-я]*|жд[а-я]*|нуж[а-я]*|план[а-я]*|этап[а-я]*|"
     r"процедур[а-я]*|лечен[а-я]*|сдела[а-я]*|выполн[а-я]*|прове[а-я]*|заверш[а-я]*|продолж[а-я]*|"
     r"временн[а-я]*|постоянн[а-я]*|конструкц[а-я]*|корон[а-я]*|пломб[а-я]*|кариес[а-я]*|канал[а-я]*|"
@@ -107,9 +112,10 @@ def _admit_segment(state: dict, answer: str) -> str | None:
         raise ValueError("Unknown comment segment")
     if answer == "none":
         return None
-    if answer in state["crm"]["segments"] and not any(
-        _TOPIC_WORDS[answer].search(clause) for clause in state["comment_clauses"]
-    ):
+    related = [clause for clause in state["comment_clauses"] if _TOPIC_WORDS[answer].search(clause)]
+    if any(_NEGATION_OR_CONDITION.search(clause) for clause in related):
+        return None
+    if answer in state["crm"]["segments"] and not related:
         return None
     return answer
 
