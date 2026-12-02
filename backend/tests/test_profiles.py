@@ -141,6 +141,26 @@ def test_uncertain_comment_goes_to_review(session_factory, comment):
     assert "unfinished" not in {trigger.code for trigger in profile.triggers}
 
 
+def test_untyped_plan_shows_relevant_later_visit_for_review(session_factory):
+    temporary = ("Временная коронка", "Тестовый врач", 1, 1000, 1000)
+    final = ("Фиксация постоянной коронки", "Тестовый врач", 1, 1000, 1000)
+    with session_factory() as session:
+        import_files(session, [
+            _xls(10, "2026-03-01", items=(temporary,)),
+            _xls(11, "2026-03-02", items=(CONSULT,)),
+            _xls(12, "2026-03-03", items=(CONSULT,)),
+            _xls(13, "2026-03-04", items=(CONSULT,)),
+            _xls(14, "2026-04-01", items=(final,)),
+            _xls(15, "2026-06-01", items=(final,)),
+        ])
+        profile = compute_recommendation_profile(session, _id(session), date(2026, 5, 1))
+
+    assert profile.review is not None
+    assert profile.review.evidence.visit_number == 10
+    assert [visit.visit_number for visit in profile.review.evidence.related_visits] == [14]
+    assert "unfinished" not in {trigger.code for trigger in profile.triggers}
+
+
 def test_future_performance_is_not_confirmation(session_factory):
     with session_factory() as session:
         import_files(session, [_xls(10, "2026-03-01", comment="Обсудили план лечения. Рекомендована гигиена")])

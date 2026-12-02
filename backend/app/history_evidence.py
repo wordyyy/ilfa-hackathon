@@ -277,6 +277,37 @@ def _reconcile(history: History, plan: _Plan) -> tuple[bool, tuple[VisitRec, ...
     return False, tuple(related_visits)
 
 
+def _review_candidates(history: History, source: VisitRec) -> tuple[VisitRec, ...]:
+    """Найти поздние визиты для ручной сверки нераспознанного назначения."""
+    comment = _normalize(source.comment or "")
+    named = {procedure for procedure in _PROCEDURES if procedure.pattern.search(comment)}
+    categories = {procedure.category for procedure in named}
+    if not categories:
+        categories = {
+            classify(_normalize(item.service)) for item in source.items
+            if _PLAN.search(_normalize(item.service))
+        } & {"prosthetics", "therapy"}
+    if len(categories) != 1:
+        return ()
+
+    candidates: list[tuple[bool, VisitRec]] = []
+    for visit in history.visits:
+        if visit.visit_date <= source.visit_date:
+            continue
+        comment = _normalize(visit.comment or "")
+        services = [_normalize(item.service) for item in visit.items if item.qty > 0]
+        exact = any(procedure.pattern.search(text) for procedure in named for text in [comment, *services])
+        same_category = any(
+            classify(service) in categories and not _UNPERFORMED_ITEM.search(service) for service in services
+        )
+        if exact or same_category:
+            candidates.append((exact, visit))
+    candidates.sort(key=lambda candidate: (
+        candidate[0], candidate[1].visit_date, candidate[1].number or 0
+    ), reverse=True)
+    return tuple(visit for _, visit in candidates[:3])
+
+
 def _recommendation(history: History, cutoff: date) -> Trigger | Review | None:
     seen = set()
     for visit in reversed(history.visits):
@@ -296,6 +327,8 @@ def _recommendation(history: History, cutoff: date) -> Trigger | Review | None:
             if related:
                 return Review("Сверьте, относится ли последующий чек к этой рекомендации", evidence)
             if plan.review_reason:
+                if plan.procedure is None:
+                    evidence = _evidence(visit, related=_review_candidates(history, visit), due_date=plan.due_date)
                 return Review(plan.review_reason, evidence)
             if plan.procedure:
                 return _trigger(
