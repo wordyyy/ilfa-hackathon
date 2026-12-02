@@ -85,6 +85,9 @@ def test_export_for_mailing(client, base):
     rows = list(load_workbook(BytesIO(r.content)).active.iter_rows(values_only=True))
     assert rows[0][:3] == ("Пациент", "Телефон", "Согласие на сообщения")
     assert rows[1][:3] == ("Ушедший Олег", "+79161111111", "да") and len(rows) == 2
+    sheet = load_workbook(BytesIO(r.content)).active
+    last_visit = sheet.cell(row=2, column=rows[0].index("Последний визит") + 1)
+    assert last_visit.number_format == "DD.MM.YY" and last_visit.value.date().isoformat() == "2026-02-10"  # дата — как в интерфейсе
     casual = list(load_workbook(BytesIO(client.get("/api/segments/behavior/casual/export").content)).active.iter_rows(values_only=True))
     assert casual[1][:3] == ("Разовый Роман", None, "нет")  # без согласия телефон в файл не попадает
     cell = load_workbook(BytesIO(client.get("/api/segments/behavior/new/export").content)).active["A2"]

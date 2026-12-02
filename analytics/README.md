@@ -44,7 +44,7 @@ def recommend(features: dict, templates: list[dict], top: int = 3) -> list[Recom
   "rfm": "cooling",
   "categories": ["diagnostics", "ortho", "therapy"],
   "segments": ["unfinished", "vip_cooling", "hygiene_due"],
-  "reasons": {"unfinished": "в последний визит 11.06.2026: «…»", "vip_cooling": "…", "hygiene_due": "…"}
+  "reasons": {"unfinished": "в последний визит 11.06.26: «…»", "vip_cooling": "…", "hygiene_due": "…"}
 }
 ```
 

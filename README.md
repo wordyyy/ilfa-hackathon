@@ -142,7 +142,7 @@ uv run python -m app.cli demo --reset       # убрать демо-контак
 | Метод | Путь | Описание |
 |---|---|---|
 | `GET` | `/api/stats/summary` | Выручка, пациенты, визиты, помесячно, топ услуг, врачи |
-| `GET` | `/api/patients?q=&sort=last_visit\|ltv\|visits\|name&desc=&limit=&offset=` | Список пациентов с агрегатами |
+| `GET` | `/api/patients?q=&status=active\|cooling\|lost&sort=last_visit\|ltv\|visits\|name&desc=&limit=&offset=` | Список пациентов с агрегатами; `status` — по давности последнего визита (≤ 60 / ≤ 180 / больше дней), в ответе счётчики по статусам |
 | `GET` | `/api/patients/{id}` | Карточка: LTV, врачи, история визитов с услугами |
 | `PATCH` | `/api/patients/{id}` | Телефон (нормализуется в `+7XXXXXXXXXX`), согласие на сообщения, заметка |
 | `GET` | `/api/segments` | Сегменты очереди возврата с числом пациентов и средним LTV |
