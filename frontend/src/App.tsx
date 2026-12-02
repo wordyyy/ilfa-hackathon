@@ -12,6 +12,7 @@ import Login from './pages/Login'
 import PatientCard from './pages/PatientCard'
 import Patients from './pages/Patients'
 import Queue from './pages/Queue'
+import Segments from './pages/Segments'
 import Staff from './pages/Staff'
 import Tasks from './pages/Tasks'
 import Templates from './pages/Templates'
@@ -77,6 +78,7 @@ function AuthGate() {
             <Route index element={<Navigate to={me.data.role === 'admin' ? '/overview' : '/today'} replace />} />
             <Route path="overview" element={chart(<Dashboard />)} />
             <Route path="analytics" element={chart(<Analytics />)} />
+            <Route path="segments" element={<Segments />} />
             <Route path="today" element={<Today />} />
             <Route path="queue" element={<Queue />} />
             <Route path="tasks" element={<Tasks />} />

@@ -107,11 +107,22 @@ export interface Analytics {
   kpi: { patients: number; repeat_share: number | null; one_visit_share: number | null; repeat_revenue_share: number | null
     median_days_to_second: number | null; returned_90: number | null; returned_paid_90: number | null; returned_90_judged: number }
   cohorts: { month: string; patients: number; retention: (number | null)[] }[]
-  rfm: { code: string; title: string; description: string; action: string; patients: number; share: number | null
+  rfm: { code: string; title: string; description: string; action: string; offer: string; patients: number; share: number | null
     revenue: number; revenue_share: number | null; avg_ltv: number }[]
   entry: { category: string; title: string; patients: number; returned: number | null; judged: number; avg_ltv: number }[]
   weekdays: { weekday: string; visits: number; revenue: number }[]
 }
+export type SegmentKind = 'behavior' | 'reason'
+export interface SegmentSummary {
+  code: string; title: string; description: string; action?: string; offer?: string
+  patients: number; share: number | null; revenue_share: number | null; avg_ltv: number; reachable: number
+}
+export interface SegmentCatalog { as_of: string; patients: number; behavior: SegmentSummary[]; reasons: SegmentSummary[] }
+export interface SegmentPatient {
+  id: number; last_name: string; first_name: string; phone: string | null; consent: boolean
+  visits: number; last_visit: string; days_since_last: number; ltv: number; behavior: string; reason: string | null
+}
+export interface SegmentPatients { total: number; items: SegmentPatient[]; segment: { kind: SegmentKind; code: string; title: string } }
 export interface StaffUser { id: number; login: string; name: string; role: 'admin' | 'manager'; role_title: string; active: boolean }
 export type StaffPatch = Partial<{ name: string; role: 'admin' | 'manager'; active: boolean; password: string }>
 
@@ -185,6 +196,11 @@ export const api = {
   nextPatient: (params: Params) => request<{ patient_id: number | null }>('/api/queue/next?' + qs(params)),
   today: () => request<Today>('/api/today'),
   analytics: () => request<Analytics>('/api/analytics'),
+  segmentCatalog: () => request<SegmentCatalog>('/api/segments/catalog'),
+  segmentPatients: (kind: SegmentKind, code: string, params: Params) =>
+    request<SegmentPatients>(`/api/segments/${kind}/${encodeURIComponent(code)}/patients?` + qs(params)),
+  segmentExportUrl: (kind: SegmentKind, code: string, params: Params) =>
+    `/api/segments/${kind}/${encodeURIComponent(code)}/export?` + qs(params),
   users: () => request<StaffUser[]>('/api/users'),
   createUser: (body: { login: string; name: string; role: 'admin' | 'manager'; password: string }) => send<StaffUser>('/api/users', 'POST', body),
   updateUser: (id: number, body: StaffPatch) => send<StaffUser>(`/api/users/${id}`, 'PATCH', body),
