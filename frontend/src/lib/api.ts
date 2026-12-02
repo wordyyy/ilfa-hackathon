@@ -88,7 +88,25 @@ export interface QueuePage { total: number; ready_total: number; items: QueueIte
 export interface Recommendation {
   template_id: number; title: string; segment: string; segment_title: string; score: number; reason: string; text: string
 }
-export interface Recommendations { segments: { code: string; title: string; reason: string }[]; recommendations: Recommendation[] }
+export interface VisitEvidence {
+  visit_number: string | null
+  visit_date: string | null
+  service?: string | null
+  doctor?: string | null
+  due_date?: string | null
+}
+export interface Recommendations {
+  status: 'ready' | 'needs_review'
+  review_reason: string | null
+  review_evidence?: VisitEvidence[]
+  segments: {
+    code: string
+    title: string
+    reason: string
+    evidence?: VisitEvidence[]
+  }[]
+  recommendations: Recommendation[]
+}
 
 export type Channel = 'manual' | 'telegram'
 export interface Communication {

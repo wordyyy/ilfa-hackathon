@@ -44,6 +44,8 @@ class ItemRec:
     service: str
     doctor: str | None
     amount: float
+    qty: float = 1
+    price: float = 0
 
 
 @dataclass
@@ -52,6 +54,8 @@ class VisitRec:
     comment: str | None
     items: list[ItemRec] = field(default_factory=list)
     sex: str | None = None  # пол из карточки визита
+    number: int | None = None
+    identity_review: str | None = None
 
 
 @dataclass
@@ -61,11 +65,32 @@ class History:
     visits: list[VisitRec]  # по возрастанию даты
 
 
+@dataclass(frozen=True)
+class VisitRef:
+    visit_number: int | None
+    visit_date: date
+
+
+@dataclass(frozen=True)
+class Evidence(VisitRef):
+    service: str | None = None
+    doctor: str | None = None
+    related_visits: tuple[VisitRef, ...] = ()
+    due_date: date | None = None
+
+
+@dataclass(frozen=True)
+class Review:
+    reason: str
+    evidence: Evidence
+
+
 @dataclass
 class Trigger:
     code: str
     reason: str
     days: int  # дней от события-повода — для подстановки {давность}
+    evidence: Evidence | None = None
 
 
 @dataclass
@@ -84,6 +109,7 @@ class Profile:
     main_doctor: str | None
     key_service: str | None
     triggers: list[Trigger] = field(default_factory=list)
+    review: Review | None = None
 
     @property
     def segment(self) -> str | None:
@@ -109,7 +135,7 @@ def _visit_dates(h: History, category: str) -> list[date]:
     return [v.visit_date for v in h.visits if any(classify(i.service) == category for i in v.items)]
 
 
-def build_profile(h: History, as_of: date, vip_threshold: float) -> Profile:
+def build_profile(h: History, as_of: date, vip_threshold: float, *, include_triggers: bool = True) -> Profile:
     visits = h.visits
     items = [i for v in visits for i in v.items]
     ltv = sum(i.amount for i in items)
@@ -130,7 +156,7 @@ def build_profile(h: History, as_of: date, vip_threshold: float) -> Profile:
         main_doctor=doctors.most_common(1)[0][0] if doctors else None,
         key_service=max(paid[-1].items, key=lambda i: i.amount).service if paid else None,
     )
-    if profile.days_since_last >= MIN_DAYS_SINCE_VISIT:
+    if include_triggers and profile.days_since_last >= MIN_DAYS_SINCE_VISIT:
         profile.triggers = sorted(_triggers(h, profile, as_of), key=lambda t: -SEGMENTS[t.code].weight)
     return profile
 

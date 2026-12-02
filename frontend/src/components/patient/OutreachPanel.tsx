@@ -3,7 +3,8 @@ import clsx from 'clsx'
 import { Check, ChevronDown, Copy, Send, Sparkles, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, CONTACT_KEYS, type Channel, type PatientCard } from '../../lib/api'
+import { api, CONTACT_KEYS, type Channel, type PatientCard, type VisitEvidence } from '../../lib/api'
+import { date } from '../../lib/format'
 
 import { useToast } from '../../lib/toast'
 import { Button, Card, Skeleton } from '../ui'
@@ -35,6 +36,40 @@ async function copyText(text: string) {
   }
 }
 
+const visitKey = (visit: VisitEvidence) => `${visit.visit_date ?? ''}/${visit.visit_number ?? ''}`
+const evidenceKey = (visit: VisitEvidence) => JSON.stringify([visitKey(visit), visit.service, visit.doctor, visit.due_date])
+
+function EvidenceDate({ iso }: { iso: string }) {
+  return <time dateTime={iso}>{date(`${iso}T00:00:00`)}</time>
+}
+
+function EvidenceVisits({ evidence, visitIds }: { evidence?: VisitEvidence[]; visitIds: ReadonlyMap<string, number> }) {
+  if (!evidence?.length) return null
+  const visits = new Map(evidence
+    .filter((visit) => visit.visit_number || visit.visit_date || visit.service || visit.doctor || visit.due_date)
+    .map((visit) => [evidenceKey(visit), visit]))
+  if (!visits.size) return null
+  return (
+    <ul aria-label="Связанные визиты" className="mt-1 list-disc space-y-0.5 pl-4 text-xs">
+      {Array.from(visits, ([key, visit]) => {
+        const label = visit.visit_number ? `Визит № ${visit.visit_number}` : 'Визит'
+        const sourceId = visit.visit_number ? visitIds.get(visit.visit_number) : undefined
+        return (
+          <li key={key} className="wrap-anywhere">
+            {sourceId === undefined ? label : (
+              <a href={`#visit-${sourceId}`} className="font-medium underline underline-offset-2">{label}</a>
+            )}
+            {visit.visit_date && <> · <EvidenceDate iso={visit.visit_date} /></>}
+            {visit.service && <span className="block">{visit.service}</span>}
+            {visit.doctor && <span className="block">Исполнитель: {visit.doctor}</span>}
+            {visit.due_date && <span className="block">Срок: <EvidenceDate iso={visit.due_date} /></span>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const qc = useQueryClient()
   const toast = useToast()
@@ -45,7 +80,8 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const [text, setText] = useState('')
   const [channel, setChannel] = useState<Channel>('manual')
   const [showOthers, setShowOthers] = useState(false)
-  const current = recs.data?.recommendations[active]
+  const needsReview = recs.data?.status === 'needs_review'
+  const current = needsReview ? undefined : recs.data?.recommendations[active]
   const refresh = () => CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
 
   // Текст подставляется заново только при смене шаблона: правки менеджера не затираются при обновлении данных
@@ -90,27 +126,51 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const awaitingOutcome = latest && latest.status === 'sent' && (!latest.outcome || latest.id === sent?.id) ? latest : null
   const recommendations = recs.data?.recommendations ?? []
   const others = recommendations.map((r, i) => ({ r, i })).filter(({ i }) => i !== 0)
+  const visitIds = new Map(patient.visits.map(({ number, id }) => [String(number), id]))
+  const segmentEvidence = recs.data?.segments.flatMap((segment) => segment.evidence ?? []) ?? []
+  const reviewEvidence = recs.data?.review_evidence?.filter((visit) => !segmentEvidence.some((entry) =>
+    visitKey(entry) === visitKey(visit)
+    && (!visit.service || entry.service === visit.service)
+    && (!visit.doctor || entry.doctor === visit.doctor)
+    && (!visit.due_date || entry.due_date === visit.due_date)))
 
   return (
     <Card className="overflow-hidden">
       <div className="bg-gradient-to-br from-brand-600 to-brand-700 px-5 py-4 text-white">
         <div className="flex items-center gap-2 text-sm font-medium"><Sparkles className="size-4" /> Рекомендация</div>
-        <p className="mt-1 text-[13px] text-brand-100">Повод для связи и подобранный шаблон</p>
+        <p className="mt-1 text-[13px] text-brand-100">
+          {needsReview ? 'Поводы для связи и связанные визиты' : 'Повод для связи и подобранный шаблон'}
+        </p>
       </div>
       <div className="space-y-4 p-5">
         {recs.isLoading && <Skeleton className="h-40" />}
-        {recs.data && recs.data.segments.length === 0 && (
+        {needsReview && (
+          <div className="flex gap-2 rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 wrap-anywhere">
+              <div role="alert">
+                <p className="font-medium">Требуется проверка</p>
+                <p className="mt-0.5">{recs.data?.review_reason || 'Проверьте историю визитов перед обращением к пациенту.'}</p>
+              </div>
+              <EvidenceVisits evidence={reviewEvidence} visitIds={visitIds} />
+            </div>
+          </div>
+        )}
+        {!needsReview && recs.data?.segments.length === 0 && (
           <p className="text-sm text-stone-500">Поводов для связи нет: пациент был недавно или лечение идёт по плану.</p>
         )}
         {recs.data && recs.data.segments.length > 0 && (
+          <ul className="space-y-1.5">
+            {recs.data.segments.map((s, i) => (
+              <li key={s.code} className={clsx('text-[13px]', i === 0 ? 'text-stone-800' : 'text-stone-500')}>
+                <span className="font-medium">{s.title}</span> — {s.reason}
+                <EvidenceVisits evidence={s.evidence} visitIds={visitIds} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {!needsReview && recs.data && recs.data.segments.length > 0 && (
           <>
-            <ul className="space-y-1.5">
-              {recs.data.segments.map((s, i) => (
-                <li key={s.code} className={clsx('text-[13px]', i === 0 ? 'text-stone-800' : 'text-stone-500')}>
-                  <span className="font-medium">{s.title}</span> — {s.reason}
-                </li>
-              ))}
-            </ul>
             {recommendations.length === 0 ? (
               <p className="rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">
                 Нет подходящего шаблона. <Link to="/templates" className="font-medium underline">Добавьте его</Link> для этого повода.

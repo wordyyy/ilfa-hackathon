@@ -41,8 +41,14 @@ def iter_dir(path: Path) -> Iterator[tuple[str, bytes]]:
             yield from iter_xls(f.name, f.read_bytes())
 
 
-def _upsert(session: Session, pv: ParsedVisit, patients: dict, visits: dict, report: ImportReport) -> None:
+def _upsert(session: Session, pv: ParsedVisit, patients: dict, visits: dict, report: ImportReport, filename: str) -> None:
     key = (pv.last_name, pv.first_name)
+    visit = visits.get(pv.number)
+    if visit is not None and (visit.patient.last_name, visit.patient.first_name) != key:
+        visit.identity_review = "patient_name_changed"
+        report.errors.append({"file": filename, "error": f"Визит № {pv.number} требует сверки пациента"})
+        return
+
     patient = patients.get(key)
     if patient is None:
         patient = Patient(last_name=pv.last_name, first_name=pv.first_name, sex=pv.sex)
@@ -52,7 +58,6 @@ def _upsert(session: Session, pv: ParsedVisit, patients: dict, visits: dict, rep
     elif pv.sex and not patient.sex:
         patient.sex = pv.sex
 
-    visit = visits.get(pv.number)
     if visit is None:
         visit = Visit(number=pv.number)
         session.add(visit)
@@ -81,7 +86,7 @@ def import_files(session: Session, files: Iterable[tuple[str, bytes]]) -> Import
         except ParseError as e:
             report.errors.append({"file": name, "error": str(e)})
             continue
-        _upsert(session, pv, patients, visits, report)
+        _upsert(session, pv, patients, visits, report, name)
         if report.files % 500 == 0:
             session.flush()
     session.commit()

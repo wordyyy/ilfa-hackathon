@@ -92,7 +92,7 @@ function Metric({ label, value, hint }: { label: string; value: string; hint?: s
 
 function VisitEntry({ v }: { v: Visit }) {
   return (
-    <li className="relative border-l border-stone-200 pb-6 pl-6 last:pb-0">
+    <li id={`visit-${v.id}`} tabIndex={-1} className="relative scroll-mt-20 border-l border-stone-200 pb-6 pl-6 last:pb-0 focus-visible:outline-2 focus-visible:outline-brand-500">
       <span className={`absolute top-1 -left-[5px] size-[9px] rounded-full ring-4 ring-white ${v.items.length ? 'bg-brand-500' : 'bg-stone-300'}`} />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-sm font-medium text-stone-900">

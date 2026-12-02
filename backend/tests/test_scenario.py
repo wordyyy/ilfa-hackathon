@@ -7,14 +7,13 @@ DOC = "Миловзорова Арина Романовна"
 
 def test_manager_day(manager_client, add_visit):
     add_visit("Петров Пётр", "2026-09-30", [("Лечение кариеса", DOC, 3000)])
-    pid = add_visit("Иванов Иван", "2026-08-01", [("Лечение кариеса", DOC, 5000)],
-                    comment="Презентация плана лечения", sex="M")
+    pid = add_visit("Иванов Иван", "2026-02-01", [("Лечение кариеса", DOC, 5000)], sex="M")
     m = manager_client
 
     queue = m.get("/api/queue").json()
-    assert queue["items"][0]["patient_id"] == pid and queue["items"][0]["segment"] == "unfinished"
+    assert queue["items"][0]["patient_id"] == pid and queue["items"][0]["segment"] == "vip_cooling"
 
-    rec = m.get(f"/api/patients/{pid}/recommendations").json()["recommendations"][0]
+    rec = m.get(f"/api/patients/{pid}/recommendations", params={"as_of": "2026-09-30"}).json()["recommendations"][0]
     assert "Иван" in rec["text"]
 
     contact = m.patch(f"/api/patients/{pid}", json={"phone": "8 916 111 22 33", "marketing_consent": True})

@@ -32,7 +32,7 @@ class Base(DeclarativeBase):
 
 
 class Patient(Base):
-    """Пациент. В выгрузках ФИО (фамилия + имя) уникально определяет человека."""
+    """Пациент. Импорт сопоставляет строки выгрузки по фамилии и имени."""
     __tablename__ = "patients"
     __table_args__ = (UniqueConstraint("last_name", "first_name"),)
 
@@ -57,6 +57,7 @@ class Visit(Base):
     visit_date: Mapped[date] = mapped_column(Date, index=True)
     author: Mapped[str | None] = mapped_column(String(200))
     comment: Mapped[str | None] = mapped_column(Text)
+    identity_review: Mapped[str | None] = mapped_column(Text)
     sex: Mapped[str | None] = mapped_column(String(1))  # пол из карточки этого визита (для датасета без утечек)
     source: Mapped[str] = mapped_column(String(20), default="xls")  # xls / receipt / manual
     imported_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
