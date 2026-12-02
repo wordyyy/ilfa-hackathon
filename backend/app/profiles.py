@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .clock import clinic_today
-from .db import Patient, Visit, VisitItem
+from .db import CommentSegmentation, Patient, Visit, VisitItem
 from .history_evidence import assess_history
-from .segments import History, ItemRec, Profile, VisitRec, build_profile
+from .segments import SEGMENTS, Evidence, History, ItemRec, Profile, Review, Trigger, VisitRec, build_profile
 
 
 def as_of(session: Session) -> date:
@@ -82,6 +82,29 @@ def begin_read_snapshot(session: Session) -> None:
         connection.exec_driver_sql("BEGIN")
 
 
+def attach_comment_segments(
+    session: Session, profiles: dict[int, Profile], cutoff: date, *, review_model_only: bool = False,
+) -> None:
+    if not profiles:
+        return
+    q = (select(CommentSegmentation.patient_id, CommentSegmentation.segment, Visit.number, Visit.visit_date)
+         .join(Visit, (Visit.number == CommentSegmentation.visit_number)
+               & (Visit.patient_id == CommentSegmentation.patient_id))
+         .where(CommentSegmentation.segment.is_not(None), CommentSegmentation.checked_through <= cutoff))
+    # Для отдельной карточки достаточно прочитать один результат.
+    if len(profiles) == 1:
+        q = q.where(CommentSegmentation.patient_id == next(iter(profiles)))
+    for patient_id, code, number, visit_date in session.execute(q):
+        if patient_id not in profiles or code not in SEGMENTS:
+            continue
+        profile = profiles[patient_id]
+        evidence = Evidence(number, visit_date)
+        reason = "Дополнительный повод по комментарию к визиту. Сверьте исходную запись."
+        profile.comment_trigger = Trigger(code, reason, (cutoff - visit_date).days, evidence, ("kev-4b",))
+        if review_model_only and not profile.triggers and profile.review is None:
+            profile.review = Review(reason, evidence)
+
+
 def compute_recommendation_profiles(
     session: Session, cutoff: date, patient_ids: Collection[int] | None = None,
 ) -> dict[int, Profile]:
@@ -93,6 +116,7 @@ def compute_recommendation_profiles(
         profile = build_profile(history, cutoff, vip, include_triggers=False)
         assess_history(history, profile, cutoff)
         profiles[profile.patient_id] = profile
+    attach_comment_segments(session, profiles, cutoff, review_model_only=True)
     return profiles
 
 

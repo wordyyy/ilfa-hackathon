@@ -80,6 +80,18 @@ class VisitItem(Base):
     visit: Mapped[Visit] = relationship(back_populates="items")
 
 
+class CommentSegmentation(Base):
+    """Задача разбора комментария и последний результат для версии истории пациента."""
+    __tablename__ = "comment_segmentations"
+
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), primary_key=True)
+    revision: Mapped[str] = mapped_column(String(32))
+    visit_number: Mapped[int | None] = mapped_column(Integer)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    checked_through: Mapped[date | None] = mapped_column(Date)
+    segment: Mapped[str | None] = mapped_column(String(32))
+
+
 class User(Base):
     """Сотрудник клиники: admin — шаблоны и загрузка данных, manager — работа с пациентами."""
     __tablename__ = "users"

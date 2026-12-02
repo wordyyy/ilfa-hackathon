@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from statistics import median
 
@@ -92,6 +92,7 @@ class Trigger:
     reason: str
     days: int  # дней от события-повода — для подстановки {давность}
     evidence: Evidence | None = None
+    sources: tuple[str, ...] = ("rules",)
 
 
 @dataclass
@@ -111,6 +112,19 @@ class Profile:
     key_service: str | None
     triggers: list[Trigger] = field(default_factory=list)
     review: Review | None = None
+    comment_trigger: Trigger | None = None
+
+    @property
+    def all_triggers(self) -> list[Trigger]:
+        comment = self.comment_trigger
+        if comment is None:
+            return self.triggers
+        if any(trigger.code == comment.code for trigger in self.triggers):
+            return [
+                replace(trigger, sources=("rules", "kev-4b")) if trigger.code == comment.code else trigger
+                for trigger in self.triggers
+            ]
+        return [*self.triggers, comment]
 
     @property
     def segment(self) -> str | None:

@@ -55,6 +55,13 @@ def _queue_segment(choice: OutreachChoice) -> str:
     return choice.primary_segment or REVIEW_SEGMENT
 
 
+def _queue_memberships(choice: OutreachChoice) -> set[str]:
+    memberships = {_queue_segment(choice)}
+    if choice.profile.comment_trigger is not None:
+        memberships.add(choice.profile.comment_trigger.code)
+    return memberships
+
+
 def _queue_title(choice: OutreachChoice) -> str:
     segment = choice.primary_segment
     return SEGMENTS[segment].title if segment else REVIEW_TITLE
@@ -74,7 +81,7 @@ def _filtered_queue(session: Session, segment: str | None, q: str | None, cutoff
         raise HTTPException(422, "Неизвестный сегмент")
     items = _queue(session, cutoff)
     if segment:
-        items = [choice for choice in items if _queue_segment(choice) == segment]
+        items = [choice for choice in items if segment in _queue_memberships(choice)]
     if q and q.strip():
         found = set(matching_ids(session, q))
         items = [choice for choice in items if choice.profile.patient_id in found]
@@ -82,26 +89,32 @@ def _filtered_queue(session: Session, segment: str | None, q: str | None, cutoff
     return items
 
 
-def _ready_choices(session: Session, choices: list[OutreachChoice]) -> list[OutreachChoice]:
+def _ready_choices(session: Session, choices: list[OutreachChoice], segment: str | None) -> list[OutreachChoice]:
     reachable = _reachable_ids(session)
-    return [choice for choice in choices if choice.status == "ready" and choice.profile.patient_id in reachable]
+    return [
+        choice for choice in choices
+        if choice.status == "ready" and choice.profile.patient_id in reachable
+        and (segment is None or choice.primary_segment == segment)
+    ]
 
 
 def _sorted_queue(
     session: Session, segment: str | None, q: str | None, ready: bool, cutoff: date,
 ) -> list[OutreachChoice]:
     items = _filtered_queue(session, segment, q, cutoff)
-    return _ready_choices(session, items) if ready else items
+    return _ready_choices(session, items, segment) if ready else items
 
 
 @router.get("/api/segments")
 def segments(as_of: date | None = None, session: Session = Depends(get_session)):
     cutoff = as_of or recommendation_date()
     queue = _queue(session, cutoff)
-    counts = Counter(map(_queue_segment, queue))
+    counts: Counter[str] = Counter()
     ltv: Counter[str] = Counter()
     for choice in queue:
-        ltv[_queue_segment(choice)] += choice.profile.ltv
+        for code in _queue_memberships(choice):
+            counts[code] += 1
+            ltv[code] += choice.profile.ltv
     groups = [(s.code, s.title, s.description) for s in SEGMENTS.values()]
     groups.append((REVIEW_SEGMENT, REVIEW_TITLE, "Уточните сведения в связанных визитах"))
     return {
@@ -120,7 +133,7 @@ def _queue_item(choice: OutreachChoice, patient: Patient) -> dict:
         "sex": p.sex, "phone": patient.phone, "marketing_consent": patient.marketing_consent,
         "status": choice.status, "primary_segment": choice.primary_segment, "segment": _queue_segment(choice),
         "segment_title": _queue_title(choice), "reason": _queue_reason(choice),
-        "other_segments": [t.code for t in p.triggers if t.code != choice.primary_segment],
+        "other_segments": [t.code for t in p.all_triggers if t.code != choice.primary_segment],
         "priority": round(p.priority, 1), "days_since_last": p.days_since_last, "ltv": round(p.ltv, 2),
         "visits": p.visits, "is_child": p.is_child,
     }
@@ -131,7 +144,7 @@ def queue(segment: str | None = None, q: str | None = None, ready: bool = False,
           limit: int = Query(50, le=200), offset: int = 0, session: Session = Depends(get_session)):
     cutoff = as_of or recommendation_date()
     candidates = _filtered_queue(session, segment, q, cutoff)
-    ready_choices = _ready_choices(session, candidates)
+    ready_choices = _ready_choices(session, candidates, segment)
     items = ready_choices if ready else candidates
     page = items[offset: offset + limit]
     ids = [choice.profile.patient_id for choice in page]
@@ -178,6 +191,6 @@ def export_queue(segment: str | None = None, q: str | None = None, ready: bool =
         rows.append([f"{p.last_name} {p.first_name}", (p.phone or "") if p.marketing_consent else "",
                      "да" if p.marketing_consent else "нет",
                      _queue_title(choice), _queue_reason(choice),
-                     ", ".join(SEGMENTS[t.code].title for t in x.triggers if t.code != choice.primary_segment),
+                     ", ".join(SEGMENTS[t.code].title for t in x.all_triggers if t.code != choice.primary_segment),
                      round(x.ltv), x.visits, x.days_since_last, round(x.priority, 1), EXPORT_STATUS[choice.status]])
     return sheet_response("Очередь", EXPORT_COLUMNS, rows, f"ilfa-queue-{segment or 'all'}.xlsx")

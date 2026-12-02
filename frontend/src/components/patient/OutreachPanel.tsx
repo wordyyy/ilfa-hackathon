@@ -164,6 +164,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
             {recs.data.segments.map((s, i) => (
               <li key={s.code} className={clsx('text-[13px]', i === 0 ? 'text-stone-800' : 'text-stone-500')}>
                 <span className="font-medium">{s.title}</span> — {s.reason}
+                {s.sources?.includes('kev-4b') && (
+                  <span className="ml-2 text-xs text-stone-500">{s.sources.includes('rules') ? 'Правила и Kev‑4B' : 'Kev‑4B'}</span>
+                )}
                 <EvidenceVisits evidence={s.evidence} visitIds={visitIds} />
               </li>
             ))}

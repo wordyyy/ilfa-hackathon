@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..db import Patient, get_session
 from ..excel import sheet_response
-from ..profiles import as_of, compute_profiles, load_histories
+from ..profiles import as_of, attach_comment_segments, compute_profiles, load_histories, recommendation_date
 from ..rfm import RFM_BY_CODE, RFM_SEGMENTS
 from ..search import matching_ids
 from ..segments import SEGMENTS, Profile
@@ -43,12 +43,14 @@ def _tracked_links(session: Session) -> dict[str, dict]:
 def _in_segment(p: Profile, kind: str, code: str) -> bool:
     if kind == "behavior":
         return p.rfm == code
-    return any(t.code == code for t in p.triggers)  # повод может быть не главным: пациент входит в несколько сегментов
+    return any(t.code == code for t in p.all_triggers)  # пациент может входить в несколько сегментов
 
 
 def _segment(session: Session, kind: str, code: str, q: str | None = None) -> tuple[str, list[Profile]]:
     """Название сегмента и его пациенты (по убыванию выручки); неизвестный сегмент — 404."""
     profiles = compute_profiles(session)
+    if kind == "reason":
+        attach_comment_segments(session, profiles, max(as_of(session), recommendation_date()))
     if kind == "link":
         link = _tracked_links(session).get(code)
         if link is None:
@@ -69,6 +71,7 @@ def _segment(session: Session, kind: str, code: str, q: str | None = None) -> tu
 @router.get("/api/segments/catalog")
 def catalog(session: Session = Depends(get_session)):
     by_id = compute_profiles(session)
+    attach_comment_segments(session, by_id, max(as_of(session), recommendation_date()))
     profiles = list(by_id.values())
     reachable = _reachable_ids(session)
     revenue = sum(p.ltv for p in profiles)

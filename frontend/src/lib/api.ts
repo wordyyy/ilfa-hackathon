@@ -109,6 +109,7 @@ export interface Recommendations {
     title: string
     reason: string
     evidence?: VisitEvidence[]
+    sources?: ('rules' | 'kev-4b')[]
   }[]
   recommendations: Recommendation[]
 }

@@ -84,8 +84,9 @@ def recommendations(
         _LOG.info("recommendation_view status=no_outreach")
         return result
     result["segments"] = [
-        {"code": t.code, "title": SEGMENTS[t.code].title, "reason": t.reason, "evidence": _visit_evidence(t.evidence)}
-        for t in profile.triggers
+        {"code": t.code, "title": SEGMENTS[t.code].title, "reason": t.reason,
+         "evidence": _visit_evidence(t.evidence), "sources": t.sources}
+        for t in profile.all_triggers
     ]
     templates = outreach_catalog(session) if profile.segment and profile.review is None else []
     choice = select_outreach(profile, templates)
