@@ -49,6 +49,7 @@ def features_of(p: Profile) -> dict:
         "rfm": p.rfm,  # сегмент по поведению: loyal, growing, new, cooling, episodic, lost, casual
         "categories": sorted(p.categories),
         "segments": [t.code for t in p.triggers],
+        "days_by_reason": {t.code: t.days for t in p.triggers},
         "reasons": {t.code: t.reason for t in p.triggers},
     }
 

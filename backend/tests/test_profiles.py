@@ -42,6 +42,39 @@ def _id(session, surname="Тестов"):
     return session.scalar(select(Patient.id).where(Patient.last_name == surname))
 
 
+def test_one_visit_and_hygiene_only_are_independent_reasons(session_factory):
+    with session_factory() as session:
+        import_files(session, [_xls(10, "2026-01-01", items=(HYGIENE,))])
+        patient_id = _id(session)
+        at_boundary = compute_recommendation_profile(session, patient_id, date(2026, 3, 2))
+        after_boundary = compute_recommendation_profile(session, patient_id, date(2026, 3, 3))
+
+    assert not at_boundary.triggers
+    assert [(trigger.code, trigger.evidence.visit_number) for trigger in after_boundary.triggers] == [
+        ("hygiene_only", 10), ("one_time", 10),
+    ]
+
+
+def test_orthodontic_cadence_uses_its_own_last_visit_and_respects_removal(session_factory):
+    ortho = ("Ортодонтическая коррекция", "Врач Ортодонт", 1, 2000, 2000)
+    with session_factory() as session:
+        import_files(session, [
+            _xls(10, "2026-01-01", items=(ortho,)),
+            _xls(11, "2026-01-31", items=(ortho,)),
+            _xls(12, "2026-03-01", items=(CONSULT,)),
+        ])
+        patient_id = _id(session)
+        recent = compute_recommendation_profile(session, patient_id, date(2026, 3, 20))
+        overdue = compute_recommendation_profile(session, patient_id, date(2026, 3, 22))
+        import_files(session, [_xls(13, "2026-03-23", comment="Снятие брекетов")])
+        removed = compute_recommendation_profile(session, patient_id, date(2026, 4, 25))
+
+    assert not recent.triggers
+    assert overdue.triggers[0].code == "ortho_missed"
+    assert overdue.triggers[0].evidence.visit_number == 11
+    assert "ortho_missed" not in {t.code for t in removed.triggers}
+
+
 def _get(client, patient_id, day):
     response = client.get(f"/api/patients/{patient_id}/recommendations", params={"as_of": day})
     assert response.status_code == 200

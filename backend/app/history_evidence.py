@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from itertools import groupby
 from typing import Literal
 
-from .catalog import classify, is_implant_install
+from .catalog import classify, is_child_service, is_implant_install
 from .segments import (
     MIN_DAYS_SINCE_VISIT,
     SEGMENTS,
@@ -21,6 +21,7 @@ from .segments import (
     Trigger,
     VisitRec,
     VisitRef,
+    orthodontic_cadence,
 )
 
 _RECOMMENDATION = re.compile(
@@ -388,6 +389,7 @@ def _identity_review(history: History) -> Review | None:
 
 
 def assess_history(history: History, profile: Profile, cutoff: date) -> None:
+    profile.triggers = []
     profile.review = _identity_review(history)
     if profile.review:
         return
@@ -406,12 +408,33 @@ def assess_history(history: History, profile: Profile, cutoff: date) -> None:
 
     triggers = [value for value in (unfinished, implant) if isinstance(value, Trigger)]
     if days < MIN_DAYS_SINCE_VISIT:
-        profile.triggers = triggers
         return
     last_evidence = _evidence(last)
+    cadence = orthodontic_cadence(history)
+    if cadence is not None:
+        last_ortho, interval = cadence
+        since_ortho = (cutoff - last_ortho).days
+        if interval is not None and since_ortho > max(45, 1.5 * interval):
+            visit = next(
+                visit for visit in reversed(history.visits)
+                if visit.visit_date == last_ortho and any(classify(item.service) == "ortho" for item in visit.items)
+            )
+            triggers.append(_trigger(
+                "ortho_missed", f"Обычный интервал между ортодонтическими визитами — {interval} дн. "
+                f"С последнего такого визита прошло {since_ortho} дн.", _evidence(visit), cutoff,
+            ))
     if profile.is_vip and days > 90:
         triggers.append(_trigger("vip_cooling", f"В топ-10% по LTV, с последнего визита прошло {days} дн.",
                                  last_evidence, cutoff))
+    if profile.is_child and days > 120:
+        visit, item = next(
+            (visit, item) for visit in reversed(history.visits) for item in visit.items
+            if is_child_service(item.service)
+        )
+        triggers.append(Trigger(
+            "kids_checkup", "В истории есть детская услуга. С последнего визита прошло больше 120 дней.",
+            days, _evidence(visit, item),
+        ))
     hygiene = next(
         ((visit, item) for visit in reversed(history.visits) for item in visit.items
          if item.qty > 0 and _HYGIENE.pattern.search(_normalize(item.service))
@@ -420,7 +443,12 @@ def assess_history(history: History, profile: Profile, cutoff: date) -> None:
     if hygiene and (cutoff - hygiene[0].visit_date).days > 180:
         triggers.append(_trigger("hygiene_due", "С последней профгигиены в истории прошло больше 180 дней",
                                  _evidence(*hygiene), cutoff))
-    if profile.visits == 1 and (days >= 180 or days >= 30 and isinstance(unfinished, Trigger)):
+    if hygiene and profile.categories <= {"hygiene", "diagnostics", "other"} and days > 60:
+        triggers.append(Trigger(
+            "hygiene_only", "В загруженной истории есть гигиена и нет услуг других лечебных направлений.",
+            days, _evidence(*hygiene),
+        ))
+    if profile.visits == 1 and (days > 60 or days >= 30 and isinstance(unfinished, Trigger)):
         triggers.append(_trigger("one_time", "Один визит в загруженной истории", last_evidence, cutoff))
     if days > 180:
         triggers.append(_trigger("lapsed", f"С последнего визита в истории прошло {days} дн.", last_evidence, cutoff))
