@@ -20,6 +20,8 @@ function heat(v: number | null, max: number) {
 /** Аналитика пациентов: где деньги, где теряем, с какой услуги приходят самые верные. */
 export default function Analytics() {
   const { data, error } = useQuery({ queryKey: ['analytics'], queryFn: api.analytics })
+  const catalog = useQuery({ queryKey: ['segment-catalog'], queryFn: api.segmentCatalog })
+  const maxLinkRate = Math.max(0.0001, ...(catalog.data?.links ?? []).map((l) => l.rate ?? 0))
   if (error) return <ErrorBox error={error} />
   if (!data) return <Skeleton className="h-96" />
   const k = data.kpi
@@ -55,6 +57,44 @@ export default function Analytics() {
           <Entry data={data} />
         </Card>
       </div>
+
+      {catalog.data && catalog.data.links.length > 0 && (
+        <Card className="mt-4 overflow-x-auto">
+          <CardHeader title="Что идёт следом за первым визитом"
+            hint="Связки услуг: пациент впервые пришёл на первую услугу, а следующий визит за 90 дней был на вторую. Тем, кто на вторую не пришёл, стоит напомнить" />
+          <table className="w-full min-w-[560px] text-sm">
+            <thead>
+              <tr className="border-y border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
+                <th className="px-5 py-2.5 font-medium">Первый визит → следующий</th>
+                <th className="px-3 py-2.5 text-right font-medium">База с первой услугой</th>
+                <th className="px-3 py-2.5 text-right font-medium">Пришли на вторую</th>
+                <th className="px-3 py-2.5 font-medium">% от базы</th>
+                <th className="px-5 py-2.5 text-right font-medium">Напомнить</th>
+              </tr>
+            </thead>
+            <tbody>
+              {catalog.data.links.map((l) => (
+                <tr key={l.code} className="border-b border-stone-100 last:border-0">
+                  <td className="px-5 py-2.5">
+                    <Link to={`/segments?kind=link&code=${l.code}`} className="font-medium text-stone-900 hover:text-brand-700 focus-visible:underline">{l.title}</Link>
+                  </td>
+                  <td className="tabular px-3 py-2.5 text-right text-stone-700">{number(l.base ?? 0)}</td>
+                  <td className="tabular px-3 py-2.5 text-right text-stone-700">{number(l.happened ?? 0)}</td>
+                  <td className="px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-stone-100">
+                        <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.round(((l.rate ?? 0) / maxLinkRate) * 100)}%` }} />
+                      </div>
+                      <span className="tabular text-stone-900">{l.rate == null ? '—' : percent(l.rate, 1)}</span>
+                    </div>
+                  </td>
+                  <td className="tabular px-5 py-2.5 text-right text-stone-700">{number(l.patients)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
 
       <Card className="mt-4">
         <CardHeader title="Визиты по дням недели" hint="Когда клиника загружена — и когда удобнее звонить пациентам" />

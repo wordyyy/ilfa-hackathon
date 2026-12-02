@@ -135,12 +135,18 @@ export interface Analytics {
   entry: { category: string; title: string; patients: number; returned: number | null; judged: number; avg_ltv: number }[]
   weekdays: { weekday: string; visits: number; revenue: number }[]
 }
-export type SegmentKind = 'behavior' | 'reason'
+export type SegmentKind = 'behavior' | 'reason' | 'link'
 export interface SegmentSummary {
   code: string; title: string; description: string; action?: string; offer?: string
   patients: number; share: number | null; revenue_share: number | null; avg_ltv: number; reachable: number
+  base?: number; happened?: number; rate?: number | null  // для связок услуг: сколько пришли на вторую услугу
 }
-export interface SegmentCatalog { as_of: string; patients: number; behavior: SegmentSummary[]; reasons: SegmentSummary[] }
+export interface SegmentCatalog { as_of: string; patients: number; behavior: SegmentSummary[]; reasons: SegmentSummary[]; links: SegmentSummary[] }
+export interface DoctorRow {
+  doctor: string; group: string; patients: number; base: number; returned: number; rate: number | null; avg_check: number; reliable: boolean
+}
+export interface DoctorGroup { code: string; title: string; parent: string | null; doctors: number; rated: number; rate: number | null; best: string | null }
+export interface DoctorStats { as_of: string; window: number; min_base: number; groups: DoctorGroup[]; rows: DoctorRow[] }
 export interface SegmentPatient {
   id: number; last_name: string; first_name: string; phone: string | null; consent: boolean
   visits: number; last_visit: string; days_since_last: number; ltv: number; behavior: string; reason: string | null
@@ -220,6 +226,7 @@ export const api = {
   today: () => request<Today>('/api/today'),
   analytics: () => request<Analytics>('/api/analytics'),
   segmentCatalog: () => request<SegmentCatalog>('/api/segments/catalog'),
+  doctors: () => request<DoctorStats>('/api/doctors'),
   segmentPatients: (kind: SegmentKind, code: string, params: Params) =>
     request<SegmentPatients>(`/api/segments/${kind}/${encodeURIComponent(code)}/patients?` + qs(params)),
   segmentExportUrl: (kind: SegmentKind, code: string, params: Params) =>
