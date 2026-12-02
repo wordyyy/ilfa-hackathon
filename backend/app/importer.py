@@ -33,23 +33,35 @@ def is_card(name: str) -> bool:
     return base.lower().endswith(CARD_SUFFIXES) and not base.startswith(("._", "~$"))
 
 
-def iter_cards(name: str, content: bytes) -> Iterator[tuple[str, bytes]]:
-    """Раскрывает zip-архивы; отдаёт пары (имя файла, содержимое карточки)."""
+Card = tuple[str, bytes | ParseError]  # имя файла и содержимое — или причина, по которой его не удалось достать
+
+
+def iter_cards(name: str, content: bytes) -> Iterator[Card]:
+    """Раскрывает zip-архивы; отдаёт пары (имя файла, содержимое карточки).
+
+    Битый архив или файл в нём не роняет загрузку: вместо содержимого отдаётся ParseError, он попадёт в отчёт.
+    """
     if name.lower().endswith(".zip"):
         try:
-            z = zipfile.ZipFile(io.BytesIO(content))
-        except zipfile.BadZipFile:
-            yield name, content  # битый архив попадёт в отчёт об ошибках разбора, а не уронит всю загрузку
+            # имена без флага UTF-8 (архивы из проводника Windows) записаны в cp866, а не в cp437
+            z = zipfile.ZipFile(io.BytesIO(content), metadata_encoding="cp866")
+        except Exception:
+            yield name, ParseError("Архив повреждён или защищён паролем")
             return
         with z:
             for info in z.infolist():
-                if not info.is_dir() and "__MACOSX/" not in info.filename and is_card(info.filename):
-                    yield Path(info.filename).name, z.read(info)
+                if info.is_dir() or "__MACOSX/" in info.filename or not is_card(info.filename):
+                    continue
+                base = Path(info.filename).name
+                try:
+                    yield base, z.read(info)
+                except Exception:  # ошибка контрольной суммы, пароль, неизвестное сжатие
+                    yield base, ParseError("Файл в архиве повреждён или защищён паролем")
     elif is_card(name):
         yield name, content
 
 
-def iter_dir(path: Path) -> Iterator[tuple[str, bytes]]:
+def iter_dir(path: Path) -> Iterator[Card]:
     for f in sorted(path.rglob("*")):
         if f.is_file() and (is_card(f.name) or f.suffix.lower() == ".zip"):
             yield from iter_cards(f.name, f.read_bytes())
@@ -84,13 +96,15 @@ def _upsert(session: Session, pv: ParsedVisit, patients: dict, visits: dict, rep
                              price=i.price, amount=i.amount) for i in pv.items]
 
 
-def import_files(session: Session, files: Iterable[tuple[str, bytes]]) -> ImportReport:
+def import_files(session: Session, files: Iterable[Card]) -> ImportReport:
     report = ImportReport()
     patients = {(p.last_name, p.first_name): p for p in session.scalars(select(Patient))}
     visits = {v.number: v for v in session.scalars(select(Visit))}
     for name, content in files:
         report.files += 1
         try:
+            if isinstance(content, ParseError):
+                raise content
             pv = parse_visit(content)
         except ParseError as e:
             report.errors.append({"file": name, "error": str(e)})

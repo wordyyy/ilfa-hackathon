@@ -75,9 +75,13 @@ def _date(value, datemode: int | None) -> date:
     if isinstance(value, (int, float)):  # дата, сохранённая как число Excel
         try:
             d = xlrd.xldate_as_datetime(value, datemode) if datemode is not None else from_excel(value)
-        except Exception as e:
-            raise ParseError(f"Не удалось разобрать дату визита: {value!r}") from e
-        return d.date() if isinstance(d, datetime) else d
+        except Exception:
+            d = None
+        if isinstance(d, datetime):
+            return d.date()
+        if isinstance(d, date):
+            return d
+        raise ParseError(f"Не удалось разобрать дату визита: {value!r}")  # в т. ч. число меньше 1 — это время, а не дата
     s = str(value).strip()
     for fmt in ("%d.%m.%Y", "%d.%m.%Y %H:%M:%S", "%Y-%m-%d"):
         try:
@@ -90,23 +94,32 @@ def _date(value, datemode: int | None) -> date:
 UNREADABLE = "Файл повреждён или это не таблица Excel (.xls, .xlsx)"
 
 
+COLUMNS = 5  # Наименование | Врач | Количество | Цена | Сумма
+
+
 def _rows(content: bytes) -> tuple[list[list], int | None]:
-    """Строки первого листа (пустые ячейки — "") и datemode для дат-чисел. Формат — по содержимому, не по имени."""
+    """Строки первого листа (пустые ячейки — "", не короче COLUMNS) и datemode для дат-чисел.
+
+    Формат определяется по содержимому, а не по имени файла.
+    """
     if not content:
         raise ParseError("Файл пустой")
     try:
         if content.startswith(b"PK\x03\x04"):  # .xlsx — это zip-контейнер
             book = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
             try:
-                rows = [["" if c is None else c for c in r] for r in book.worksheets[0].iter_rows(values_only=True)]
+                sheet = book.worksheets[0]
+                sheet.reset_dimensions()  # размеры листа в файле бывают неверными или отсутствуют — читаем всё, что есть
+                rows, datemode = [["" if c is None else c for c in r] for r in sheet.iter_rows(values_only=True)], None
             finally:
                 book.close()
-            return rows, None
-        xls = xlrd.open_workbook(file_contents=content)
-        sheet = xls.sheet_by_index(0)
-        return [sheet.row_values(r) for r in range(sheet.nrows)], xls.datemode
+        else:
+            xls = xlrd.open_workbook(file_contents=content)
+            sheet = xls.sheet_by_index(0)
+            rows, datemode = [sheet.row_values(r) for r in range(sheet.nrows)], xls.datemode
     except Exception as e:  # xlrd и openpyxl бросают на битых файлах самые разные исключения
         raise ParseError(UNREADABLE) from e
+    return [row + [""] * (COLUMNS - len(row)) for row in rows], datemode
 
 
 def parse_visit(content: bytes) -> ParsedVisit:
@@ -116,7 +129,7 @@ def parse_visit(content: bytes) -> ParsedVisit:
     i = 0
     while i < len(rows) and _text(rows[i][0]) != ITEMS_HEADER:
         key = _text(rows[i][0])
-        if key and len(rows[i]) > 1:
+        if key:
             head[key] = rows[i][1]
         i += 1
 
@@ -135,7 +148,6 @@ def parse_visit(content: bytes) -> ParsedVisit:
         comment=_text(head.get("Комментарий")),
     )
     for row in rows[i + 1:]:
-        row = list(row) + [""] * (5 - len(row))
         name = _text(row[0])
         if not name:
             continue

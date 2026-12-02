@@ -1,5 +1,6 @@
 """Карточка визита в .xls и в пересохранённом Excel .xlsx разбирается одинаково; ошибки — понятным текстом."""
 import io
+import re
 import zipfile
 from datetime import date, datetime
 from pathlib import Path
@@ -101,10 +102,60 @@ def test_upload_broken_zip_reported_not_crashed(client):
     assert r.status_code == 200
     body = r.json()
     assert body["created"] == 1
-    assert body["errors"] == [{"file": "архив.zip", "error": "Файл повреждён или это не таблица Excel (.xls, .xlsx)"}]
+    assert body["errors"] == [{"file": "архив.zip", "error": "Архив повреждён или защищён паролем"}]
 
 
 def test_upload_without_cards_explains_formats(client):
     r = client.post("/api/import", files=[("files", ("визиты.pdf", b"%PDF"))])
     assert r.status_code == 400
     assert ".xlsx" in r.json()["detail"]
+
+
+def _patch_sheet(data: bytes, change) -> bytes:
+    """Переписывает xml первого листа в .xlsx — так делают сторонние генераторы таблиц."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            body = src.read(info)
+            if info.filename == "xl/worksheets/sheet1.xml":
+                body = change(body.decode()).encode()
+            dst.writestr(info, body)
+    return out.getvalue()
+
+
+def test_xlsx_without_or_with_wrong_dimension_is_read_fully():
+    plain = parse_visit(xlsx(CARD))
+    no_dim = _patch_sheet(xlsx(CARD), lambda x: re.sub(r"<dimension[^>]*/>", "", x))
+    wrong_dim = _patch_sheet(xlsx(CARD), lambda x: re.sub(r'<dimension ref="[^"]*"', '<dimension ref="A1"', x))
+    assert "<dimension" not in zipfile.ZipFile(io.BytesIO(no_dim)).read("xl/worksheets/sheet1.xml").decode()
+    assert parse_visit(no_dim) == plain  # пустые строки без размеров листа приходят пустыми кортежами
+    assert parse_visit(wrong_dim) == plain
+
+
+def test_xlsx_date_as_time_fraction_is_an_error():
+    rows = [r if r[0] != "Дата визита" else ("Дата визита", 0.5) for r in CARD]
+    with pytest.raises(ParseError, match="дату визита"):
+        parse_visit(xlsx(rows))
+
+
+def test_broken_member_in_zip_reported_and_others_imported(client):
+    good = _zip([("Визит № 104697.xlsx", xlsx(CARD)), ("Визит № 2.xls", b"x" * 3000)])
+    at = good.index(b"x" * 3000)
+    broken = good[:at] + b"y" * 10 + good[at + 10:]  # портим содержимое второго файла: не сойдётся контрольная сумма
+    r = client.post("/api/import", files=[("files", ("выгрузка.zip", broken))])
+    assert r.status_code == 200
+    body = r.json()
+    assert body["created"] == 1
+    assert body["errors"] == [{"file": "Визит № 2.xls", "error": "Файл в архиве повреждён или защищён паролем"}]
+
+
+def test_windows_zip_names_are_readable(client):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(zipfile.ZipInfo("placehold.xls"), b"not excel")
+    name = "Визит № 1.xls".encode("cp866")  # проводник Windows пишет имена в cp866 и без флага UTF-8
+    assert len(name) == len(b"placehold.xls")
+    raw = buf.getvalue().replace(b"placehold.xls", name)
+    r = client.post("/api/import", files=[("files", ("архив.zip", raw))])
+    assert r.status_code == 200
+    assert r.json()["errors"][0]["file"] == "Визит № 1.xls"
