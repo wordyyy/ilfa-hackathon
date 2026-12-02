@@ -7,7 +7,8 @@ DOC = "Миловзорова Арина Романовна"
 
 def test_export_queue_xlsx(client, add_visit):
     add_visit("Петров Пётр", "2026-09-30", [("Лечение кариеса", DOC, 3000)])
-    add_visit("Иванов Иван", "2026-08-01", [("Лечение кариеса", DOC, 5000)], comment="Презентация плана")
+    add_visit("Иванов Иван", "2026-08-01", [("Лечение кариеса", DOC, 5000)],
+              comment="Рекомендована профессиональная гигиена")
     r = client.get("/api/queue/export", params={"segment": "unfinished"})
     assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"]
     rows = list(load_workbook(BytesIO(r.content)).active.iter_rows(values_only=True))
@@ -22,7 +23,8 @@ def test_unknown_segment_rejected(client):
 
 def test_export_hides_phone_without_consent_and_escapes_formulas(client, add_visit):
     add_visit("Петров Пётр", "2026-09-30", [("Лечение кариеса", DOC, 3000)])
-    pid = add_visit("=HYPERLINK(1) Иван", "2026-08-01", [("Лечение кариеса", DOC, 5000)], comment="Презентация плана")
+    pid = add_visit("=HYPERLINK(1) Иван", "2026-08-01", [("Лечение кариеса", DOC, 5000)],
+                    comment="Презентация плана лечения")
     client.patch(f"/api/patients/{pid}", json={"phone": "+7 916 000 00 00"})
     ws = load_workbook(BytesIO(client.get("/api/queue/export").content)).active
     assert ws["B2"].value in (None, "")  # телефон без согласия не выгружаем

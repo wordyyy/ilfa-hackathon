@@ -69,6 +69,12 @@ def _payload(features: dict, candidates: list[Recommendation], templates: list[d
         "categories": [code for code in CATEGORIES if code in features["categories"]],
         "days_since_last": recency if type(recency) is int and recency >= 0 else None,
     }
+    ages = features.get("days_by_reason", {})
+    if reason_ages := {
+        code: ages[code] for code in state["segments"]
+        if code in ages and type(ages[code]) is int and ages[code] >= 0
+    }:
+        state["days_by_reason"] = reason_ages
     return {
         "state": state,
         "questions": {"template": {

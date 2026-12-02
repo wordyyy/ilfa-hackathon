@@ -98,8 +98,9 @@ function TemplateEditor({ template, meta, readOnly, onSaved, onDeleted }: {
   const set = <K extends keyof TemplateInput>(k: K, v: TemplateInput[K]) => setForm((f) => ({ ...f, [k]: v }))
 
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['templates'] })
-    qc.invalidateQueries({ queryKey: ['recommendations'] })
+    for (const key of ['templates', 'recommendations', 'queue', 'segments', 'today', 'next']) {
+      qc.invalidateQueries({ queryKey: [key] })
+    }
   }
   const save = useMutation({
     mutationFn: () => (template ? api.updateTemplate(template.id, form) : api.createTemplate(form)),

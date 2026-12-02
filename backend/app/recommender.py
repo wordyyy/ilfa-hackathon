@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from .segments import Profile
 
@@ -30,6 +31,17 @@ class Recommendation:
     reason: str
 
 
+@dataclass(frozen=True)
+class OutreachChoice:
+    profile: Profile
+    status: Literal["ready", "needs_review", "no_template", "no_outreach"]
+    recommendations: list[Recommendation]
+
+    @property
+    def primary_segment(self) -> str | None:
+        return self.profile.segment if self.status != "needs_review" else None
+
+
 def features_of(p: Profile) -> dict:
     return {
         "patient_id": p.patient_id, "sex": p.sex, "is_child": p.is_child, "is_vip": p.is_vip,
@@ -37,6 +49,7 @@ def features_of(p: Profile) -> dict:
         "rfm": p.rfm,  # сегмент по поведению: loyal, growing, new, cooling, episodic, lost, casual
         "categories": sorted(p.categories),
         "segments": [t.code for t in p.triggers],
+        "days_by_reason": {t.code: t.days for t in p.triggers},
         "reasons": {t.code: t.reason for t in p.triggers},
     }
 
@@ -70,3 +83,15 @@ def recommend(features: dict, templates: list[dict], top: int = 3) -> list[Recom
         scored.append(Recommendation(t["id"], round(score, 2), features["reasons"][t["segment"]]))
     scored.sort(key=lambda r: -r.score)
     return scored[:top]
+
+
+def select_outreach(profile: Profile, templates: list[dict]) -> OutreachChoice:
+    if profile.review is not None:
+        return OutreachChoice(profile, "needs_review", [])
+    if profile.segment is None:
+        return OutreachChoice(profile, "no_outreach", [])
+
+    candidates = [template for template in templates if template["segment"] == profile.segment]
+    recommendations = recommend(features_of(profile), candidates)
+    status = "ready" if recommendations else "no_template"
+    return OutreachChoice(profile, status, recommendations)

@@ -1,5 +1,5 @@
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -8,17 +8,27 @@ from sqlalchemy.orm import Session
 from ..clock import clinic_today
 from ..db import Communication, Patient, Task, get_session
 from ..excel import sheet_response
-from ..profiles import as_of, compute_profiles
+from ..profiles import (
+    begin_read_snapshot,
+    compute_recommendation_profile,
+    compute_recommendation_profiles,
+    recommendation_date,
+)
+from ..recommender import OutreachChoice, select_outreach
 from ..search import matching_ids
 from ..segments import SEGMENTS, Profile
+from .templates import outreach_catalog
 
 router = APIRouter()
 RECENT_CONTACT_DAYS = 30
 # После итога «записался» пациент ждёт визита, после «отказался» его не беспокоят полгода
 OUTCOME_PAUSE_DAYS = {"booked": 60, "declined": 180}
+REVIEW_SEGMENT = "needs_review"
+REVIEW_TITLE = "Требуется сверка"
 
 
-def _queue(session: Session) -> list[Profile]:
+def _queue(session: Session, cutoff: date) -> list[OutreachChoice]:
+    begin_read_snapshot(session)
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     contacted = set(session.scalars(select(Communication.patient_id).where(
         Communication.status == "sent", Communication.created_at >= now - timedelta(days=RECENT_CONTACT_DAYS))))
@@ -28,7 +38,12 @@ def _queue(session: Session) -> list[Profile]:
             Communication.outcome_at >= now - timedelta(days=days))))
     snoozed = set(session.scalars(select(Task.patient_id).where(Task.done.is_(False), Task.due_date > clinic_today())))
     skip = contacted | snoozed
-    return [p for p in compute_profiles(session).values() if p.segment and p.patient_id not in skip]
+    profiles = compute_recommendation_profiles(session, cutoff)
+    templates = outreach_catalog(session)
+    return [
+        select_outreach(p, templates) for p in profiles.values()
+        if (p.segment or p.review) and p.patient_id not in skip
+    ]
 
 
 def _reachable_ids(session: Session) -> set[int]:
@@ -36,104 +51,146 @@ def _reachable_ids(session: Session) -> set[int]:
     return set(session.scalars(select(Patient.id).where(Patient.phone.is_not(None), Patient.marketing_consent.is_(True))))
 
 
-def _filtered_queue(session: Session, segment: str | None, q: str | None) -> list[Profile]:
-    if segment and segment not in SEGMENTS:
+def _queue_segment(choice: OutreachChoice) -> str:
+    return choice.primary_segment or REVIEW_SEGMENT
+
+
+def _queue_memberships(choice: OutreachChoice) -> set[str]:
+    memberships = {_queue_segment(choice)}
+    if choice.profile.comment_trigger is not None:
+        memberships.add(choice.profile.comment_trigger.code)
+    return memberships
+
+
+def _queue_title(choice: OutreachChoice) -> str:
+    segment = choice.primary_segment
+    return SEGMENTS[segment].title if segment else REVIEW_TITLE
+
+
+def _queue_reason(choice: OutreachChoice) -> str:
+    review = choice.profile.review
+    return review.reason if review is not None else choice.profile.triggers[0].reason
+
+
+def _order(profile: Profile) -> tuple[float, int]:
+    return -profile.priority, profile.patient_id
+
+
+def _filtered_queue(session: Session, segment: str | None, q: str | None, cutoff: date) -> list[OutreachChoice]:
+    if segment and segment not in SEGMENTS and segment != REVIEW_SEGMENT:
         raise HTTPException(422, "Неизвестный сегмент")
-    items = _queue(session)
+    items = _queue(session, cutoff)
     if segment:
-        items = [p for p in items if p.segment == segment]
+        items = [choice for choice in items if segment in _queue_memberships(choice)]
     if q and q.strip():
         found = set(matching_ids(session, q))
-        items = [p for p in items if p.patient_id in found]
-    items.sort(key=lambda p: (-p.priority, p.patient_id))
+        items = [choice for choice in items if choice.profile.patient_id in found]
+    items.sort(key=lambda choice: _order(choice.profile))
     return items
 
 
-def _sorted_queue(session: Session, segment: str | None, q: str | None = None, ready: bool = False) -> list[Profile]:
-    items = _filtered_queue(session, segment, q)
-    if ready:
-        reachable = _reachable_ids(session)
-        items = [p for p in items if p.patient_id in reachable]
-    return items
+def _ready_choices(session: Session, choices: list[OutreachChoice], segment: str | None) -> list[OutreachChoice]:
+    reachable = _reachable_ids(session)
+    return [
+        choice for choice in choices
+        if choice.status == "ready" and choice.profile.patient_id in reachable
+        and (segment is None or choice.primary_segment == segment)
+    ]
+
+
+def _sorted_queue(
+    session: Session, segment: str | None, q: str | None, ready: bool, cutoff: date,
+) -> list[OutreachChoice]:
+    items = _filtered_queue(session, segment, q, cutoff)
+    return _ready_choices(session, items, segment) if ready else items
 
 
 @router.get("/api/segments")
-def segments(session: Session = Depends(get_session)):
-    queue = _queue(session)
-    counts = Counter(p.segment for p in queue)
-    ltv: dict[str, float] = {}
-    for p in queue:
-        ltv[p.segment] = ltv.get(p.segment, 0) + p.ltv
+def segments(as_of: date | None = None, session: Session = Depends(get_session)):
+    cutoff = as_of or recommendation_date()
+    queue = _queue(session, cutoff)
+    counts: Counter[str] = Counter()
+    ltv: Counter[str] = Counter()
+    for choice in queue:
+        for code in _queue_memberships(choice):
+            counts[code] += 1
+            ltv[code] += choice.profile.ltv
+    groups = [(s.code, s.title, s.description) for s in SEGMENTS.values()]
+    groups.append((REVIEW_SEGMENT, REVIEW_TITLE, "Уточните сведения в связанных визитах"))
     return {
         "total": len(queue),
-        "as_of": as_of(session),  # от этой даты считается «N дней назад» в очереди
-        "segments": [{"code": s.code, "title": s.title, "description": s.description, "count": counts[s.code],
-                      "avg_ltv": round(ltv.get(s.code, 0) / counts[s.code], 2) if counts[s.code] else 0}
-                     for s in SEGMENTS.values()],
+        "as_of": cutoff,
+        "segments": [{"code": code, "title": title, "description": description, "count": counts[code],
+                      "avg_ltv": round(ltv[code] / counts[code], 2) if counts[code] else 0}
+                     for code, title, description in groups],
+    }
+
+
+def _queue_item(choice: OutreachChoice, patient: Patient) -> dict:
+    p = choice.profile
+    return {
+        "patient_id": p.patient_id, "last_name": patient.last_name, "first_name": patient.first_name,
+        "sex": p.sex, "phone": patient.phone, "marketing_consent": patient.marketing_consent,
+        "status": choice.status, "primary_segment": choice.primary_segment, "segment": _queue_segment(choice),
+        "segment_title": _queue_title(choice), "reason": _queue_reason(choice),
+        "other_segments": [t.code for t in p.all_triggers if t.code != choice.primary_segment],
+        "priority": round(p.priority, 1), "days_since_last": p.days_since_last, "ltv": round(p.ltv, 2),
+        "visits": p.visits, "is_child": p.is_child,
     }
 
 
 @router.get("/api/queue")
-def queue(segment: str | None = None, q: str | None = None, ready: bool = False,
+def queue(segment: str | None = None, q: str | None = None, ready: bool = False, as_of: date | None = None,
           limit: int = Query(50, le=200), offset: int = 0, session: Session = Depends(get_session)):
-    candidates = _filtered_queue(session, segment, q)
-    reachable = _reachable_ids(session)
-    ready_total = sum(p.patient_id in reachable for p in candidates)
-    items = [p for p in candidates if p.patient_id in reachable] if ready else candidates
+    cutoff = as_of or recommendation_date()
+    candidates = _filtered_queue(session, segment, q, cutoff)
+    ready_choices = _ready_choices(session, candidates, segment)
+    items = ready_choices if ready else candidates
     page = items[offset: offset + limit]
-    patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_([x.patient_id for x in page])))}
+    ids = [choice.profile.patient_id for choice in page]
+    patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_(ids)))}
     return {
         "total": len(items),
-        "ready_total": ready_total,  # сколько из выборки можно взять в работу: есть телефон и согласие
-        "items": [{
-            "patient_id": x.patient_id,
-            "last_name": patients[x.patient_id].last_name,
-            "first_name": patients[x.patient_id].first_name,
-            "sex": x.sex,
-            "phone": patients[x.patient_id].phone,
-            "marketing_consent": patients[x.patient_id].marketing_consent,
-            "segment": x.segment,
-            "segment_title": SEGMENTS[x.segment].title,
-            "reason": x.triggers[0].reason,
-            "other_segments": [t.code for t in x.triggers[1:]],
-            "priority": round(x.priority, 1),
-            "days_since_last": x.days_since_last,
-            "ltv": round(x.ltv, 2),
-            "visits": x.visits,
-            "is_child": x.is_child,
-        } for x in page],
+        "ready_total": len(ready_choices),
+        "as_of": cutoff,
+        "items": [_queue_item(choice, patients[choice.profile.patient_id]) for choice in page],
     }
 
 
 @router.get("/api/queue/next")
 def next_patient(after: int, segment: str | None = None, q: str | None = None, ready: bool = False,
-                 session: Session = Depends(get_session)):
-    """Следующий пациент в том же списке и порядке, что и очередь, — даже если текущий из неё уже вышел."""
-    items = _sorted_queue(session, segment, q, ready)
-    current = compute_profiles(session, [after]).get(after)
-    if current is None or not current.segment:  # текущего нет в расчёте — начинаем с начала списка
-        nxt = next((p for p in items if p.patient_id != after), None)
+                 as_of: date | None = None, session: Session = Depends(get_session)):
+    """Следующий пациент в том же списке и порядке, что и очередь, даже если текущий из неё уже вышел."""
+    cutoff = as_of or recommendation_date()
+    items = _sorted_queue(session, segment, q, ready, cutoff)
+    current = compute_recommendation_profile(session, after, cutoff)
+    if current is None or not (current.segment or current.review):
+        nxt = next((choice for choice in items if choice.profile.patient_id != after), None)
     else:
-        key = (-current.priority, current.patient_id)
-        nxt = next((p for p in items if (-p.priority, p.patient_id) > key), None)
-    return {"patient_id": nxt.patient_id if nxt else None}
+        key = _order(current)
+        nxt = next((choice for choice in items if _order(choice.profile) > key), None)
+    return {"patient_id": nxt.profile.patient_id if nxt else None}
 
 
 EXPORT_COLUMNS = [("Пациент", 26), ("Телефон", 16), ("Согласие", 10), ("Повод", 32), ("Причина", 70),
-                  ("Другие поводы", 40), ("LTV, ₽", 12), ("Визитов", 9), ("Дней без визита", 15), ("Приоритет", 10)]
+                  ("Другие поводы", 40), ("LTV, ₽", 12), ("Визитов", 9), ("Дней без визита", 15),
+                  ("Приоритет", 10), ("Рекомендация", 18)]
+EXPORT_STATUS = {"ready": "Есть шаблон", "no_template": "Нет шаблона", "needs_review": REVIEW_TITLE}
 
 
 @router.get("/api/queue/export")
-def export_queue(segment: str | None = None, q: str | None = None, ready: bool = False,
+def export_queue(segment: str | None = None, q: str | None = None, ready: bool = False, as_of: date | None = None,
                  session: Session = Depends(get_session)):
-    items = _sorted_queue(session, segment, q, ready)
-    patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_([x.patient_id for x in items])))}
+    items = _sorted_queue(session, segment, q, ready, as_of or recommendation_date())
+    ids = [choice.profile.patient_id for choice in items]
+    patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_(ids)))}
     rows = []
-    for x in items:
+    for choice in items:
+        x = choice.profile
         p = patients[x.patient_id]
         rows.append([f"{p.last_name} {p.first_name}", (p.phone or "") if p.marketing_consent else "",
                      "да" if p.marketing_consent else "нет",
-                     SEGMENTS[x.segment].title, x.triggers[0].reason,
-                     ", ".join(SEGMENTS[t.code].title for t in x.triggers[1:]),
-                     round(x.ltv), x.visits, x.days_since_last, round(x.priority, 1)])
+                     _queue_title(choice), _queue_reason(choice),
+                     ", ".join(SEGMENTS[t.code].title for t in x.all_triggers if t.code != choice.primary_segment),
+                     round(x.ltv), x.visits, x.days_since_last, round(x.priority, 1), EXPORT_STATUS[choice.status]])
     return sheet_response("Очередь", EXPORT_COLUMNS, rows, f"ilfa-queue-{segment or 'all'}.xlsx")

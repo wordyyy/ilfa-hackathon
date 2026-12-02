@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from .auth import current_user, require_admin
+from .comment_segmentation import enabled, process_pending
 from .db import get_session, init_db
 from .importer import import_files, iter_cards
 from .routes import (
@@ -29,7 +31,14 @@ from .routes import auth as auth_routes
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    yield
+    worker = asyncio.create_task(process_pending()) if enabled() else None
+    try:
+        yield
+    finally:
+        if worker is not None:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
 
 
 app = FastAPI(title="Ильфа CRM", version="1.0.0", lifespan=lifespan)

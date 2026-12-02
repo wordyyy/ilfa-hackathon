@@ -65,7 +65,8 @@ export default function Segments() {
           </ul>
         </Card>
         <Card className="overflow-hidden">
-          <CardHeader title="По поводу для связи" hint="Причина написать из истории лечения. У пациента может быть несколько поводов" />
+          <CardHeader title="По поводу для связи"
+            hint={`У пациента может быть несколько поводов${data.reason_as_of ? ` · расчёт на ${date(data.reason_as_of)}` : ''}`} />
           <ul className="p-2 pt-0">
             {data.reasons.map((s) => (
               <SegmentRow key={s.code} s={s} active={kind === 'reason' && params.code === s.code} onClick={() => choose('reason', s.code)} bar />

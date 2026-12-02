@@ -21,7 +21,10 @@ def base(add_visit, client):
         ids["lost"] = add_visit("Ушедший Олег", f"2025-{month}-10", [("Лечение кариеса", DOC, 9000)])
     add_visit("Ушедший Олег", "2026-01-10", [("Лечение кариеса", DOC, 9000)])
     add_visit("Ушедший Олег", "2026-02-10", [("Лечение кариеса", DOC, 9000)])
-    ids["casual"] = add_visit("Разовый Роман", "2026-03-01", [("Лечение кариеса", DOC, 5000)], comment="Презентация плана")
+    ids["casual"] = add_visit(
+        "Разовый Роман", "2026-03-01", [("Лечение кариеса", DOC, 5000)],
+        comment="Презентация плана. Рекомендовано лечение кариеса.",
+    )
     ids["new"] = add_visit("=Новая Нина", "2026-09-01", [("Консультация", DOC, 1000)])
     client.patch(f"/api/patients/{ids['lost']}", json={"phone": "+7 916 111-11-11", "marketing_consent": True})
     client.patch(f"/api/patients/{ids['casual']}", json={"phone": "+7 916 222-22-22"})
