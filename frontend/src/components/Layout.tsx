@@ -118,8 +118,12 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto bg-graphite px-4 py-5 text-stone-300 lg:flex xl:w-64">
-        {content}
+      {/* Графитовая колонка тянется на всю высоту страницы, а меню внутри неё прилипает к экрану:
+          при любой высоте окна и длине страницы под меню не остаётся светлой полосы */}
+      <aside className="hidden w-60 shrink-0 bg-graphite text-stone-300 lg:block xl:w-64">
+        <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto px-4 py-5">
+          {content}
+        </div>
       </aside>
 
       {/* Телефон и планшет: полоса сверху и выезжающее меню */}
