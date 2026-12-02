@@ -1,4 +1,5 @@
-"""Сегменты пациентов в одном месте: по поведению (давность × частота) и по поводу для связи.
+"""Сегменты пациентов в одном месте: по поведению (давность × частота), по поводу для связи
+и по связке услуг (пришёл на первую услугу, а на обычно следующую за ней — нет).
 
 Каталог показывает долю каждого сегмента, список — пациентов сегмента для рассылки или обзвона.
 """
@@ -13,13 +14,14 @@ from sqlalchemy.orm import Session
 
 from ..db import Patient, get_session
 from ..excel import sheet_response
-from ..profiles import as_of, compute_profiles
+from ..profiles import as_of, compute_profiles, load_histories
 from ..rfm import RFM_BY_CODE, RFM_SEGMENTS
 from ..search import matching_ids
 from ..segments import SEGMENTS, Profile
+from ..service_links import build_links
 
 router = APIRouter()
-Kind = Literal["behavior", "reason"]
+Kind = Literal["behavior", "reason", "link"]
 EXPORT_COLUMNS = [("Пациент", 26), ("Телефон", 16), ("Согласие на сообщения", 23), ("Сегмент", 20), ("Повод для связи", 32),
                   ("Причина", 70), ("LTV, ₽", 12), ("Визитов", 9), ("Последний визит", 14), ("Дней без визита", 15)]
 
@@ -33,11 +35,9 @@ def _reachable_ids(session: Session) -> set[int]:
     return set(session.scalars(select(Patient.id).where(Patient.phone.is_not(None), Patient.marketing_consent.is_(True))))
 
 
-def _title(kind: str, code: str) -> str:
-    known = RFM_BY_CODE if kind == "behavior" else SEGMENTS if kind == "reason" else {}
-    if code not in known:
-        raise HTTPException(404, "Сегмент не найден")
-    return known[code].title
+def _tracked_links(session: Session) -> dict[str, dict]:
+    """Частые связки услуг: по ним ведём список пациентов, кому стоит напомнить о следующей услуге."""
+    return {x["code"]: x for x in build_links(load_histories(session), as_of(session)) if x["tracked"]}
 
 
 def _in_segment(p: Profile, kind: str, code: str) -> bool:
@@ -46,18 +46,30 @@ def _in_segment(p: Profile, kind: str, code: str) -> bool:
     return any(t.code == code for t in p.triggers)  # повод может быть не главным: пациент входит в несколько сегментов
 
 
-def _members(session: Session, kind: str, code: str, q: str | None = None) -> list[Profile]:
-    items = [p for p in compute_profiles(session).values() if _in_segment(p, kind, code)]
+def _segment(session: Session, kind: str, code: str, q: str | None = None) -> tuple[str, list[Profile]]:
+    """Название сегмента и его пациенты (по убыванию выручки); неизвестный сегмент — 404."""
+    profiles = compute_profiles(session)
+    if kind == "link":
+        link = _tracked_links(session).get(code)
+        if link is None:
+            raise HTTPException(404, "Сегмент не найден")
+        title, items = link["title"], [profiles[i] for i in link["candidates"] if i in profiles]
+    else:
+        known = RFM_BY_CODE if kind == "behavior" else SEGMENTS if kind == "reason" else {}
+        if code not in known:
+            raise HTTPException(404, "Сегмент не найден")
+        title, items = known[code].title, [p for p in profiles.values() if _in_segment(p, kind, code)]
     if q and q.strip():
         found = set(matching_ids(session, q))
         items = [p for p in items if p.patient_id in found]
     items.sort(key=lambda p: (-p.ltv, p.patient_id))
-    return items
+    return title, items
 
 
 @router.get("/api/segments/catalog")
 def catalog(session: Session = Depends(get_session)):
-    profiles = list(compute_profiles(session).values())
+    by_id = compute_profiles(session)
+    profiles = list(by_id.values())
     reachable = _reachable_ids(session)
     revenue = sum(p.ltv for p in profiles)
 
@@ -74,14 +86,17 @@ def catalog(session: Session = Depends(get_session)):
                       **summary([p for p in profiles if p.rfm == s.code])} for s in RFM_SEGMENTS],
         "reasons": [{"code": s.code, "title": s.title, "description": s.description,
                      **summary([p for p in profiles if _in_segment(p, "reason", s.code)])} for s in SEGMENTS.values()],
+        # связка: base — пришли на первую услугу (и прошло 90 дней), happened — следующий визит был на вторую
+        "links": [{"code": x["code"], "title": x["title"], "base": x["base"], "happened": x["happened"], "rate": x["rate"],
+                   "description": "были на первой услуге, на вторую не пришли — стоит напомнить",
+                   **summary([by_id[i] for i in x["candidates"] if i in by_id])} for x in _tracked_links(session).values()],
     }
 
 
 @router.get("/api/segments/{kind}/{code}/patients")
 def segment_patients(kind: str, code: str, q: str | None = None, limit: int = Query(25, ge=1, le=200),
                      offset: int = Query(0, ge=0), session: Session = Depends(get_session)):
-    title = _title(kind, code)
-    members = _members(session, kind, code, q)
+    title, members = _segment(session, kind, code, q)
     page = members[offset:offset + limit]
     patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_([x.patient_id for x in page])))}
     items = []
@@ -99,8 +114,7 @@ def segment_patients(kind: str, code: str, q: str | None = None, limit: int = Qu
 
 @router.get("/api/segments/{kind}/{code}/export")
 def export_segment(kind: str, code: str, q: str | None = None, session: Session = Depends(get_session)):
-    _title(kind, code)
-    members = _members(session, kind, code, q)
+    _, members = _segment(session, kind, code, q)
     patients = {p.id: p for p in session.scalars(select(Patient))}
     rows = []
     for x in members:
