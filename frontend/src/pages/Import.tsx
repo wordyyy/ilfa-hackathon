@@ -1,14 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { CheckCircle2, FileSpreadsheet, Loader2, UploadCloud } from 'lucide-react'
+import { CheckCircle2, FileSpreadsheet, Loader2, TriangleAlert, UploadCloud } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Card, PageHeader } from '../components/ui'
 import { api } from '../lib/api'
 import { number } from '../lib/format'
 
+const FORMATS = /\.(xls|xlsx|zip)$/i
+const SHOW_SKIPPED = 8
+
 export default function Import() {
   const input = useRef<HTMLInputElement>(null)
   const [drag, setDrag] = useState(false)
+  const [skipped, setSkipped] = useState<string[]>([])
   const qc = useQueryClient()
   const upload = useMutation({
     mutationFn: api.importFiles,
@@ -16,8 +20,12 @@ export default function Import() {
   })
 
   const send = (list: FileList | null) => {
-    const files = Array.from(list ?? []).filter((f) => /\.(xls|zip)$/i.test(f.name))
+    const all = Array.from(list ?? [])
+    if (!all.length) return
+    const files = all.filter((f) => FORMATS.test(f.name))
+    setSkipped(all.filter((f) => !FORMATS.test(f.name)).map((f) => f.name))
     if (files.length) upload.mutate(files)
+    else upload.reset()  // прошлый итог не должен выглядеть как результат этой загрузки
   }
 
   const r = upload.data
@@ -26,7 +34,7 @@ export default function Import() {
     <>
       <PageHeader
         title="Загрузка данных"
-        subtitle="Выгрузки визитов из информационной системы клиники: отдельные .xls или zip-архив"
+        subtitle="Выгрузки визитов из информационной системы клиники: отдельные .xls / .xlsx или zip-архив"
       />
 
       <Card>
@@ -53,9 +61,24 @@ export default function Import() {
           <div className="mt-1 text-sm text-stone-500">
             Повторная загрузка тех же визитов безопасна — они обновятся, а не задвоятся
           </div>
-          <input ref={input} type="file" multiple accept=".xls,.zip" hidden onChange={(e) => send(e.target.files)} />
+          <input ref={input} type="file" multiple accept=".xls,.xlsx,.zip" hidden
+            onChange={(e) => { send(e.target.files); e.target.value = '' }} />
         </div>
       </Card>
+
+      {skipped.length > 0 && (
+        <Card className="mt-4 border-amber-200 bg-amber-50/60 p-5 text-sm text-amber-900">
+          <div className="flex items-center gap-2 font-medium">
+            <TriangleAlert className="size-4 shrink-0" />
+            {skipped.length === 1 ? 'Файл пропущен' : `Пропущено файлов: ${number(skipped.length)}`} — не тот формат.
+            Подходят .xls, .xlsx и zip-архивы с ними.
+          </div>
+          <div className="mt-2 text-[13px] text-amber-800">
+            {skipped.slice(0, SHOW_SKIPPED).join(', ')}
+            {skipped.length > SHOW_SKIPPED && ` и ещё ${number(skipped.length - SHOW_SKIPPED)}`}
+          </div>
+        </Card>
+      )}
 
       {upload.error && (
         <Card className="mt-4 border-rose-200 bg-rose-50/60 p-5 text-sm text-rose-800">{upload.error.message}</Card>

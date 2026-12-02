@@ -45,7 +45,7 @@ docker compose run --rm -it backend uv run --no-dev python -m app.cli user admin
 
 | Папка | Что внутри | Кто |
 |---|---|---|
-| `backend/` | FastAPI + SQLAlchemy (SQLite): разбор `.xls`, импорт, сегменты, шаблоны, журнал, задачи, вход сотрудников | CRM |
+| `backend/` | FastAPI + SQLAlchemy (SQLite): разбор `.xls` / `.xlsx`, импорт, сегменты, шаблоны, журнал, задачи, вход сотрудников | CRM |
 | `frontend/` | React + Vite + Tailwind: вход, план дня «Сегодня», обзор, аналитика пациентов, очередь возврата, задачи, пациенты, шаблоны, журнал, экономика, загрузка данных, сотрудники; версия для телефона | CRM |
 | `analytics/` | Исследование данных, сегменты, модель подбора шаблонов | аналитика |
 | `docs/` | [Архитектура](docs/architecture.md), [сценарий показа](docs/demo-script.md), [описание кейса](docs/case.md) | все |
@@ -142,7 +142,7 @@ uv run python -m app.cli demo --reset       # убрать демо-контак
 | `PUT` | `/api/communications/{id}/outcome` | Итог контакта `{outcome, callback_date}`: не дозвонился, перезвонить, записался, отказался |
 | `GET` `POST` `PUT` `DELETE` | `/api/templates[/{id}]` | Шаблоны сообщений |
 | `GET` | `/api/meta` | Справочники: сегменты, аудитории, подстановки, настроен ли Telegram |
-| `POST` | `/api/import` | Загрузка `.xls` и/или `.zip` (multipart, поле `files`), только `admin` |
+| `POST` | `/api/import` | Загрузка `.xls`, `.xlsx` и/или `.zip` (multipart, поле `files`), только `admin` |
 | `POST` | `/api/auth/login`, `/api/auth/logout` · `GET` `/api/auth/me` | Вход, выход, текущий пользователь |
 | `GET` | `/api/queue/export?segment=&q=&ready=` | Очередь в Excel для обзвона, с теми же фильтрами |
 | `GET` | `/api/analytics` | Удержание по когортам, RFM-сегменты, входная услуга, дни недели |
