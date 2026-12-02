@@ -6,6 +6,7 @@ import { ToastProvider } from './components/toast'
 import { Card, ErrorBox, Skeleton } from './components/ui'
 import { api, AuthError } from './lib/api'
 import { UserContext } from './lib/auth'
+import Doctors from './pages/Doctors'
 import Import from './pages/Import'
 import Journal from './pages/Journal'
 import Login from './pages/Login'
@@ -89,6 +90,7 @@ function AuthGate() {
             <Route path="economics" element={chart(<Economics />)} />
             <Route path="import" element={<Import />} />
             {me.data.role === 'admin' && <Route path="staff" element={<Staff />} />}
+            {me.data.role === 'admin' && <Route path="doctors" element={<Doctors />} />}
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

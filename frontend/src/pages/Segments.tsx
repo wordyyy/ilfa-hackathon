@@ -17,9 +17,9 @@ const patientsWord = (n: number) => plural(n, 'пациент', 'пациент�
 /** Все сегменты пациентов в одном месте: доля каждого и список пациентов — для рассылок и реактивации. */
 export default function Segments() {
   const [params, setParams] = useListParams(DEFAULTS)
-  const kind: SegmentKind = params.kind === 'reason' ? 'reason' : 'behavior'
+  const kind: SegmentKind = params.kind === 'reason' || params.kind === 'link' ? params.kind : 'behavior'
   const catalog = useQuery({ queryKey: ['segment-catalog'], queryFn: api.segmentCatalog })
-  const list = kind === 'behavior' ? catalog.data?.behavior : catalog.data?.reasons
+  const list = kind === 'behavior' ? catalog.data?.behavior : kind === 'reason' ? catalog.data?.reasons : catalog.data?.links
   const selected = list?.find((s) => s.code === params.code)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -72,6 +72,19 @@ export default function Segments() {
             ))}
           </ul>
         </Card>
+        {data.links.length > 0 && (
+          <Card className="overflow-hidden xl:col-span-2">
+            <CardHeader title="По связке услуг"
+              hint="Что обычно идёт следом за первым визитом. В списке — пациенты, которые были на первой услуге, а на вторую не пришли: им стоит напомнить" />
+            <ul className="grid grid-cols-1 p-2 pt-0 xl:grid-cols-2">
+              {data.links.map((s) => (
+                <SegmentRow key={s.code} s={s} active={kind === 'link' && params.code === s.code} onClick={() => choose('link', s.code)}
+                  description={`${number(s.happened ?? 0)} из ${number(s.base ?? 0)} пришли на вторую услугу за 90 дней`}
+                  extra={pct(s.rate ?? null)} value={number(s.patients)} sub="напомнить" />
+              ))}
+            </ul>
+          </Card>
+        )}
       </div>
 
       {/* высота держится, пока список грузится: иначе странице некуда прокрутиться к нему */}
@@ -93,8 +106,9 @@ const TONES: Record<string, string> = {
   loyal: '#6f5238', growing: '#a8825c', new: '#d8c19f', cooling: '#e0a84f', episodic: '#a8a29e', lost: '#d9776a', casual: '#d6d3d1',
 }
 
-function SegmentRow({ s, active, onClick, tone, extra, bar }: {
+function SegmentRow({ s, active, onClick, tone, extra, bar, description, value, sub }: {
   s: SegmentSummary; active: boolean; onClick: () => void; tone?: string; extra?: string; bar?: boolean
+  description?: string; value?: string; sub?: string  // свои подписи вместо «доля базы · пациентов»
 }) {
   return (
     <li>
@@ -104,7 +118,7 @@ function SegmentRow({ s, active, onClick, tone, extra, bar }: {
         {tone && <span className="size-2.5 shrink-0 rounded-full" style={{ background: tone }} />}
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-stone-900">{s.title}</span>
-          <span className="block text-xs text-stone-500">{s.description}</span>
+          <span className="block text-xs text-stone-500">{description ?? s.description}</span>
         </span>
         {extra && <span className="tabular hidden w-28 shrink-0 text-right text-xs text-stone-500 sm:block">{extra}</span>}
         {bar && (
@@ -113,8 +127,8 @@ function SegmentRow({ s, active, onClick, tone, extra, bar }: {
           </span>
         )}
         <span className="w-16 shrink-0 text-right">
-          <span className="tabular block text-sm font-semibold text-stone-900">{pct(s.share)}</span>
-          <span className="tabular block text-xs text-stone-500">{number(s.patients)} пац.</span>
+          <span className="tabular block text-sm font-semibold text-stone-900">{value ?? pct(s.share)}</span>
+          <span className="tabular block text-xs text-stone-500">{sub ?? `${number(s.patients)} пац.`}</span>
         </span>
       </button>
     </li>
@@ -201,7 +215,7 @@ function Members({ kind, s, q: query, page: pageParam, setParams }: {
                 <th className="hidden px-5 py-3 text-right font-medium sm:table-cell">Визитов</th>
                 <th className="px-5 py-3 text-right font-medium">LTV</th>
                 <th className="hidden px-5 py-3 font-medium sm:table-cell">Последний визит</th>
-                <th className="hidden px-5 py-3 font-medium lg:table-cell">{kind === 'behavior' ? 'Повод для связи' : 'Сегмент'}</th>
+                <th className="hidden px-5 py-3 font-medium lg:table-cell">{kind === 'reason' ? 'Сегмент' : 'Повод для связи'}</th>
               </tr>
             </thead>
             <tbody>
@@ -227,7 +241,7 @@ function Members({ kind, s, q: query, page: pageParam, setParams }: {
                     <div className="text-xs text-stone-500">{ago(p.days_since_last)}</div>
                   </td>
                   <td className="hidden px-5 py-3 text-stone-700 lg:table-cell">
-                    {(kind === 'behavior' ? p.reason : p.behavior) ?? <span className="text-stone-400">нет повода</span>}
+                    {(kind === 'reason' ? p.behavior : p.reason) ?? <span className="text-stone-400">нет повода</span>}
                   </td>
                 </tr>
               ))}

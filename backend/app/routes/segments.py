@@ -89,6 +89,9 @@ def catalog(session: Session = Depends(get_session)):
         # связка: base — пришли на первую услугу (и прошло 90 дней), happened — следующий визит был на вторую
         "links": [{"code": x["code"], "title": x["title"], "base": x["base"], "happened": x["happened"], "rate": x["rate"],
                    "description": "были на первой услуге, на вторую не пришли — стоит напомнить",
+                   "action": f"сверить назначение и напомнить: {x['happened']} из {x['base']} пациентов после первой услуги "
+                             "приходят на вторую в течение 90 дней",
+                   "offer": "приглашение на следующий шаг лечения; скидка не нужна — это продолжение, а не акция",
                    **summary([by_id[i] for i in x["candidates"] if i in by_id])} for x in _tracked_links(session).values()],
     }
 
