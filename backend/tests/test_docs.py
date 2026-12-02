@@ -40,6 +40,8 @@ def test_frontend_works_offline():
     external = [str(p.relative_to(front)) for p in sources if remote.search(p.read_text(encoding="utf-8"))]
     assert not external, f"внешние ресурсы в {external}"
     css = (front / "src" / "index.css").read_text(encoding="utf-8")
-    fonts = re.findall(r'url\("(/fonts/[^"]+)"\)', css)
-    assert fonts and all((front / "public" / f.lstrip("/")).exists() for f in fonts)
-    assert (front / "public" / "fonts" / "OFL.txt").exists()  # лицензия шрифта рядом с файлами
+    # шрифты лежат в src/assets и собираются вместе с приложением: в /assets они доступны при любой настройке сервера
+    fonts = re.findall(r'url\("(\./assets/fonts/[^"]+)"\)', css)
+    assert len(fonts) == 4 and all((front / "src" / f).exists() for f in fonts)
+    assert "/fonts/" not in (front / "index.html").read_text(encoding="utf-8")  # ссылок мимо сборки не осталось
+    assert (front / "src" / "assets" / "fonts" / "OFL.txt").exists()  # лицензия шрифта рядом с файлами

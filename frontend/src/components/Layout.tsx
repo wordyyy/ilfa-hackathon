@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useUser } from '../lib/auth'
+import { Logo } from './Mark'
 
 type NavItem = { to: string; label: string; icon: typeof Users; end?: boolean; adminOnly?: boolean; badge?: boolean }
 
@@ -74,7 +75,7 @@ export default function Layout() {
   const content = (
     <>
       <div className="mb-8 flex items-center gap-2.5 px-2">
-        <img src="/favicon.svg" alt="" className="size-8 rounded-lg ring-1 ring-white/10" />
+        <Logo className="size-8 shrink-0 rounded-lg ring-1 ring-white/10" />
         <div className="leading-tight">
           <div className="text-[15px] font-semibold tracking-[0.25em] text-cream">ИЛЬФА</div>
           <div className="text-[11px] whitespace-nowrap text-stone-400">CRM возврата пациентов</div>
@@ -128,7 +129,7 @@ export default function Layout() {
 
       {/* Телефон и планшет: полоса сверху и выезжающее меню */}
       <header className="sticky top-0 z-30 flex items-center gap-3 bg-graphite px-4 py-2.5 text-stone-300 lg:hidden">
-        <img src="/favicon.svg" alt="" className="size-7 rounded-lg ring-1 ring-white/10" />
+        <Logo className="size-7 shrink-0 rounded-lg ring-1 ring-white/10" />
         <span className="text-sm font-semibold tracking-[0.25em] text-cream">ИЛЬФА</span>
         {summary.data?.due ? (
           <NavLink to="/tasks" className="tabular rounded-full bg-rose-500 px-2 py-0.5 text-xs font-semibold text-white" aria-label={`Задач на сегодня и просроченных: ${summary.data.due}`}>
