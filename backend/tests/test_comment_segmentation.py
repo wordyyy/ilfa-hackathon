@@ -108,6 +108,24 @@ def test_pending_comment_analysis_retries_and_discards_outdated_response(client,
         assert job.segment is None and job.checked_through is None
 
 
+def test_catalog_keeps_both_reasons_for_a_recommendation_missing_from_legacy_rules(
+    client, session_factory, monkeypatch,
+):
+    _import(client, "Рекомендована профессиональная гигиена.")
+    _intercept(monkeypatch, lambda _: httpx.Response(200, json={"answers": {"segment": {"choice": "hygiene_due"}}}))
+    assert asyncio.run(comment_segmentation.process_one(session_factory))
+    with session_factory() as session:
+        patient_id = session.scalar(select(Patient.id))
+
+    for reason in ("unfinished", "hygiene_due"):
+        response = client.get(f"/api/segments/reason/{reason}/patients")
+        assert response.status_code == 200
+        assert [row["id"] for row in response.json()["items"]] == [patient_id]
+    catalog = client.get("/api/segments/catalog").json()
+    counts = {row["code"]: row["patients"] for row in catalog["reasons"]}
+    assert counts["unfinished"] == counts["hygiene_due"] == 1
+
+
 @pytest.mark.parametrize("comment", ["Обсудили лечение.", "Гигиена выполнена. Гигиена не требуется."])
 def test_model_cannot_confirm_a_rule_topic_without_a_comment_reference(
     client, session_factory, add_visit, monkeypatch, comment,

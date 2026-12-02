@@ -207,6 +207,20 @@ def test_future_performance_is_not_confirmation(session_factory):
         assert profile.review.evidence.related_visits[0].visit_number == 11
 
 
+def test_hygiene_denial_after_old_receipt_requires_review(client, session_factory):
+    with session_factory() as session:
+        import_files(session, [
+            _xls(10, "2026-01-03", items=(HYGIENE,)),
+            _xls(11, "2026-06-09", comment="Гигиена выполнена. Гигиена не требуется."),
+            _xls(20, "2026-09-20", surname="Другой", items=(IMPLANT,)),
+        ])
+        patient_id = _id(session)
+    card = client.get(f"/api/patients/{patient_id}/recommendations").json()
+    assert card["status"] == "needs_review"
+    assert card["recommendations"] == []
+    assert [visit["visit_number"] for visit in card["review_evidence"]] == ["11", "10"]
+
+
 def test_implant_due_is_based_on_comment_with_position_evidence(session_factory):
     with session_factory() as session:
         import_files(session, [_xls(10, "2026-03-31", items=(CONSULT, IMPLANT), comment="Контроль через полгода")])

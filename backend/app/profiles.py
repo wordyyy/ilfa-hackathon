@@ -82,9 +82,7 @@ def begin_read_snapshot(session: Session) -> None:
         connection.exec_driver_sql("BEGIN")
 
 
-def attach_comment_segments(
-    session: Session, profiles: dict[int, Profile], cutoff: date, *, review_model_only: bool = False,
-) -> None:
+def _attach_comment_segments(session: Session, profiles: dict[int, Profile], cutoff: date) -> None:
     if not profiles:
         return
     q = (select(CommentSegmentation.patient_id, CommentSegmentation.segment, Visit.number, Visit.visit_date)
@@ -101,7 +99,7 @@ def attach_comment_segments(
         evidence = Evidence(number, visit_date)
         reason = "Дополнительный повод по комментарию к визиту. Сверьте исходную запись."
         profile.comment_trigger = Trigger(code, reason, (cutoff - visit_date).days, evidence, ("kev-4b",))
-        if review_model_only and not profile.triggers and profile.review is None:
+        if not profile.triggers and profile.review is None:
             profile.review = Review(reason, evidence)
 
 
@@ -116,7 +114,7 @@ def compute_recommendation_profiles(
         profile = build_profile(history, cutoff, vip, include_triggers=False)
         assess_history(history, profile, cutoff)
         profiles[profile.patient_id] = profile
-    attach_comment_segments(session, profiles, cutoff, review_model_only=True)
+    _attach_comment_segments(session, profiles, cutoff)
     return profiles
 
 

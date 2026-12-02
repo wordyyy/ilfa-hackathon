@@ -37,6 +37,7 @@ _CONDITIONAL = re.compile(r"\b(?:если|возможно|при необход
 _FUTURE = re.compile(r"\b(?:будет|будут|планирует\w*|предстоит|на будущее)\b")
 _APPOINTMENT = re.compile(r"\b(?:записан\w*|записал(?:ся|ась|ись)|записал[аи]?|запись|записать)\b")
 _CANCELLED = re.compile(r"\b(?:отмен\w*|отказал(?:ся|ась|ись)|отказ от)\b")
+_NOT_INDICATED = re.compile(r"\bне\s+(?:нужн\w*|требу\w*|рекоменд\w*|назнач\w*|показан\w*)\b")
 _NEGATED = re.compile(
     r"\bне\s+(?:(?:был[аои]?|будет)\s+)?(?:выполн|рекоменд|назнач|провед|провод|провел|"
     r"сдела|заверш|нужн|требу|показан|отмен)"
@@ -388,6 +389,21 @@ def _identity_review(history: History) -> Review | None:
     return None
 
 
+def _hygiene_review(history: History, performed: VisitRec) -> Review | None:
+    for visit in reversed(history.visits):
+        if visit.visit_date <= performed.visit_date:
+            break
+        clauses = [clause for clause in _clauses(visit) if _HYGIENE.pattern.search(clause)]
+        if any(_NOT_INDICATED.search(clause) or _CANCELLED.search(clause) for clause in clauses):
+            return Review(
+                "Поздний комментарий ставит под сомнение приглашение на гигиену. Уточните актуальность повода",
+                _evidence(visit, related=(performed,)),
+            )
+        if any(_RECOMMENDATION.search(clause) and not _CONDITIONAL.search(clause) for clause in clauses):
+            return None
+    return None
+
+
 def assess_history(history: History, profile: Profile, cutoff: date) -> None:
     profile.triggers = []
     profile.review = _identity_review(history)
@@ -453,3 +469,5 @@ def assess_history(history: History, profile: Profile, cutoff: date) -> None:
     if days > 180:
         triggers.append(_trigger("lapsed", f"С последнего визита в истории прошло {days} дн.", last_evidence, cutoff))
     profile.triggers = sorted(triggers, key=lambda trigger: -SEGMENTS[trigger.code].weight)
+    if profile.review is None and hygiene and profile.segment in {"hygiene_due", "hygiene_only"}:
+        profile.review = _hygiene_review(history, hygiene[0])

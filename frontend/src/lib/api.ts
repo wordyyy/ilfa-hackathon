@@ -142,7 +142,7 @@ export interface SegmentSummary {
   patients: number; share: number | null; revenue_share: number | null; avg_ltv: number; reachable: number
   base?: number; happened?: number; rate?: number | null  // для связок услуг: сколько пришли на вторую услугу
 }
-export interface SegmentCatalog { as_of: string; patients: number; behavior: SegmentSummary[]; reasons: SegmentSummary[]; links: SegmentSummary[] }
+export interface SegmentCatalog { as_of: string; reason_as_of?: string; patients: number; behavior: SegmentSummary[]; reasons: SegmentSummary[]; links: SegmentSummary[] }
 export interface DoctorRow {
   doctor: string; group: string; patients: number; base: number; returned: number; rate: number | null; avg_check: number; reliable: boolean
 }
