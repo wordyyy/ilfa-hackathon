@@ -25,7 +25,9 @@ def session_factory():
 
 
 @pytest.fixture
-def client(session_factory):
+def client(session_factory, monkeypatch):
+    monkeypatch.setenv("ILFA_RECOMMENDATION_AS_OF", "2026-09-30")
+
     def override():
         with session_factory() as s:
             yield s

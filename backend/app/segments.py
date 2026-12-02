@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from statistics import median
 
@@ -92,6 +92,7 @@ class Trigger:
     reason: str
     days: int  # дней от события-повода — для подстановки {давность}
     evidence: Evidence | None = None
+    sources: tuple[str, ...] = ("rules",)
 
 
 @dataclass
@@ -111,6 +112,19 @@ class Profile:
     key_service: str | None
     triggers: list[Trigger] = field(default_factory=list)
     review: Review | None = None
+    comment_trigger: Trigger | None = None
+
+    @property
+    def all_triggers(self) -> list[Trigger]:
+        comment = self.comment_trigger
+        if comment is None:
+            return self.triggers
+        if any(trigger.code == comment.code for trigger in self.triggers):
+            return [
+                replace(trigger, sources=("rules", "kev-4b")) if trigger.code == comment.code else trigger
+                for trigger in self.triggers
+            ]
+        return [*self.triggers, comment]
 
     @property
     def segment(self) -> str | None:
@@ -139,6 +153,19 @@ def _short(text: str, limit: int = 80) -> str:
 
 def _visit_dates(h: History, category: str) -> list[date]:
     return [v.visit_date for v in h.visits if any(classify(i.service) == category for i in v.items)]
+
+
+def orthodontic_cadence(history: History) -> tuple[date, int | None] | None:
+    visits = _visit_dates(history, "ortho")
+    finished = any(
+        _ORTHO_DONE.search((visit.comment or "").lower())
+        or any(_ORTHO_DONE.search(item.service.lower()) for item in visit.items)
+        for visit in history.visits
+    )
+    if len(visits) < 2 or finished:
+        return None
+    gaps = [(later - earlier).days for earlier, later in zip(visits, visits[1:]) if later > earlier]
+    return visits[-1], int(median(gaps)) if gaps else None
 
 
 def build_profile(h: History, as_of: date, vip_threshold: float, *, include_triggers: bool = True) -> Profile:
@@ -186,15 +213,11 @@ def _triggers(h: History, p: Profile, as_of: date) -> list[Trigger]:
             out.append(Trigger("implant_control", f"имплантат установлен {_fmt(installed)}, профгигиены после не было",
                                since))
 
-    ortho = _visit_dates(h, "ortho")
-    finished = any(
-        _ORTHO_DONE.search((v.comment or "").lower()) or any(_ORTHO_DONE.search(i.service.lower()) for i in v.items)
-        for v in h.visits
-    )
-    if len(ortho) >= 2 and not finished:
-        gaps = [(b - a).days for a, b in zip(ortho, ortho[1:]) if b > a]
-        typical = int(median(gaps)) if gaps else 30
-        since = (as_of - ortho[-1]).days
+    cadence = orthodontic_cadence(h)
+    if cadence is not None:
+        last_ortho, observed_interval = cadence
+        typical = observed_interval or 30
+        since = (as_of - last_ortho).days
         if since > max(45, 1.5 * typical):
             out.append(Trigger("ortho_missed", f"обычно приходил на коррекцию раз в {typical} дн., "
                                                f"с последней прошло {since} дн.", since))

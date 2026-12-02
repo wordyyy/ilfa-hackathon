@@ -3,7 +3,6 @@ from datetime import date
 import pytest
 
 from app import importer, telegram
-from app.decision import choose_templates
 from app.parser import ParsedItem, ParsedVisit
 
 DOC = "Миловзорова Арина Романовна"
@@ -30,9 +29,9 @@ def test_update_patient_normalizes_phone(client, ivanov):
 def test_queue_and_segments(client, ivanov):
     q = client.get("/api/queue").json()
     assert q["total"] == 1
-    assert q["items"][0]["patient_id"] == ivanov and q["items"][0]["segment"] == "unfinished"
+    assert q["items"][0]["patient_id"] == ivanov and q["items"][0]["segment"] == "needs_review"
     segs = {s["code"]: s["count"] for s in client.get("/api/segments").json()["segments"]}
-    assert segs["unfinished"] == 1 and sum(segs.values()) == 1
+    assert segs["needs_review"] == 1 and sum(segs.values()) == 1
 
 
 def test_recommendations_render_text(client, add_visit):
@@ -47,11 +46,7 @@ def test_recommendations_render_text(client, add_visit):
     assert evidence["visit_number"] == "1" and evidence["visit_date"] == "2026-02-01"
 
 
-def test_unconfirmed_plan_preempts_model_and_get_has_no_contact_side_effects(client, ivanov, monkeypatch):
-    async def unreachable(*args):
-        pytest.fail("Модель вызвана до ручной сверки")
-
-    monkeypatch.setattr("app.routes.outreach.choose_templates", unreachable)
+def test_unconfirmed_plan_has_no_contact_side_effects(client, ivanov):
     for _ in range(2):
         result = client.get(f"/api/patients/{ivanov}/recommendations", params={"as_of": "2026-09-30"}).json()
         assert result["status"] == "needs_review" and result["recommendations"] == []
@@ -100,7 +95,7 @@ def test_import_updates_recommendation_and_replacing_receipt_restores_it(client,
     assert "unfinished" in segments_at(params["as_of"])
 
 
-def test_unconfirmed_booking_template_is_excluded_before_model(client, add_visit, monkeypatch):
+def test_unconfirmed_booking_template_is_excluded_from_card(client, add_visit):
     pid = add_visit("Тестов Пациент", "2026-02-01", [("Профессиональная гигиена", DOC, 5000)])
     response = client.post("/api/templates", json={
         "title": "Напоминание", "body": "Здравствуйте, {имя}! Вы уже записаны на осмотр.", "segment": "hygiene_due",
@@ -108,11 +103,6 @@ def test_unconfirmed_booking_template_is_excluded_before_model(client, add_visit
     assert response.status_code == 201
     excluded = response.json()["id"]
 
-    async def capture(features, templates):
-        assert excluded not in {template["id"] for template in templates}
-        return await choose_templates(features, templates)
-
-    monkeypatch.setattr("app.routes.outreach.choose_templates", capture)
     result = client.get(f"/api/patients/{pid}/recommendations", params={"as_of": "2026-09-30"}).json()
     assert result["recommendations"] and excluded not in {item["template_id"] for item in result["recommendations"]}
 

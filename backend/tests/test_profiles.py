@@ -42,6 +42,39 @@ def _id(session, surname="Тестов"):
     return session.scalar(select(Patient.id).where(Patient.last_name == surname))
 
 
+def test_one_visit_and_hygiene_only_are_independent_reasons(session_factory):
+    with session_factory() as session:
+        import_files(session, [_xls(10, "2026-01-01", items=(HYGIENE,))])
+        patient_id = _id(session)
+        at_boundary = compute_recommendation_profile(session, patient_id, date(2026, 3, 2))
+        after_boundary = compute_recommendation_profile(session, patient_id, date(2026, 3, 3))
+
+    assert not at_boundary.triggers
+    assert [(trigger.code, trigger.evidence.visit_number) for trigger in after_boundary.triggers] == [
+        ("hygiene_only", 10), ("one_time", 10),
+    ]
+
+
+def test_orthodontic_cadence_uses_its_own_last_visit_and_respects_removal(session_factory):
+    ortho = ("Ортодонтическая коррекция", "Врач Ортодонт", 1, 2000, 2000)
+    with session_factory() as session:
+        import_files(session, [
+            _xls(10, "2026-01-01", items=(ortho,)),
+            _xls(11, "2026-01-31", items=(ortho,)),
+            _xls(12, "2026-03-01", items=(CONSULT,)),
+        ])
+        patient_id = _id(session)
+        recent = compute_recommendation_profile(session, patient_id, date(2026, 3, 20))
+        overdue = compute_recommendation_profile(session, patient_id, date(2026, 3, 22))
+        import_files(session, [_xls(13, "2026-03-23", comment="Снятие брекетов")])
+        removed = compute_recommendation_profile(session, patient_id, date(2026, 4, 25))
+
+    assert not recent.triggers
+    assert overdue.triggers[0].code == "ortho_missed"
+    assert overdue.triggers[0].evidence.visit_number == 11
+    assert "ortho_missed" not in {t.code for t in removed.triggers}
+
+
 def _get(client, patient_id, day):
     response = client.get(f"/api/patients/{patient_id}/recommendations", params={"as_of": day})
     assert response.status_code == 200
@@ -68,7 +101,7 @@ def test_get_reads_only_patient_and_recalculates_after_xls_import(client, sessio
     with session_factory() as session:
         assert import_files(session, [completed]).created == 1
     after = _get(client, patient_id, day)
-    assert after["status"] == "ready"
+    assert after["status"] == "no_outreach"
     assert "unfinished" not in {segment["code"] for segment in after["segments"]}
     assert _get(client, patient_id, "2026-04-01")["segments"][0]["code"] == "unfinished"
 
@@ -109,7 +142,7 @@ def test_same_day_service_cannot_close_recommendation(client, session_factory):
     assert [v["visit_number"] for v in review["review_evidence"]] == ["10", "11"]
     with session_factory() as session:
         import_files(session, [_xls(12, "2026-03-02", items=(HYGIENE,))])
-    assert _get(client, patient_id, "2026-05-01")["status"] == "ready"
+    assert _get(client, patient_id, "2026-05-01")["status"] == "no_outreach"
 
 
 @pytest.mark.parametrize("comment", [
@@ -141,6 +174,26 @@ def test_uncertain_comment_goes_to_review(session_factory, comment):
     assert "unfinished" not in {trigger.code for trigger in profile.triggers}
 
 
+def test_untyped_plan_shows_relevant_later_visit_for_review(session_factory):
+    temporary = ("Временная коронка", "Тестовый врач", 1, 1000, 1000)
+    final = ("Фиксация постоянной коронки", "Тестовый врач", 1, 1000, 1000)
+    with session_factory() as session:
+        import_files(session, [
+            _xls(10, "2026-03-01", items=(temporary,)),
+            _xls(11, "2026-03-02", items=(CONSULT,)),
+            _xls(12, "2026-03-03", items=(CONSULT,)),
+            _xls(13, "2026-03-04", items=(CONSULT,)),
+            _xls(14, "2026-04-01", items=(final,)),
+            _xls(15, "2026-06-01", items=(final,)),
+        ])
+        profile = compute_recommendation_profile(session, _id(session), date(2026, 5, 1))
+
+    assert profile.review is not None
+    assert profile.review.evidence.visit_number == 10
+    assert [visit.visit_number for visit in profile.review.evidence.related_visits] == [14]
+    assert "unfinished" not in {trigger.code for trigger in profile.triggers}
+
+
 def test_future_performance_is_not_confirmation(session_factory):
     with session_factory() as session:
         import_files(session, [_xls(10, "2026-03-01", comment="Обсудили план лечения. Рекомендована гигиена")])
@@ -152,6 +205,20 @@ def test_future_performance_is_not_confirmation(session_factory):
         profile = compute_recommendation_profile(session, patient_id, cutoff)
         assert profile.review.evidence.visit_number == 10
         assert profile.review.evidence.related_visits[0].visit_number == 11
+
+
+def test_hygiene_denial_after_old_receipt_requires_review(client, session_factory):
+    with session_factory() as session:
+        import_files(session, [
+            _xls(10, "2026-01-03", items=(HYGIENE,)),
+            _xls(11, "2026-06-09", comment="Гигиена выполнена. Гигиена не требуется."),
+            _xls(20, "2026-09-20", surname="Другой", items=(IMPLANT,)),
+        ])
+        patient_id = _id(session)
+    card = client.get(f"/api/patients/{patient_id}/recommendations").json()
+    assert card["status"] == "needs_review"
+    assert card["recommendations"] == []
+    assert [visit["visit_number"] for visit in card["review_evidence"]] == ["11", "10"]
 
 
 def test_implant_due_is_based_on_comment_with_position_evidence(session_factory):
@@ -223,3 +290,42 @@ def test_zero_quantity_does_not_prove_performance(session_factory):
         assert profile.review.evidence.related_visits[0].visit_number == 11
         history = load_histories(session, [patient_id])[0]
         assert history.visits[1].items[0].qty == 0
+
+
+@pytest.mark.parametrize(("service", "unfinished", "needs_review"), [
+    ("Фиксация постоянной коронки 26", False, False),
+    ("Фиксация постоянной коронки 36", True, False),
+    ("Фиксация постоянной коронки", False, True),
+    ("Фиксация постоянной коронки 26 руб.", False, True),
+    ("Фиксация постоянной коронки 26.04.2026", False, True),
+    ("Фиксация постоянной коронки 26,00", False, True),
+    ("Фиксация постоянной коронки 26 апреля", False, True),
+    ("Фиксация постоянной коронки 26, 36", False, True),
+    ("Фиксация постоянной коронки 26 / 36", False, True),
+])
+def test_completion_matches_crown_and_tooth(client, session_factory, service, unfinished, needs_review):
+    with session_factory() as session:
+        import_files(session, [
+            _xls(10, "2026-03-01", comment="Рекомендована фиксация постоянной коронки 26"),
+            _xls(11, "2026-04-10", items=((service, "Врач Ортопед", 1, 500, 500),)),
+        ])
+        patient_id = _id(session)
+    result = _get(client, patient_id, "2026-05-01")
+    assert ("unfinished" in {segment["code"] for segment in result["segments"]}) == unfinished
+    assert (result["status"] == "needs_review") == needs_review
+
+
+@pytest.mark.parametrize("service", ["Гигиенический инструктаж", "Возврат за профессиональную гигиену"])
+def test_nonprocedural_receipt_preserves_hygiene_review_and_last_performance(client, session_factory, service):
+    with session_factory() as session:
+        import_files(session, [
+            _xls(9, "2025-10-01", items=(HYGIENE,)),
+            _xls(10, "2026-04-01", comment="Рекомендована гигиена"),
+            _xls(11, "2026-05-10", items=((service, HYGIENE[1], 1, 500, 500),)),
+        ])
+        patient_id = _id(session)
+    result = _get(client, patient_id, "2026-06-01")
+    assert result["status"] == "needs_review"
+    assert [visit["visit_number"] for visit in result["review_evidence"]] == ["10", "11"]
+    hygiene = next(segment for segment in result["segments"] if segment["code"] == "hygiene_due")
+    assert hygiene["evidence"][0]["visit_number"] == "9"

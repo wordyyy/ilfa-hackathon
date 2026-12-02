@@ -21,6 +21,9 @@ services:
   decision:
     image: ghcr.io/ggml-org/llama.cpp@sha256:7749304db2a3d77d469eaebd7c7d094a54e132ad3e060955531bca4cdcba0373
     profiles: [decision]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9931/health"]
+      start_period: 30s
     command:
       - --model
       - /models/Kev-4B-Q4_K_M.gguf

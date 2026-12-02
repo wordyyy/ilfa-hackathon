@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from itertools import groupby
 from typing import Literal
 
-from .catalog import classify, is_implant_install
+from .catalog import classify, is_child_service, is_implant_install
 from .segments import (
     MIN_DAYS_SINCE_VISIT,
     SEGMENTS,
@@ -21,6 +21,7 @@ from .segments import (
     Trigger,
     VisitRec,
     VisitRef,
+    orthodontic_cadence,
 )
 
 _RECOMMENDATION = re.compile(
@@ -36,6 +37,7 @@ _CONDITIONAL = re.compile(r"\b(?:если|возможно|при необход
 _FUTURE = re.compile(r"\b(?:будет|будут|планирует\w*|предстоит|на будущее)\b")
 _APPOINTMENT = re.compile(r"\b(?:записан\w*|записал(?:ся|ась|ись)|записал[аи]?|запись|записать)\b")
 _CANCELLED = re.compile(r"\b(?:отмен\w*|отказал(?:ся|ась|ись)|отказ от)\b")
+_NOT_INDICATED = re.compile(r"\bне\s+(?:нужн\w*|требу\w*|рекоменд\w*|назнач\w*|показан\w*)\b")
 _NEGATED = re.compile(
     r"\bне\s+(?:(?:был[аои]?|будет)\s+)?(?:выполн|рекоменд|назнач|провед|провод|провел|"
     r"сдела|заверш|нужн|требу|показан|отмен)"
@@ -46,9 +48,16 @@ _COMPLETED = re.compile(
 _GENERIC_OUTCOME = re.compile(r"\b(?:рекомендация|назначение|лечение|процедура)\b")
 _UNPERFORMED_ITEM = re.compile(
     r"\b(?:этап\w*|временн\w*|консультаци\w*|подготовк\w*|отмен\w*|планир\w*|обучен\w*|"
-    r"рекомендаци\w*|набор\w*|паста\w*|щетк\w*|ершик\w*|на дому)\b"
+    r"рекомендаци\w*|набор\w*|паста\w*|щетк\w*|ершик\w*|на дому|возврат|гигиеническ\w+\s+инструктаж\w*)\b"
 )
 _TOOTH = re.compile(r"\bзуб(?:а|е)?\s*(?:№\s*)?([1-8]\.?[1-8])\b|\b([1-8]\.?[1-8])\s+зуб(?:а|е)?\b")
+_CROWN_FIXATION = r"\b(?:установ\w+|фиксац\w+)\s+(?:постоянн\w+\s+)?коронк\w*"
+_CROWN_TOOTH = re.compile(
+    rf"{_CROWN_FIXATION}\s+(?:№\s*)?([1-8][1-8])\b"
+    r"(?![.]\d|\s*[,/–—-]\s*\d|\s*(?:₽|руб\b|рубл\w*\b|шт\b|ед(?:иниц\w*)?\b|"
+    r"январ\w*|феврал\w*|март\w*|апрел\w*|ма[йяе]\b|июн\w*|июл\w*|"
+    r"август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*))"
+)
 _CLAUSE_BREAK = re.compile(r"[;\n!]+|(?<!\d)\.|\.(?!\d)")
 _DATE = re.compile(r"(?<!\d)(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})(?!\d)")
 _RELATIVE_DATE = re.compile(
@@ -73,13 +82,14 @@ class _Procedure:
 
 _HYGIENE = _Procedure("профессиональная гигиена", "hygiene", re.compile(r"гигиен|чистк\w+ зубов"))
 _IMPLANT_CONTROL = _Procedure("контроль имплантата", "diagnostics", re.compile(r"\bконтрол\w*"))
+_CROWN = _Procedure("установка коронки", "prosthetics", re.compile(_CROWN_FIXATION), tooth_specific=True)
 _PROCEDURES = (
     _HYGIENE,
     _Procedure("лечение кариеса", "therapy", re.compile(r"лечени\w+ кариес"), tooth_specific=True),
     _Procedure("лечение каналов", "therapy", re.compile(r"лечени\w+ (?:корневых )?канал|эндодонт"), tooth_specific=True),
     _Procedure("удаление зуба", "surgery", re.compile(r"удалени\w+ зуб|удалить зуб"), tooth_specific=True),
     _Procedure("установка имплантата", "implant", re.compile(r"установ\w+ (?:дентальн\w+ )?имплантат"), tooth_specific=True),
-    _Procedure("установка коронки", "prosthetics", re.compile(r"(?:установ\w+|фиксац\w+) коронк"), tooth_specific=True),
+    _CROWN,
 )
 
 
@@ -117,8 +127,11 @@ def _trigger(code: str, reason: str, evidence: Evidence, cutoff: date) -> Trigge
     return Trigger(code, reason, (cutoff - evidence.visit_date).days, evidence)
 
 
-def _tooth(text: str) -> str | None:
+def _tooth(text: str, procedure: _Procedure) -> str | None:
     teeth = {(a or b).replace(".", "") for a, b in _TOOTH.findall(text)}
+    # A detached number can denote a date, price or quantity. Only accept it after this catalogue wording.
+    if procedure == _CROWN:
+        teeth.update(_CROWN_TOOTH.findall(text))
     return teeth.pop() if len(teeth) == 1 else None
 
 
@@ -191,7 +204,7 @@ def _plans(visit: VisitRec) -> list[_Plan]:
                 review_reason = "Сверьте рекомендацию и отметку о выполнении или отмене в комментарии"
             elif _CANCELLED.search(other) and not (_named_procedure(other) or _APPOINTMENT.search(other)):
                 review_reason = "Уточните, к какой рекомендации относится отметка об отмене"
-        plans.append(_Plan(visit, procedure, _tooth(clause), due, review_reason))
+        plans.append(_Plan(visit, procedure, _tooth(clause, procedure), due, review_reason))
     if not plans and any(_PLAN.search(_normalize(i.service)) for i in visit.items):
         plans.append(_Plan(visit, review_reason="В визите указана временная конструкция. Уточните следующий этап"))
     return [plan for plan in plans if plan.procedure is not None] or plans
@@ -214,7 +227,7 @@ def _followup(visit: VisitRec, plan: _Plan) -> Literal["closed", "review"] | Non
     related = False
     for clause in _clauses(visit):
         exact = _same_procedure(clause, procedure)
-        tooth = _tooth(clause)
+        tooth = _tooth(clause, procedure)
         if plan.tooth and tooth and tooth != plan.tooth:
             continue
         same_target = exact and (not procedure.tooth_specific or plan.tooth is not None and tooth == plan.tooth)
@@ -236,7 +249,7 @@ def _followup(visit: VisitRec, plan: _Plan) -> Literal["closed", "review"] | Non
     for item in visit.items:
         service = _normalize(item.service)
         exact = _same_procedure(service, procedure)
-        tooth = _tooth(service)
+        tooth = _tooth(service, procedure)
         if plan.tooth and tooth and tooth != plan.tooth:
             continue
         same_target = exact and (not procedure.tooth_specific or plan.tooth is not None and tooth == plan.tooth)
@@ -266,6 +279,37 @@ def _reconcile(history: History, plan: _Plan) -> tuple[bool, tuple[VisitRec, ...
     return False, tuple(related_visits)
 
 
+def _review_candidates(history: History, source: VisitRec) -> tuple[VisitRec, ...]:
+    """Найти поздние визиты для ручной сверки нераспознанного назначения."""
+    comment = _normalize(source.comment or "")
+    named = {procedure for procedure in _PROCEDURES if procedure.pattern.search(comment)}
+    categories = {procedure.category for procedure in named}
+    if not categories:
+        categories = {
+            classify(_normalize(item.service)) for item in source.items
+            if _PLAN.search(_normalize(item.service))
+        } & {"prosthetics", "therapy"}
+    if len(categories) != 1:
+        return ()
+
+    candidates: list[tuple[bool, VisitRec]] = []
+    for visit in history.visits:
+        if visit.visit_date <= source.visit_date:
+            continue
+        comment = _normalize(visit.comment or "")
+        services = [_normalize(item.service) for item in visit.items if item.qty > 0]
+        exact = any(procedure.pattern.search(text) for procedure in named for text in [comment, *services])
+        same_category = any(
+            classify(service) in categories and not _UNPERFORMED_ITEM.search(service) for service in services
+        )
+        if exact or same_category:
+            candidates.append((exact, visit))
+    candidates.sort(key=lambda candidate: (
+        candidate[0], candidate[1].visit_date, candidate[1].number or 0
+    ), reverse=True)
+    return tuple(visit for _, visit in candidates[:3])
+
+
 def _recommendation(history: History, cutoff: date) -> Trigger | Review | None:
     seen = set()
     for visit in reversed(history.visits):
@@ -285,6 +329,8 @@ def _recommendation(history: History, cutoff: date) -> Trigger | Review | None:
             if related:
                 return Review("Сверьте, относится ли последующий чек к этой рекомендации", evidence)
             if plan.review_reason:
+                if plan.procedure is None:
+                    evidence = _evidence(visit, related=_review_candidates(history, visit), due_date=plan.due_date)
                 return Review(plan.review_reason, evidence)
             if plan.procedure:
                 return _trigger(
@@ -343,7 +389,23 @@ def _identity_review(history: History) -> Review | None:
     return None
 
 
+def _hygiene_review(history: History, performed: VisitRec) -> Review | None:
+    for visit in reversed(history.visits):
+        if visit.visit_date <= performed.visit_date:
+            break
+        clauses = [clause for clause in _clauses(visit) if _HYGIENE.pattern.search(clause)]
+        if any(_NOT_INDICATED.search(clause) or _CANCELLED.search(clause) for clause in clauses):
+            return Review(
+                "Поздний комментарий ставит под сомнение приглашение на гигиену. Уточните актуальность повода",
+                _evidence(visit, related=(performed,)),
+            )
+        if any(_RECOMMENDATION.search(clause) and not _CONDITIONAL.search(clause) for clause in clauses):
+            return None
+    return None
+
+
 def assess_history(history: History, profile: Profile, cutoff: date) -> None:
+    profile.triggers = []
     profile.review = _identity_review(history)
     if profile.review:
         return
@@ -362,12 +424,33 @@ def assess_history(history: History, profile: Profile, cutoff: date) -> None:
 
     triggers = [value for value in (unfinished, implant) if isinstance(value, Trigger)]
     if days < MIN_DAYS_SINCE_VISIT:
-        profile.triggers = triggers
         return
     last_evidence = _evidence(last)
+    cadence = orthodontic_cadence(history)
+    if cadence is not None:
+        last_ortho, interval = cadence
+        since_ortho = (cutoff - last_ortho).days
+        if interval is not None and since_ortho > max(45, 1.5 * interval):
+            visit = next(
+                visit for visit in reversed(history.visits)
+                if visit.visit_date == last_ortho and any(classify(item.service) == "ortho" for item in visit.items)
+            )
+            triggers.append(_trigger(
+                "ortho_missed", f"Обычный интервал между ортодонтическими визитами — {interval} дн. "
+                f"С последнего такого визита прошло {since_ortho} дн.", _evidence(visit), cutoff,
+            ))
     if profile.is_vip and days > 90:
         triggers.append(_trigger("vip_cooling", f"В топ-10% по LTV, с последнего визита прошло {days} дн.",
                                  last_evidence, cutoff))
+    if profile.is_child and days > 120:
+        visit, item = next(
+            (visit, item) for visit in reversed(history.visits) for item in visit.items
+            if is_child_service(item.service)
+        )
+        triggers.append(Trigger(
+            "kids_checkup", "В истории есть детская услуга. С последнего визита прошло больше 120 дней.",
+            days, _evidence(visit, item),
+        ))
     hygiene = next(
         ((visit, item) for visit in reversed(history.visits) for item in visit.items
          if item.qty > 0 and _HYGIENE.pattern.search(_normalize(item.service))
@@ -376,8 +459,15 @@ def assess_history(history: History, profile: Profile, cutoff: date) -> None:
     if hygiene and (cutoff - hygiene[0].visit_date).days > 180:
         triggers.append(_trigger("hygiene_due", "С последней профгигиены в истории прошло больше 180 дней",
                                  _evidence(*hygiene), cutoff))
-    if profile.visits == 1 and (days >= 180 or days >= 30 and isinstance(unfinished, Trigger)):
+    if hygiene and profile.categories <= {"hygiene", "diagnostics", "other"} and days > 60:
+        triggers.append(Trigger(
+            "hygiene_only", "В загруженной истории есть гигиена и нет услуг других лечебных направлений.",
+            days, _evidence(*hygiene),
+        ))
+    if profile.visits == 1 and (days > 60 or days >= 30 and isinstance(unfinished, Trigger)):
         triggers.append(_trigger("one_time", "Один визит в загруженной истории", last_evidence, cutoff))
     if days > 180:
         triggers.append(_trigger("lapsed", f"С последнего визита в истории прошло {days} дн.", last_evidence, cutoff))
     profile.triggers = sorted(triggers, key=lambda trigger: -SEGMENTS[trigger.code].weight)
+    if profile.review is None and hygiene and profile.segment in {"hygiene_due", "hygiene_only"}:
+        profile.review = _hygiene_review(history, hygiene[0])

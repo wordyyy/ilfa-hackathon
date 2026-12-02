@@ -14,7 +14,14 @@ from sqlalchemy.orm import Session
 
 from ..db import Patient, get_session
 from ..excel import sheet_response
-from ..profiles import as_of, compute_profiles, load_histories
+from ..profiles import (
+    as_of,
+    begin_read_snapshot,
+    compute_profiles,
+    compute_recommendation_profiles,
+    load_histories,
+    recommendation_date,
+)
 from ..rfm import RFM_BY_CODE, RFM_SEGMENTS
 from ..search import matching_ids
 from ..segments import SEGMENTS, Profile
@@ -43,12 +50,13 @@ def _tracked_links(session: Session) -> dict[str, dict]:
 def _in_segment(p: Profile, kind: str, code: str) -> bool:
     if kind == "behavior":
         return p.rfm == code
-    return any(t.code == code for t in p.triggers)  # повод может быть не главным: пациент входит в несколько сегментов
+    return any(t.code == code for t in p.all_triggers)  # пациент может входить в несколько сегментов
 
 
 def _segment(session: Session, kind: str, code: str, q: str | None = None) -> tuple[str, list[Profile]]:
     """Название сегмента и его пациенты (по убыванию выручки); неизвестный сегмент — 404."""
-    profiles = compute_profiles(session)
+    profiles = (compute_recommendation_profiles(session, recommendation_date())
+                if kind == "reason" else compute_profiles(session))
     if kind == "link":
         link = _tracked_links(session).get(code)
         if link is None:
@@ -68,24 +76,30 @@ def _segment(session: Session, kind: str, code: str, q: str | None = None) -> tu
 
 @router.get("/api/segments/catalog")
 def catalog(session: Session = Depends(get_session)):
+    begin_read_snapshot(session)
+    reason_cutoff = recommendation_date()
     by_id = compute_profiles(session)
     profiles = list(by_id.values())
+    reasons = list(compute_recommendation_profiles(session, reason_cutoff).values())
     reachable = _reachable_ids(session)
-    revenue = sum(p.ltv for p in profiles)
+    population = (len(profiles), sum(p.ltv for p in profiles))
+    reason_population = (len(reasons), sum(p.ltv for p in reasons))
 
-    def summary(group: list[Profile]) -> dict:
+    def summary(group: list[Profile], totals: tuple[int, float] = population) -> dict:
         ltv = sum(p.ltv for p in group)
-        return {"patients": len(group), "share": _share(len(group), len(profiles)),
-                "revenue_share": _share(ltv, revenue), "avg_ltv": round(ltv / len(group), 2) if group else 0,
+        return {"patients": len(group), "share": _share(len(group), totals[0]),
+                "revenue_share": _share(ltv, totals[1]), "avg_ltv": round(ltv / len(group), 2) if group else 0,
                 "reachable": sum(p.patient_id in reachable for p in group)}
 
     return {
         "as_of": as_of(session),
+        "reason_as_of": reason_cutoff,
         "patients": len(profiles),
         "behavior": [{"code": s.code, "title": s.title, "description": s.description, "action": s.action, "offer": s.offer,
                       **summary([p for p in profiles if p.rfm == s.code])} for s in RFM_SEGMENTS],
         "reasons": [{"code": s.code, "title": s.title, "description": s.description,
-                     **summary([p for p in profiles if _in_segment(p, "reason", s.code)])} for s in SEGMENTS.values()],
+                     **summary([p for p in reasons if _in_segment(p, "reason", s.code)], reason_population)}
+                    for s in SEGMENTS.values()],
         # связка: base — пришли на первую услугу (и прошло 90 дней), happened — следующий визит был на вторую
         "links": [{"code": x["code"], "title": x["title"], "base": x["base"], "happened": x["happened"], "rate": x["rate"],
                    "description": "были на первой услуге, на вторую не пришли — стоит напомнить",
@@ -105,12 +119,13 @@ def segment_patients(kind: str, code: str, q: str | None = None, limit: int = Qu
     items = []
     for x in page:
         p = patients[x.patient_id]
+        reason = code if kind == "reason" else x.segment
         items.append({
             "id": p.id, "last_name": p.last_name, "first_name": p.first_name,
             "phone": p.phone if p.marketing_consent else None,  # список для рассылки: без согласия телефон не показываем
             "consent": p.marketing_consent, "visits": x.visits, "last_visit": x.last_visit,
             "days_since_last": x.days_since_last, "ltv": round(x.ltv, 2),
-            "behavior": RFM_BY_CODE[x.rfm].title, "reason": SEGMENTS[x.segment].title if x.segment else None,
+            "behavior": RFM_BY_CODE[x.rfm].title, "reason": SEGMENTS[reason].title if reason else None,
         })
     return {"total": len(members), "items": items, "segment": {"kind": kind, "code": code, "title": title}}
 
@@ -122,8 +137,10 @@ def export_segment(kind: str, code: str, q: str | None = None, session: Session 
     rows = []
     for x in members:
         p = patients[x.patient_id]
+        reason = code if kind == "reason" else x.segment
+        trigger = next((t for t in x.all_triggers if t.code == reason), None)
         rows.append([f"{p.last_name} {p.first_name}", (p.phone or None) if p.marketing_consent else None,
                      "да" if p.marketing_consent else "нет", RFM_BY_CODE[x.rfm].title,
-                     SEGMENTS[x.segment].title if x.segment else None, x.triggers[0].reason if x.triggers else None,
+                     SEGMENTS[reason].title if reason else None, trigger.reason if trigger else None,
                      round(x.ltv), x.visits, x.last_visit, x.days_since_last])
     return sheet_response("Сегмент", EXPORT_COLUMNS, rows, f"ilfa-segment-{code}.xlsx")

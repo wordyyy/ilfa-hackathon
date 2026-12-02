@@ -21,6 +21,7 @@ FEATURES = {
     "segments": ["hygiene_due", "lapsed", "PRIVATE_SEGMENT"],
     "categories": ["hygiene", "PRIVATE_SERVICE"],
     "days_since_last": 230,
+    "days_by_reason": {"hygiene_due": 410, "lapsed": 230, "PRIVATE_SEGMENT": 100},
     "reasons": {"hygiene_due": "PRIVATE_REASON_HYGIENE", "lapsed": "PRIVATE_REASON_LAPSED"},
 }
 TEMPLATES = [
@@ -55,8 +56,10 @@ def test_model_sees_five_eligible_options_and_only_allowlisted_state(mock_model)
         assert request.method == "POST"
         assert str(request.url) == "http://decision:9931/v1/systemone"
         payload = json.loads(request.content)
-        assert payload["state"] == {"segments": ["hygiene_due", "lapsed"], "categories": ["hygiene"],
-                                    "days_since_last": 230}
+        assert payload["state"] == {
+            "segments": ["hygiene_due", "lapsed"], "categories": ["hygiene"], "days_since_last": 230,
+            "days_by_reason": {"hygiene_due": 410, "lapsed": 230},
+        }
         assert set(payload["questions"]) == {"template"}
         question = payload["questions"]["template"]
         assert question["type"] == "choice"
