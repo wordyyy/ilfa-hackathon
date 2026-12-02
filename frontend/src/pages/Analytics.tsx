@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, Repeat, TrendingUp, Undo2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardHeader, ErrorBox, PageHeader, Skeleton, Stat } from '../components/ui'
 import { api, type Analytics as Data } from '../lib/api'
@@ -128,7 +129,8 @@ function Rfm({ data }: { data: Data }) {
         {data.rfm.map((s) => (
           <tr key={s.code} className="border-b border-stone-100 align-top last:border-0">
             <td className="px-5 py-2.5">
-              <div className="font-medium text-stone-900">{s.title}</div>
+              <Link to={`/segments?code=${s.code}`} className="font-medium text-stone-900 hover:text-brand-700 focus-visible:underline"
+                title="Пациенты сегмента">{s.title}</Link>
               <div className="text-xs text-stone-500">{s.description}</div>
               <div className="mt-0.5 text-xs text-brand-700">→ {s.action}</div>
             </td>

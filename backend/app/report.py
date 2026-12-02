@@ -210,8 +210,10 @@ def build_report(session: Session, out: Path) -> dict:
         f"| Приходят повторно | {_p(an['kpi']['repeat_share'])} |",
         f"| Вернулись за 90 дней после первого визита | {_p(an['kpi']['returned_90'])} |",
         f"| Второй визит (медиана) | {an['kpi']['median_days_to_second'] if an['kpi']['median_days_to_second'] is not None else '—'} дн. |", "",
-        "| RFM-сегмент | Пациентов | Доля выручки | Средний LTV | Что делать |", "|---|---:|---:|---:|---|",
-        *[f"| {r['title']} | {r['patients']} | {_p(r['revenue_share'])} | {rub(r['avg_ltv'])} | {r['action']} |" for r in rfm], "",
+        "| RFM-сегмент | Пациентов | Доля выручки | Средний LTV | Что делать | Что предлагать |",
+        "|---|---:|---:|---:|---|---|",
+        *[f"| {r['title']} | {r['patients']} | {_p(r['revenue_share'])} | {rub(r['avg_ltv'])} | {r['action']} | {r['offer']} |"
+          for r in rfm], "",
         "| Входная услуга | Пациентов | Вернулись за 90 дней | Средний LTV |", "|---|---:|---:|---:|",
         *[f"| {e['title']} | {e['patients']} | {_p(e['returned'])} | {rub(e['avg_ltv'])} |"
           for e in an["entry"] if e["judged"] >= 10], "",

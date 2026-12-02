@@ -5,6 +5,9 @@ from io import BytesIO
 import pytest
 from openpyxl import load_workbook
 
+from app.profiles import compute_profiles
+from app.recommender import features_of
+
 DOC = "Миловзорова Арина Романовна"
 
 
@@ -86,3 +89,12 @@ def test_export_for_mailing(client, base):
     assert casual[1][:3] == ("Разовый Роман", None, "нет")  # без согласия телефон в файл не попадает
     cell = load_workbook(BytesIO(client.get("/api/segments/behavior/new/export").content)).active["A2"]
     assert cell.value == "=Новая Нина" and cell.data_type == "s"  # имя с «=» не становится формулой
+
+
+def test_model_gets_behavior_segment(session_factory, base):
+    """Контракт модели подбора шаблонов: тот же сегмент, что на странице, приходит признаком `rfm`."""
+    with session_factory() as session:
+        profiles = compute_profiles(session)
+    assert features_of(profiles[base["lost"]])["rfm"] == "lost"
+    assert features_of(profiles[base["loyal"]])["rfm"] == "loyal"
+    assert features_of(profiles[base["casual"]])["segments"][0] == "unfinished"

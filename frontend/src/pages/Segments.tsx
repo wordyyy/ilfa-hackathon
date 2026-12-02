@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Download, Gift, HeartHandshake, Lightbulb, Search } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, Button, Card, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
 import { api, type SegmentKind, type SegmentSummary } from '../lib/api'
@@ -26,13 +26,17 @@ export default function Segments() {
   const scrollNext = useRef(false)
 
   const choose = (k: SegmentKind, code: string) => {
+    if (k === kind && code === params.code) {  // сегмент уже выбран — просто подводим к списку
+      panel.current?.scrollIntoView({ block: 'start' })
+      return
+    }
     scrollNext.current = true
     setParams({ kind: k, code, q: '' })
   }
   useEffect(() => {  // список лежит под карточками сегментов — после выбора подводим к нему
     if (!scrollNext.current) return
     scrollNext.current = false
-    panel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    panel.current?.scrollIntoView({ block: 'start' })
   }, [kind, params.code])
 
   if (catalog.error) return <ErrorBox error={catalog.error} />
@@ -61,7 +65,8 @@ export default function Segments() {
         </div>
       </Group>
 
-      <div ref={panel} className="scroll-mt-20 md:scroll-mt-6">
+      {/* высота держится, пока список грузится: иначе странице некуда прокрутиться к нему */}
+      <div ref={panel} className={clsx('scroll-mt-20 md:scroll-mt-6', selected && 'min-h-[calc(100vh-3rem)]')}>
         {selected
           ? <Members key={`${kind}:${selected.code}`} kind={kind} s={selected} q={params.q} page={params.page} setParams={setParams} />
           : (
@@ -74,7 +79,7 @@ export default function Segments() {
   )
 }
 
-function Group({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+function Group({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section className="mb-6">
       <h2 className="text-[15px] font-semibold text-stone-900">{title}</h2>
