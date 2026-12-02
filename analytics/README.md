@@ -18,6 +18,7 @@ uv run python -m app.cli export-features --cutoff 2026-04-01 --horizon 60 --out 
 | `patient_id`, `cutoff` | Пациент и дата среза |
 | `sex`, `is_child`, `is_vip` | Пол по карточкам до среза (`M`/`F`/пусто), ребёнок по детским услугам, топ-10 % по LTV на дату среза |
 | `visits`, `paid_visits`, `ltv`, `days_since_last` | Визиты (всего и оплаченные), выручка, дней с последнего визита |
+| `rfm` | Сегмент по поведению на дату среза: `loyal`, `growing`, `new`, `cooling`, `episodic`, `lost`, `casual` (правила в `backend/app/rfm.py`, те же, что на странице «Сегменты») |
 | `segment`, `segments` | Главный повод связаться и все поводы через `;` (как в очереди CRM) |
 | `cat_*` | Были ли услуги направления: гигиена, ортодонтия, имплантация… |
 | `returned_<N>d` | **Метка:** был ли любой визит в течение N дней после среза |
@@ -40,6 +41,7 @@ def recommend(features: dict, templates: list[dict], top: int = 3) -> list[Recom
 {
   "patient_id": 56, "sex": "M", "is_child": false, "is_vip": true,
   "visits": 23, "ltv": 319250.0, "days_since_last": 111,
+  "rfm": "cooling",
   "categories": ["diagnostics", "ortho", "therapy"],
   "segments": ["unfinished", "vip_cooling", "hygiene_due"],
   "reasons": {"unfinished": "в последний визит 11.06.2026: «…»", "vip_cooling": "…", "hygiene_due": "…"}
@@ -47,6 +49,7 @@ def recommend(features: dict, templates: list[dict], top: int = 3) -> list[Recom
 ```
 
 `segments` — поводы связаться, отсортированы по важности (правила в `backend/app/segments.py`).
+`rfm` — сегмент по поведению (давность × частота визитов): по нему видно, кому уместна скидка («Потерянные», «Случайные»), а кому нет («Лояльные»).
 
 **Вход `templates`** — активные шаблоны: `{"id", "segment", "audience", "title", "body", "active", "code"}`. Аудитории: `any`, `adult`, `child`, `female`, `male`, `vip`.
 

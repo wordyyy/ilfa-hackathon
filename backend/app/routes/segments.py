@@ -1,0 +1,112 @@
+"""Сегменты пациентов в одном месте: по поведению (давность × частота) и по поводу для связи.
+
+Каталог показывает долю каждого сегмента, список — пациентов сегмента для рассылки или обзвона.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..db import Patient, get_session
+from ..excel import sheet_response
+from ..profiles import as_of, compute_profiles
+from ..rfm import RFM_BY_CODE, RFM_SEGMENTS
+from ..search import matching_ids
+from ..segments import SEGMENTS, Profile
+
+router = APIRouter()
+Kind = Literal["behavior", "reason"]
+EXPORT_COLUMNS = [("Пациент", 26), ("Телефон", 16), ("Согласие на сообщения", 12), ("Сегмент", 20), ("Повод для связи", 32),
+                  ("Причина", 70), ("LTV, ₽", 12), ("Визитов", 9), ("Последний визит", 14), ("Дней без визита", 15)]
+
+
+def _share(part: float, whole: float) -> float | None:
+    return round(part / whole, 4) if whole else None
+
+
+def _reachable_ids(session: Session) -> set[int]:
+    """Кому можно написать: есть телефон и согласие на сообщения."""
+    return set(session.scalars(select(Patient.id).where(Patient.phone.is_not(None), Patient.marketing_consent.is_(True))))
+
+
+def _title(kind: str, code: str) -> str:
+    known = RFM_BY_CODE if kind == "behavior" else SEGMENTS if kind == "reason" else {}
+    if code not in known:
+        raise HTTPException(404, "Сегмент не найден")
+    return known[code].title
+
+
+def _in_segment(p: Profile, kind: str, code: str) -> bool:
+    if kind == "behavior":
+        return p.rfm == code
+    return any(t.code == code for t in p.triggers)  # повод может быть не главным: пациент входит в несколько сегментов
+
+
+def _members(session: Session, kind: str, code: str, q: str | None = None) -> list[Profile]:
+    items = [p for p in compute_profiles(session).values() if _in_segment(p, kind, code)]
+    if q and q.strip():
+        found = set(matching_ids(session, q))
+        items = [p for p in items if p.patient_id in found]
+    items.sort(key=lambda p: (-p.ltv, p.patient_id))
+    return items
+
+
+@router.get("/api/segments/catalog")
+def catalog(session: Session = Depends(get_session)):
+    profiles = list(compute_profiles(session).values())
+    reachable = _reachable_ids(session)
+    revenue = sum(p.ltv for p in profiles)
+
+    def summary(group: list[Profile]) -> dict:
+        ltv = sum(p.ltv for p in group)
+        return {"patients": len(group), "share": _share(len(group), len(profiles)),
+                "revenue_share": _share(ltv, revenue), "avg_ltv": round(ltv / len(group), 2) if group else 0,
+                "reachable": sum(p.patient_id in reachable for p in group)}
+
+    return {
+        "as_of": as_of(session),
+        "patients": len(profiles),
+        "behavior": [{"code": s.code, "title": s.title, "description": s.description, "action": s.action, "offer": s.offer,
+                      **summary([p for p in profiles if p.rfm == s.code])} for s in RFM_SEGMENTS],
+        "reasons": [{"code": s.code, "title": s.title, "description": s.description,
+                     **summary([p for p in profiles if _in_segment(p, "reason", s.code)])} for s in SEGMENTS.values()],
+    }
+
+
+@router.get("/api/segments/{kind}/{code}/patients")
+def segment_patients(kind: str, code: str, q: str | None = None, limit: int = Query(25, ge=1, le=200),
+                     offset: int = Query(0, ge=0), session: Session = Depends(get_session)):
+    title = _title(kind, code)
+    members = _members(session, kind, code, q)
+    page = members[offset:offset + limit]
+    patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_([x.patient_id for x in page])))}
+    items = []
+    for x in page:
+        p = patients[x.patient_id]
+        items.append({
+            "id": p.id, "last_name": p.last_name, "first_name": p.first_name,
+            "phone": p.phone if p.marketing_consent else None,  # список для рассылки: без согласия телефон не показываем
+            "consent": p.marketing_consent, "visits": x.visits, "last_visit": x.last_visit,
+            "days_since_last": x.days_since_last, "ltv": round(x.ltv, 2),
+            "behavior": RFM_BY_CODE[x.rfm].title, "reason": SEGMENTS[x.segment].title if x.segment else None,
+        })
+    return {"total": len(members), "items": items, "segment": {"kind": kind, "code": code, "title": title}}
+
+
+@router.get("/api/segments/{kind}/{code}/export")
+def export_segment(kind: str, code: str, q: str | None = None, session: Session = Depends(get_session)):
+    _title(kind, code)
+    members = _members(session, kind, code, q)
+    patients = {p.id: p for p in session.scalars(select(Patient))}
+    rows = []
+    for x in members:
+        p = patients[x.patient_id]
+        rows.append([f"{p.last_name} {p.first_name}", (p.phone or None) if p.marketing_consent else None,
+                     "да" if p.marketing_consent else "нет", RFM_BY_CODE[x.rfm].title,
+                     SEGMENTS[x.segment].title if x.segment else None, x.triggers[0].reason if x.triggers else None,
+                     round(x.ltv), x.visits, x.last_visit, x.days_since_last])
+    return sheet_response("Сегмент", EXPORT_COLUMNS, rows, f"ilfa-segment-{code}.xlsx")

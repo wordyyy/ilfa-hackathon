@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .auth import current_user, require_admin
 from .db import get_session, init_db
 from .importer import import_files, iter_cards
-from .routes import analytics, economics, outreach, patients, queue, staff, stats, tasks, templates, today
+from .routes import analytics, economics, outreach, patients, queue, segments, staff, stats, tasks, templates, today
 from .routes import auth as auth_routes
 
 
@@ -23,7 +23,7 @@ app = FastAPI(title="Ильфа CRM", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth_routes.router)
-for module in (analytics, patients, stats, queue, templates, outreach, tasks, economics, today, staff):
+for module in (analytics, patients, stats, queue, segments, templates, outreach, tasks, economics, today, staff):
     app.include_router(module.router, dependencies=[Depends(current_user)])
 
 

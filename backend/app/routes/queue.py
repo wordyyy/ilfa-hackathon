@@ -1,15 +1,13 @@
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from io import BytesIO
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from openpyxl import Workbook
-from openpyxl.styles import Font
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..clock import clinic_today
 from ..db import Communication, Patient, Task, get_session
+from ..excel import sheet_response
 from ..profiles import as_of, compute_profiles
 from ..search import matching_ids
 from ..segments import SEGMENTS, Profile
@@ -130,28 +128,12 @@ def export_queue(segment: str | None = None, q: str | None = None, ready: bool =
                  session: Session = Depends(get_session)):
     items = _sorted_queue(session, segment, q, ready)
     patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_([x.patient_id for x in items])))}
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Очередь"
-    ws.append([name for name, _ in EXPORT_COLUMNS])
-    for cell in ws[1]:
-        cell.font = Font(bold=True)
+    rows = []
     for x in items:
         p = patients[x.patient_id]
-        ws.append([f"{p.last_name} {p.first_name}", (p.phone or "") if p.marketing_consent else "",
-                   "да" if p.marketing_consent else "нет",
-                   SEGMENTS[x.segment].title, x.triggers[0].reason,
-                   ", ".join(SEGMENTS[t.code].title for t in x.triggers[1:]),
-                   round(x.ltv), x.visits, x.days_since_last, round(x.priority, 1)])
-    for row in ws.iter_rows(min_row=2):
-        for cell in row:  # имя или комментарий из выгрузки, начинающиеся с «=», не должны стать формулой
-            if isinstance(cell.value, str) and cell.value.startswith("="):
-                cell.data_type = "s"
-    for i, (_, width) in enumerate(EXPORT_COLUMNS):
-        ws.column_dimensions[chr(ord("A") + i)].width = width
-    ws.freeze_panes = "A2"
-    buf = BytesIO()
-    wb.save(buf)
-    return Response(buf.getvalue(),
-                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="ilfa-queue-{segment or "all"}.xlsx"'})
+        rows.append([f"{p.last_name} {p.first_name}", (p.phone or "") if p.marketing_consent else "",
+                     "да" if p.marketing_consent else "нет",
+                     SEGMENTS[x.segment].title, x.triggers[0].reason,
+                     ", ".join(SEGMENTS[t.code].title for t in x.triggers[1:]),
+                     round(x.ltv), x.visits, x.days_since_last, round(x.priority, 1)])
+    return sheet_response("Очередь", EXPORT_COLUMNS, rows, f"ilfa-queue-{segment or 'all'}.xlsx")

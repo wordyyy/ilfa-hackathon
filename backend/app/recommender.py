@@ -28,6 +28,7 @@ def features_of(p: Profile) -> dict:
     return {
         "patient_id": p.patient_id, "sex": p.sex, "is_child": p.is_child, "is_vip": p.is_vip,
         "visits": p.visits, "ltv": p.ltv, "days_since_last": p.days_since_last,
+        "rfm": p.rfm,  # сегмент по поведению: loyal, growing, new, cooling, episodic, lost, casual
         "categories": sorted(p.categories),
         "segments": [t.code for t in p.triggers],
         "reasons": {t.code: t.reason for t in p.triggers},

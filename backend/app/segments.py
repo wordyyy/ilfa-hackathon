@@ -9,6 +9,7 @@ from datetime import date
 from statistics import median
 
 from .catalog import classify, is_child_service, is_implant_install
+from .rfm import rfm_code
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,11 @@ class Profile:
     @property
     def segment(self) -> str | None:
         return self.triggers[0].code if self.triggers else None
+
+    @property
+    def rfm(self) -> str:
+        """Сегмент по поведению (давность × частота) — см. rfm.py."""
+        return rfm_code(self.days_since_last, self.visits)
 
     @property
     def priority(self) -> float:

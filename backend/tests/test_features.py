@@ -17,6 +17,7 @@ def test_dataset_has_no_future_leak(session_factory, add_visit):
         rows = {r["patient_id"]: r for r in build_dataset(s, cutoff=date(2026, 2, 1), horizon=30)}
     assert set(rows) == {a, b}
     assert rows[a]["visits"] == 1 and rows[a]["ltv"] == 5000 and rows[a]["days_since_last"] == 22  # только прошлое
+    assert rows[a]["rfm"] == "new"  # сегмент по поведению считается на дату среза
     assert rows[a]["returned_30d"] == 1 and rows[a]["days_to_next_visit"] == 28
     assert rows[b]["returned_30d"] == 0 and rows[b]["days_to_next_visit"] == "" and rows[b]["cat_hygiene"] == 1
 

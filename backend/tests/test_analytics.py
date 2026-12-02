@@ -49,15 +49,16 @@ def test_cohorts(report):
 
 def test_rfm(report):
     by_code = {r["code"]: r for r in report["rfm"]}
-    assert by_code["lost"]["patients"] == 3 and by_code["sleeping"]["patients"] == 1 and by_code["new"]["patients"] == 1
-    assert by_code["lost"]["revenue"] == 25000 and by_code["sleeping"]["avg_ltv"] == 20000
+    assert by_code["casual"]["patients"] == 2 and by_code["episodic"]["patients"] == 2 and by_code["new"]["patients"] == 1
+    assert by_code["casual"]["revenue"] == 10000 and by_code["episodic"]["avg_ltv"] == 17500
+    assert by_code["lost"]["patients"] == 0 and "скидк" in by_code["loyal"]["offer"]
     assert sum(r["patients"] for r in report["rfm"]) == 5
     assert by_code["loyal"]["share"] == 0 and by_code["loyal"]["avg_ltv"] == 0
 
 
 @pytest.mark.parametrize("days, visits, code", [
-    (10, 7, "loyal"), (90, 3, "growing"), (30, 1, "new"), (91, 5, "cooling"), (180, 1, "sleeping"),
-    (181, 5, "at_risk"), (400, 2, "lost"),
+    (10, 7, "loyal"), (90, 3, "growing"), (30, 1, "new"), (91, 5, "cooling"), (180, 1, "casual"),
+    (181, 5, "lost"), (400, 2, "episodic"), (120, 3, "episodic"), (400, 1, "casual"), (91, 1, "casual"),
 ])
 def test_rfm_thresholds(days, visits, code):
     assert rfm_code(days, visits) == code

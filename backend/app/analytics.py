@@ -6,36 +6,17 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
 from datetime import date, timedelta
 from statistics import median
 
 from .catalog import CATEGORY_TITLES, classify
 from .economics import month_closed
+from .rfm import RFM_SEGMENTS, rfm_code
 from .segments import History, VisitRec
 
 RETURN_WINDOW = 90  # дней: «вернулся» — второй визит в течение этого срока после первого
 COHORT_MONTHS = 6
 WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-
-
-@dataclass(frozen=True)
-class RfmSegment:
-    code: str
-    title: str
-    description: str
-    action: str
-
-
-RFM_SEGMENTS = [
-    RfmSegment("loyal", "Лояльные", "были недавно и приходят часто", "держать: гигиена по графику, без скидок"),
-    RfmSegment("growing", "Растущие", "были недавно, 2–4 визита", "закрепить привычку: напомнить о следующем этапе"),
-    RfmSegment("new", "Новые", "один визит за последние 3 месяца", "добиться второго визита в первые 3 месяца"),
-    RfmSegment("cooling", "Ценные остывают", "приходили часто, но не были 3–6 месяцев", "позвонить лично"),
-    RfmSegment("sleeping", "Засыпают", "1–4 визита, не были 3–6 месяцев", "мягкое напоминание по поводу"),
-    RfmSegment("at_risk", "Были постоянными", "5+ визитов, но не были больше полугода", "персональное предложение от врача"),
-    RfmSegment("lost", "Потерянные", "1–4 визита, не были больше полугода", "одна волна реактивации, потом не беспокоить"),
-]
 
 
 def _paid(v: VisitRec) -> float:
@@ -45,16 +26,6 @@ def _paid(v: VisitRec) -> float:
 def _month_key(d: date, plus: int = 0) -> str:
     total = d.year * 12 + d.month - 1 + plus
     return f"{total // 12}-{total % 12 + 1:02d}"
-
-
-def rfm_code(days_since_last: int, visits: int) -> str:
-    r = 3 if days_since_last <= 90 else 2 if days_since_last <= 180 else 1
-    f = 3 if visits >= 5 else 2 if visits >= 2 else 1
-    if r == 3:
-        return {3: "loyal", 2: "growing", 1: "new"}[f]
-    if r == 2:
-        return "cooling" if f == 3 else "sleeping"
-    return "at_risk" if f == 3 else "lost"
 
 
 def entry_category(v: VisitRec) -> str:
@@ -110,7 +81,7 @@ def build_analytics(histories: list[History], as_of: date) -> dict:
     for h in hs:
         code = rfm_code((as_of - h.visits[-1].visit_date).days, len(h.visits))
         rfm_patients[code].append(sum(_paid(v) for v in h.visits))
-    rfm = [{"code": s.code, "title": s.title, "description": s.description, "action": s.action,
+    rfm = [{"code": s.code, "title": s.title, "description": s.description, "action": s.action, "offer": s.offer,
             "patients": len(rfm_patients[s.code]), "share": _share(len(rfm_patients[s.code]), len(hs)),
             "revenue": round(sum(rfm_patients[s.code]), 2), "revenue_share": _share(sum(rfm_patients[s.code]), revenue),
             "avg_ltv": round(sum(rfm_patients[s.code]) / len(rfm_patients[s.code]), 2) if rfm_patients[s.code] else 0}

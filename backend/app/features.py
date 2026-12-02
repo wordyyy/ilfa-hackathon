@@ -52,7 +52,7 @@ def build_dataset(session: Session, cutoff: date | None = None, horizon: int = 9
             "sex": next((v.sex for v in past.visits if v.sex), ""),
             "is_child": int(p.is_child), "is_vip": int(p.is_vip), "visits": p.visits, "paid_visits": p.paid_visits,
             "ltv": round(p.ltv, 2), "days_since_last": p.days_since_last,
-            "segment": p.segment or "", "segments": ";".join(t.code for t in p.triggers),
+            "rfm": p.rfm, "segment": p.segment or "", "segments": ";".join(t.code for t in p.triggers),
         }
         row.update({f"cat_{c}": int(c in p.categories) for c in CATEGORIES})
         row[f"returned_{horizon}d"] = int(bool(future))
