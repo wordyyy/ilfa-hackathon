@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+if [ "${SSH_ORIGINAL_COMMAND-}" != request-deploy ]; then
+    printf '%s\n' 'This key can only request an Ilfa deployment.' >&2
+    exit 64
+fi
+
+umask 077
+exec /usr/bin/touch /var/lib/ilfa-deploy-trigger/events/requested

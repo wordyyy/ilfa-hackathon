@@ -1,0 +1,33 @@
+name: Запрос на развёртывание Ильфы
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  request-deploy:
+    name: Передать запрос на VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Запросить обновление из main
+        shell: bash
+        env:
+          ILFA_DEPLOY_TRIGGER_KEY: ${{ secrets.ILFA_DEPLOY_TRIGGER_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ILFA_DEPLOY_TRIGGER_KEY:?Missing ILFA_DEPLOY_TRIGGER_KEY secret}"
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/ilfa-deploy.XXXXXXXX")
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$ILFA_DEPLOY_TRIGGER_KEY" > "$ssh_dir/key"
+          unset ILFA_DEPLOY_TRIGGER_KEY
+          printf '%s\n' '162.35.245.133 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICF/xDdjQHMIQekpYlY5G23xCdUcOxH51oOkzR6r5sFV' > "$ssh_dir/known_hosts"
+          ssh -F /dev/null -nT -i "$ssh_dir/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o ConnectTimeout=10 -o ConnectionAttempts=3 \
+            ilfa-deploy-trigger@162.35.245.133 request-deploy

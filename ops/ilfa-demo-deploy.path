@@ -1,0 +1,9 @@
+[Unit]
+Description=Start Ilfa demo deployment on a GitHub push
+
+[Path]
+PathExists=/var/lib/ilfa-deploy-trigger/events/requested
+Unit=ilfa-demo-deploy.service
+
+[Install]
+WantedBy=multi-user.target

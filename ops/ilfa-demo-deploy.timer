@@ -1,9 +1,9 @@
 [Unit]
-Description=Check GitHub main for Ilfa demo releases
+Description=Fallback check for Ilfa demo releases
 
 [Timer]
-OnBootSec=2min
-OnUnitInactiveSec=5min
+OnActiveSec=30min
+OnUnitInactiveSec=30min
 AccuracySec=30s
 
 [Install]
