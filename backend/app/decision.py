@@ -18,7 +18,7 @@ from .recommender import AUDIENCES, Recommendation, recommend
 from .segments import SEGMENTS
 
 DECISION_URL = "http://decision:9931/v1/systemone"
-DECISION_TIMEOUT = 5.0
+DECISION_TIMEOUT = 40.0
 _REVIEW = "review"
 _SLOT = Lock()
 _LOG = logging.getLogger("uvicorn.error.ilfa.decision")
