@@ -3,7 +3,6 @@ import { ArrowRight } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { cardUrl } from '../../lib/rowLink'
-import { buttonClass } from '../../lib/ui'
 
 /** Фильтры очереди, из которой пришли в карточку (`?from=/queue?seg=…`), или null, если пришли не из очереди. */
 function queueFilters(from: string | null) {
@@ -24,15 +23,15 @@ export function NextPatient({ patientId, variant = 'link' }: { patientId: number
   })
   if (!filters || !next.data) return null
   if (next.data.patient_id === null) {
-    return <span className="text-[13px] text-stone-500">Это последний пациент в списке</span>
+    return <span className="text-sm text-stone-400">Это последний пациент в списке</span>
   }
   const to = cardUrl(next.data.patient_id, from!)
   return variant === 'button' ? (
-    <Link to={to} className={buttonClass('secondary', 'md', 'w-full')}>
+    <Link to={to} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
       Следующий пациент <ArrowRight className="size-4" />
     </Link>
   ) : (
-    <Link to={to} className={buttonClass('secondary', 'sm')}>
+    <Link to={to} className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-900">
       Следующий пациент <ArrowRight className="size-4" />
     </Link>
   )

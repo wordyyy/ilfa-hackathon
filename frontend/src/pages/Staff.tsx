@@ -83,7 +83,7 @@ function StaffRow({ u, self }: { u: StaffUser; self: boolean }) {
   return (
     <tr className="border-b border-stone-100 align-top last:border-0">
       <td className="px-5 py-3">
-        <div className="font-medium text-stone-900">{u.name}{self && <span className="font-normal text-stone-500"> · это вы</span>}</div>
+        <div className="font-medium text-stone-900">{u.name}{self && <span className="font-normal text-stone-400"> · это вы</span>}</div>
         <div className="text-xs text-stone-500">{u.login}</div>
       </td>
       <td className="px-5 py-3 text-stone-700">{u.role_title}</td>
@@ -91,9 +91,9 @@ function StaffRow({ u, self }: { u: StaffUser; self: boolean }) {
       <td className="px-5 py-3">
         {password === null ? (
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setPassword('')}>Сменить пароль</Button>
+            <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setPassword('')}>Сменить пароль</Button>
             {!self && (
-              <Button variant="secondary" size="sm" disabled={update.isPending} onClick={toggleActive}>
+              <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={update.isPending} onClick={toggleActive}>
                 {u.active ? 'Отключить' : 'Включить'}
               </Button>
             )}
@@ -102,8 +102,8 @@ function StaffRow({ u, self }: { u: StaffUser; self: boolean }) {
           <form className="flex flex-wrap justify-end gap-2" onSubmit={(e) => { e.preventDefault(); update.mutate({ password }) }}>
             <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Новый пароль, от 8 символов"
               aria-label={`Новый пароль для ${u.name}`} autoComplete="new-password" className={`${inputClass} max-w-56 py-1.5 text-xs`} />
-            <Button type="submit" size="sm" disabled={password.length < 8 || update.isPending}>Сохранить</Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setPassword(null)}>Отмена</Button>
+            <Button type="submit" className="px-3 py-1.5 text-xs" disabled={password.length < 8 || update.isPending}>Сохранить</Button>
+            <Button type="button" variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setPassword(null)}>Отмена</Button>
           </form>
         )}
         {update.error && <p className="mt-1 text-right text-xs text-rose-600">{update.error.message}</p>}

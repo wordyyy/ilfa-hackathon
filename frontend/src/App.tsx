@@ -13,7 +13,6 @@ import Login from './pages/Login'
 import PatientCard from './pages/PatientCard'
 import Patients from './pages/Patients'
 import Queue from './pages/Queue'
-import Results from './pages/Results'
 import Segments from './pages/Segments'
 import Staff from './pages/Staff'
 import Tasks from './pages/Tasks'
@@ -68,7 +67,7 @@ function NotFound() {
 
 function AuthGate() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
-  if (me.isPending) return <div className="grid min-h-screen place-items-center text-sm text-stone-500">Загрузка…</div>
+  if (me.isPending) return <div className="grid min-h-screen place-items-center text-sm text-stone-400">Загрузка…</div>
   if (me.error instanceof AuthError) return <Login />
   if (me.error || !me.data) return <div className="p-10"><ErrorBox error={me.error} /></div>
   return (
@@ -88,7 +87,6 @@ function AuthGate() {
             <Route path="patients/:id" element={<PatientCard />} />
             <Route path="templates" element={<Templates />} />
             <Route path="journal" element={<Journal />} />
-            <Route path="results" element={<Results />} />
             <Route path="economics" element={chart(<Economics />)} />
             {me.data.role === 'admin' && <Route path="import" element={<Import />} />}
             {me.data.role === 'admin' && <Route path="staff" element={<Staff />} />}

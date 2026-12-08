@@ -52,127 +52,17 @@
   --color-brand-900: #3a2e24;
   --color-cream: #f9eee3;
   --color-graphite: #3a3a3a;
-
-  /* Уровни интерфейса — различимы по тону: навигация, рабочая область, данные, контекстная панель */
-  --color-shell: #2b2926;     /* навигация: тёплый графит знака */
-  --color-canvas: #f4efe8;    /* рабочая область */
-  --color-context: #efe8de;   /* контекстная панель: повод, касание, действие рядом с данными */
-  --color-row-selected: #f6ead9; /* выбранная (последняя открытая) строка */
-
-  /* Смысловые цвета — одинаковы в очереди, карточке, задачах и отчётах. Всегда вместе с текстом */
-  --color-overdue: #b42318;   /* срочность: просрочено */
-  --color-ok: #0f6b45;        /* можно писать, записался */
-
-  /* Типы поводов для возврата — стоматологическая суть очереди. Контраст с белым и холстом ≥ 4,7:1 */
-  --color-reason-treatment: #9b3c4a;  /* лечение: начато и не закончено */
-  --color-reason-control: #2d6189;    /* контроль после лечения: имплантация, ортодонтия */
-  --color-reason-prevention: #2c7466; /* профилактика: гигиена, детский профосмотр */
-  --color-reason-retention: #5d6470;  /* удержание: давно не был, пришёл один раз, ценный пациент */
-  --color-reason-review: #8f540a;     /* требуется сверка истории */
-
-  /* Геометрия CRM — прямые углы 90°. Все скругления Tailwind (rounded-sm … rounded-4xl) равны нулю,
-     поэтому ни кнопка, ни поле, ни меню, ни уведомление не получат радиус даже из сторонней разметки */
-  --radius-control: 0;
-  --radius-xs: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-2xl: 0;
-  --radius-3xl: 0;
-  --radius-4xl: 0;
-
-  /* Тень — только у слоя над страницей (меню, уведомление, выпадающий список): смещение и мягкое размытие */
-  --shadow-layer: 0 12px 32px -8px rgb(28 25 23 / 0.22), 0 2px 6px rgb(28 25 23 / 0.08);
-
-  /* Движение: короткое, с замедлением в конце — состояние меняется сразу, без хореографии */
-  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-layer-in: layer-in 180ms var(--ease-out-quint);
-  --animate-row-flash: row-flash 1.6s var(--ease-out-quint);
-  --animate-panel-in: panel-in 220ms var(--ease-out-quint);
-
-  @keyframes layer-in {
-    from { opacity: 0; transform: translateY(6px); }
-  }
-  @keyframes panel-in {
-    from { transform: translateX(-100%); }
-  }
-  @keyframes row-flash {
-    from { background-color: var(--color-brand-200); }
-  }
 }
 
 html {
-  background: var(--color-canvas);
+  background: #f7f3ee;
   color: #1c1917;
   letter-spacing: -0.01em; /* Montserrat шире Inter — чуть плотнее, чтобы таблицы и меню не переносились */
   -webkit-font-smoothing: antialiased;
-  caret-color: var(--color-brand-600);
-  accent-color: var(--color-brand-600);
-  scrollbar-color: #c9c2ba transparent;
 }
-
-::selection {
-  background: var(--color-brand-200);
-  color: var(--color-brand-900);
-}
-
-/* Прямые углы и у того, что рисует браузер: поля, списки, кнопки выбора файла */
-input, select, textarea, button, ::file-selector-button {
-  border-radius: 0;
-}
-
-/* Флажок — квадрат в фирменном цвете вместо системного скруглённого */
-input[type="checkbox"] {
-  appearance: none;
-  display: inline-grid;
-  place-content: center;
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  border: 1.5px solid #a8a29e;
-  background: #fff;
-  cursor: pointer;
-  transition: background-color 120ms, border-color 120ms;
-}
-input[type="checkbox"]::after {
-  content: "";
-  width: 0.55rem;
-  height: 0.3rem;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
-  transform: translateY(-1px) rotate(-45deg);
-  opacity: 0;
-}
-input[type="checkbox"]:checked {
-  background: var(--color-brand-600);
-  border-color: var(--color-brand-600);
-}
-input[type="checkbox"]:checked::after { opacity: 1; }
-input[type="checkbox"]:hover:not(:checked) { border-color: var(--color-brand-500); }
 
 .tabular {
   font-variant-numeric: tabular-nums;
-}
-
-/* На песочной контекстной панели серый #79716b даёт 3,9:1 — для мелкого текста там берём тон темнее (≥ 4,5:1) */
-[data-context] .text-stone-500 { color: #66605a; }
-
-/* Нажатие видно сразу: цвет за 140 мс и лёгкое сжатие до 0.97 — интерфейс «услышал» клик.
-   При «меньше движения» остаётся только смена цвета */
-@utility press {
-  transition-property: color, background-color, border-color, transform;
-  transition-duration: 140ms;
-  transition-timing-function: var(--ease-out-quint);
-  &:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &:active:not(:disabled) {
-      transform: none;
-    }
-  }
 }
 
 /* Фокус с клавиатуры виден на любом фоне — и на кремовом, и в графитовом меню */
@@ -181,24 +71,16 @@ input[type="checkbox"]:hover:not(:checked) { border-color: var(--color-brand-500
   outline-offset: 2px;
 }
 
-/* у текстовых полей своё кольцо фокуса — вторая обводка не нужна */
+/* у текстовых полей своё мягкое кольцо фокуса — вторая обводка не нужна */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
 textarea:focus-visible,
 select:focus-visible {
   outline: none;
 }
 
-/* Меньше движения: слои (меню, уведомления) появляются только прозрачностью, без сдвига; повороты и сдвиги
-   не анимируются; переходы цвета остаются — они показывают смену состояния и не вызывают укачивания.
-   Остальные элементы не трогаем: им анимация и не назначена */
 @media (prefers-reduced-motion: reduce) {
-  .animate-layer-in, .animate-panel-in {
-    animation: fade-in 120ms ease-out;
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
-  .animate-pulse { animation: none; }
-  .transition-transform { transition-property: none; }
-  html { scroll-behavior: auto; }
-}
-@keyframes fade-in {
-  from { opacity: 0; }
 }

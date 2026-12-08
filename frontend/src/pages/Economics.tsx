@@ -102,8 +102,8 @@ function EconomicsView({ data }: { data: EconomicsData }) {
                     <span className="text-stone-700">{r.title}</span>
                     <span className="tabular shrink-0 font-medium text-stone-900">{moneyCompact(r.revenue)}</span>
                   </div>
-                  <div className="mt-1 h-2 overflow-hidden bg-stone-100">
-                    <div className="h-full bg-brand-500" style={{ width: `${r.revenue > 0 ? Math.max(1, Math.round((r.revenue / maxRevenue) * 100)) : 0}%` }} />
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-stone-100">
+                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${r.revenue > 0 ? Math.max(1, Math.round((r.revenue / maxRevenue) * 100)) : 0}%` }} />
                   </div>
                 </li>
               ))}

@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, Button, Card, ErrorBox, inputClass, PageHeader, Pager, RecencyBadge } from '../components/ui'
+import { Avatar, Button, Card, ErrorBox, PageHeader, Pager, RecencyBadge } from '../components/ui'
 import { api, type PatientStatus } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
 import { cardUrl, useRowLink } from '../lib/rowLink'
@@ -72,12 +72,12 @@ export default function Patients() {
         subtitle={data ? `${number(data.total)} ${plural(data.total, 'пациент', 'пациента', 'пациентов')} · данные на ${date(data.as_of)}` : ' '}
         action={
           <label className="relative block w-full sm:w-80">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-500" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Поиск по фамилии, имени или телефону"
-              className={clsx(inputClass, 'h-9 py-0 pl-9')}
+              className="w-full rounded-xl border border-stone-200 bg-white py-2 pr-3 pl-9 text-sm outline-none placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10"
             />
           </label>
         }
@@ -158,12 +158,12 @@ export default function Patients() {
 function StatusChip({ active, onClick, label, count, dot }: { active: boolean; onClick: () => void; label: string; count?: number; dot?: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={clsx('inline-flex items-center gap-2 border px-3.5 py-1.5 text-sm font-medium transition-colors',
+      className={clsx('inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
         active ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300')}>
-      {dot && <span className={clsx('size-2', dot)} />}
+      {dot && <span className={clsx('size-2 rounded-full', dot)} />}
       {label}
       {count !== undefined && (
-        <span className={clsx('tabular px-1.5 text-xs', active ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}>{number(count)}</span>
+        <span className={clsx('tabular rounded-full px-1.5 text-xs', active ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}>{number(count)}</span>
       )}
     </button>
   )

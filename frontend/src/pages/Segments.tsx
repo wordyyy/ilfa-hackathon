@@ -3,8 +3,7 @@ import clsx from 'clsx'
 import { Download, Gift, HeartHandshake, Lightbulb, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, Button, Card, CardHeader, ErrorBox, inputClass, PageHeader, Pager, Skeleton } from '../components/ui'
-import { buttonClass } from '../lib/ui'
+import { Avatar, Button, Card, CardHeader, ErrorBox, PageHeader, Pager, Skeleton } from '../components/ui'
 import { api, type SegmentKind, type SegmentSummary } from '../lib/api'
 import { ago, date, fullName, money, number, percent, plural } from '../lib/format'
 import { cardUrl, useRowLink } from '../lib/rowLink'
@@ -52,10 +51,10 @@ export default function Segments() {
       <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card className="overflow-hidden">
           <CardHeader title="По поведению" hint="Давность последнего визита × частота. Каждый пациент — ровно в одном сегменте" />
-          <div className="flex h-2.5 gap-px overflow-hidden px-6" role="img" aria-label="Доли сегментов в базе">
-            {data.behavior.filter((s) => s.patients > 0).map((s) => (
+          <div className="flex h-2.5 gap-px overflow-hidden rounded-full px-6" role="img" aria-label="Доли сегментов в базе">
+            {data.behavior.filter((s) => s.patients > 0).map((s, i, all) => (
               <div key={s.code} title={`${s.title} — ${pct(s.share)}`} style={{ flexGrow: s.patients, background: TONES[s.code] ?? '#a8a29e' }}
-                className="h-full basis-0" />
+                className={clsx('h-full basis-0', i === 0 && 'rounded-l-full', i === all.length - 1 && 'rounded-r-full')} />
             ))}
           </div>
           <ul className="p-2">
@@ -115,17 +114,17 @@ function SegmentRow({ s, active, onClick, tone, extra, bar, description, value, 
   return (
     <li>
       <button type="button" onClick={onClick} aria-pressed={active}
-        className={clsx('flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors',
+        className={clsx('flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left transition-colors',
           active ? 'bg-brand-50 ring-1 ring-brand-500/30 ring-inset' : 'hover:bg-stone-50')}>
-        {tone && <span className="size-2.5 shrink-0" style={{ background: tone }} />}
+        {tone && <span className="size-2.5 shrink-0 rounded-full" style={{ background: tone }} />}
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-stone-900">{s.title}</span>
           <span className="mt-0.5 block text-xs text-stone-500">{description ?? s.description}</span>
         </span>
         {extra && <span className="tabular hidden w-28 shrink-0 text-right text-xs text-stone-500 sm:block">{extra}</span>}
         {bar && (
-          <span className="hidden h-1.5 w-20 shrink-0 overflow-hidden bg-stone-100 sm:block">
-            <span className="block h-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((s.share ?? 0) * 100))}%` }} />
+          <span className="hidden h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-stone-100 sm:block">
+            <span className="block h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((s.share ?? 0) * 100))}%` }} />
           </span>
         )}
         <span className="w-16 shrink-0 text-right">
@@ -174,19 +173,19 @@ function Members({ kind, s, q: query, page: pageParam, setParams }: {
         <div className="flex flex-wrap gap-2">
           {kind === 'reason' && (
             <Link to={`/queue?seg=${s.code}`}
-              className={buttonClass('secondary')}>
+              className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
               <HeartHandshake className="size-4" /> В очередь возврата
             </Link>
           )}
           <a href={api.segmentExportUrl(kind, s.code, { q: query })} download
-            className={buttonClass('secondary')}>
+            className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
             <Download className="size-4" /> Скачать Excel
           </a>
         </div>
       </div>
 
       {(s.action || s.offer) && (
-        <div className="mx-5 mt-4 grid gap-3 bg-brand-50/60 p-4 text-[13px] sm:mx-6 sm:grid-cols-2">
+        <div className="mx-5 mt-4 grid gap-3 rounded-xl bg-brand-50/60 p-4 text-[13px] sm:mx-6 sm:grid-cols-2">
           {s.action && (
             <div className="flex gap-2.5">
               <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
@@ -203,9 +202,9 @@ function Members({ kind, s, q: query, page: pageParam, setParams }: {
       )}
 
       <label className="relative mx-5 mt-4 block sm:mx-6 sm:max-w-sm">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-500" />
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск в сегменте: фамилия, имя или телефон"
-          className={clsx(inputClass, 'h-9 py-0 pl-9')} />
+          className="w-full rounded-xl border border-stone-200 bg-white py-2 pr-3 pl-9 text-sm outline-none placeholder:text-stone-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10" />
       </label>
 
       {error ? <div className="p-5"><ErrorBox error={error} /></div> : (
@@ -244,7 +243,7 @@ function Members({ kind, s, q: query, page: pageParam, setParams }: {
                     <div className="text-xs text-stone-500">{ago(p.days_since_last)}</div>
                   </td>
                   <td className="hidden px-5 py-3 text-stone-700 lg:table-cell">
-                    {(kind === 'reason' ? p.behavior : p.reason) ?? <span className="text-stone-500">нет повода</span>}
+                    {(kind === 'reason' ? p.behavior : p.reason) ?? <span className="text-stone-400">нет повода</span>}
                   </td>
                 </tr>
               ))}
