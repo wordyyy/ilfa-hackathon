@@ -27,6 +27,7 @@ export function Outcome({ comm }: { comm: Communication }) {
     onSettled: () => { inFlight.current = false },
     onSuccess: (c, { outcome, when }) => {
       setAskDate(false)
+      setPreview(null)  // после сохранения подсказка показывает записанный итог, даже если фокус остался на кнопке
       setPicked(c.outcome)
       CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
       toast(outcome === 'callback' && when ? `Итог записан, перезвонить ${date(when)}` : `Итог записан: ${OUTCOMES[c.outcome!].toLowerCase()}`)
@@ -56,7 +57,7 @@ export function Outcome({ comm }: { comm: Communication }) {
         ))}
       </div>
       <p id={hintId} className="min-h-[1.25rem] text-[12.5px] text-stone-600">
-        {save.isPending ? 'Сохраняем итог…' : shown ? `${picked === shown && !preview ? 'Записано. ' : ''}${HINTS[shown]}` : 'Отметьте, чем закончился контакт, — следующий шаг поставится сам'}
+        {save.isPending ? 'Сохраняем итог…' : shown ? `${picked === shown ? 'Записано. ' : ''}${HINTS[shown]}` : 'Отметьте, чем закончился контакт, — следующий шаг поставится сам'}
       </p>
       {askDate && (
         <div className="flex flex-wrap items-center gap-1.5 border border-stone-200 bg-stone-50 p-2">

@@ -1,3 +1,4 @@
+import threading
 from datetime import date, timedelta
 from typing import Literal
 
@@ -12,6 +13,7 @@ from ..db import Patient, Task, User, get_session
 
 router = APIRouter()
 DUPLICATE_WINDOW = timedelta(minutes=2)  # та же задача тому же пациенту за 2 минуты — повтор, а не новая
+_CREATE_LOCK = threading.Lock()  # бэкенд — один процесс uvicorn, синхронные обработчики идут в пуле потоков
 
 
 class TaskIn(BaseModel):
@@ -68,13 +70,18 @@ def create_task(patient_id: int, body: TaskIn, session: Session = Depends(get_se
     patient = session.get(Patient, patient_id)
     if patient is None:
         raise HTTPException(404, "Пациент не найден")
+    with _CREATE_LOCK:  # проверка и запись — одним шагом: два одновременных запроса не создадут две задачи
+        return _create_task(session, patient, body, user)
+
+
+def _create_task(session: Session, patient: Patient, body: TaskIn, user: User) -> dict:
     same = session.scalar(select(Task).where(
-        Task.patient_id == patient_id, Task.user_id == user.id, Task.title == body.title,
+        Task.patient_id == patient.id, Task.user_id == user.id, Task.title == body.title,
         Task.due_date == body.due_date, Task.done.is_(False),
         Task.created_at >= utcnow() - DUPLICATE_WINDOW).order_by(Task.id.desc()))
     if same is not None:  # двойной клик или повторная отправка формы — вторую такую же задачу не создаём
         return task_dict(same, patient, user.name) | {"duplicate": True}
-    t = Task(patient_id=patient_id, user_id=user.id, title=body.title, due_date=body.due_date)
+    t = Task(patient_id=patient.id, user_id=user.id, title=body.title, due_date=body.due_date)
     session.add(t)
     session.commit()
     session.refresh(t)

@@ -49,3 +49,12 @@ def test_repeated_submit_does_not_duplicate_task(client, pid):
     # другой срок или текст — это уже новая задача
     other = client.post(f"/api/patients/{pid}/tasks", json=body | {"due_date": day(7)}).json()
     assert other["id"] != first["id"] and "duplicate" not in other
+
+
+def test_simultaneous_submits_create_one_task(client, pid):
+    from concurrent.futures import ThreadPoolExecutor
+    body = {"title": "Перезвонить пациенту", "due_date": day(2)}
+    with ThreadPoolExecutor(4) as pool:
+        ids = list(pool.map(lambda _: client.post(f"/api/patients/{pid}/tasks", json=body).json()["id"], range(4)))
+    assert len(set(ids)) == 1
+    assert len(client.get(f"/api/patients/{pid}/tasks").json()) == 1

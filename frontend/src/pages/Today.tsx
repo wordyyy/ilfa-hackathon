@@ -59,7 +59,7 @@ export default function Today() {
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Начать с самых важных" hint="Первые в очереди среди тех, кому можно написать"
-            action={<Link to={READY_QUEUE} className="shrink-0 text-[13px] font-medium text-brand-700 underline-offset-4 hover:underline">Вся очередь</Link>} />
+            action={<Link to="/queue" className="shrink-0 text-[13px] font-medium text-brand-700 underline-offset-4 hover:underline">Вся очередь</Link>} />
           {t.top.length === 0 ? (
             <p className="px-5 pb-5 text-sm text-stone-600">
               Некому написать: заполните телефон и согласие в карточках пациентов или откройте всю <Link to="/queue" className="font-medium text-brand-700 underline underline-offset-4">очередь</Link>.

@@ -9,7 +9,7 @@ export function TaskRow({ task, onToggle, showPatient = false }: { task: Task; o
   const from = useFrom()
   return (
     <div className="flex items-start gap-3">
-      <button onClick={onToggle} aria-label={task.done ? `Вернуть в работу: ${task.title}` : `Отметить выполненной: ${task.title}`} aria-pressed={task.done}
+      <button onClick={onToggle} aria-label={task.done ? `Вернуть в работу: ${task.title}` : `Отметить выполненной: ${task.title}`}
         className="-m-2 grid shrink-0 cursor-pointer place-items-center p-2 group">
         <span className={clsx('grid size-[18px] place-items-center border-[1.5px] transition-colors duration-100',
           task.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-400 bg-white group-hover:border-brand-600')}>
