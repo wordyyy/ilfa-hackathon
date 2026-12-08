@@ -39,36 +39,59 @@
 @theme {
   --font-sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* Фирменная палитра клиники (ilfa-dent.ru): бронза логотипа, крем и песок, графит */
-  --color-brand-50: #faf5ef;
-  --color-brand-100: #f6e6d5;
-  --color-brand-200: #ecd8bf;
-  --color-brand-300: #d8c19f;
-  --color-brand-400: #c2a07a;
-  --color-brand-500: #a8825c;
-  --color-brand-600: #8b6a4a;
-  --color-brand-700: #6f533a;
-  --color-brand-800: #574130;
-  --color-brand-900: #3a2e24;
-  --color-cream: #f9eee3;
-  --color-graphite: #3a3a3a;
+  /* Направление «Талон и штамп»: тонированный картон талона к врачу и фиолетовая штемпельная краска регистратуры.
+     Нейтральная шкала — фиолетово-серые чернила: перекрывает stone-* Tailwind, поэтому весь текст, линии и подложки
+     переходят в одну гамму без правки каждой страницы. stone-500 даёт ≥ 4,7:1 на белом, картоне и сирени */
+  --color-stone-50: #f6f5f9;
+  --color-stone-100: #eeecf2;
+  --color-stone-200: #e1dee8;
+  --color-stone-300: #cdc9d6;
+  --color-stone-400: #8d879c;  /* значки и рамки полей: ≥ 3:1 на белом */
+  --color-stone-500: #6a6479;
+  --color-stone-600: #57516a;
+  --color-stone-700: #433e54;
+  --color-stone-800: #2f2a3e;
+  --color-stone-900: #1c1826;
+  --color-stone-950: #120f19;
 
-  /* Уровни интерфейса — различимы по тону: навигация, рабочая область, данные, контекстная панель */
-  --color-shell: #2b2926;     /* навигация: тёплый графит знака */
-  --color-canvas: #f4efe8;    /* рабочая область */
-  --color-context: #efe8de;   /* контекстная панель: повод, касание, действие рядом с данными */
-  --color-row-selected: #f6ead9; /* выбранная (последняя открытая) строка */
+  /* Штемпельный фиолетовый — только «где я» и «что дальше»: активный пункт, главное действие, ссылки к цели,
+     выбранная строка, фокус, оттиск итога. Белый текст на 600 — 7,1:1 */
+  --color-brand-50: #f4f1fd;
+  --color-brand-100: #e9e3fb;
+  --color-brand-200: #d5cbf6;
+  --color-brand-300: #b7a6ee;
+  --color-brand-400: #9479e2;
+  --color-brand-500: #7653d6;
+  --color-brand-600: #5f3dc4;
+  --color-brand-700: #4d30a3;
+  --color-brand-800: #3d2683;
+  --color-brand-900: #2a1a5c;
+  --color-cream: #f1eefa;      /* надпись «ИЛЬФА» на чернильной навигации */
+  --color-graphite: #1f1a2e;   /* выбранный фильтр и переключатель — чернилами, не акцентом */
+  --color-bronze: #82592f;     /* бронза знака клиники — живёт в данных: повод «удержание» */
 
-  /* Смысловые цвета — одинаковы в очереди, карточке, задачах и отчётах. Всегда вместе с текстом */
-  --color-overdue: #b42318;   /* срочность: просрочено */
-  --color-ok: #0f6b45;        /* можно писать, записался */
+  /* Уровни интерфейса различаются оттенком, а не полутоном: чернила → зеленоватый картон → белые данные → сирень */
+  --color-shell: #1f1a2e;        /* навигация и одна тёмная плашка на экран — следующее действие */
+  --color-shell-hover: #2d2642;
+  --color-canvas: #e9eee6;       /* рабочая область: картон талона */
+  --color-canvas-line: #d3d9cf;  /* линии на картоне */
+  --color-context: #ece8f5;      /* контекстная панель: повод, касание, связь */
+  --color-context-line: #d6cfe6; /* разделители внутри контекстной панели */
+  --color-row-selected: #f4f1fd; /* выбранная (последняя открытая) строка — вместе с чертой слева */
 
-  /* Типы поводов для возврата — стоматологическая суть очереди. Контраст с белым и холстом ≥ 4,7:1 */
-  --color-reason-treatment: #9b3c4a;  /* лечение: начато и не закончено */
-  --color-reason-control: #2d6189;    /* контроль после лечения: имплантация, ортодонтия */
-  --color-reason-prevention: #2c7466; /* профилактика: гигиена, детский профосмотр */
-  --color-reason-retention: #5d6470;  /* удержание: давно не был, пришёл один раз, ценный пациент */
-  --color-reason-review: #8f540a;     /* требуется сверка истории */
+  /* Смысловые цвета — одинаковы в очереди, карточке, задачах и отчётах. Всегда вместе с текстом или знаком */
+  --color-overdue: #c42b1c;   /* просрочено: текст + значок, 5,7:1 на белом */
+  --color-ok: #12704a;        /* можно писать, записался */
+  --color-restricted: #6b6478;/* ограничение контакта: штриховка + замок + подпись */
+  --color-series: #2b2540;    /* то же значение — в lib/chart.ts */    /* одна величина в графиках (выручка, визиты) — чернила; выделение — фиолетовым */
+
+  /* Типы поводов: насыщенные, ≥ 4,5:1 на белом, картоне, сирени и выбранной строке.
+     Сверка — не пятый цвет, а форма: пунктирный маркер «не подтверждено» */
+  --color-reason-treatment: #a3294a;  /* лечение: начато и не закончено — гранат */
+  --color-reason-control: #1f5ea8;    /* контроль после лечения: имплантация, ортодонтия — синий */
+  --color-reason-prevention: #11735a; /* профилактика: гигиена, детский профосмотр — зелёный */
+  --color-reason-retention: #82592f;  /* удержание: давно не был, пришёл один раз, ценный пациент — бронза */
+  --color-reason-review: #4f4a5c;     /* требуется сверка истории — чернила, пунктир */
 
   /* Геометрия CRM — прямые углы 90°. Все скругления Tailwind (rounded-sm … rounded-4xl) равны нулю,
      поэтому ни кнопка, ни поле, ни меню, ни уведомление не получат радиус даже из сторонней разметки */
@@ -100,16 +123,21 @@
   @keyframes row-flash {
     from { background-color: var(--color-brand-200); }
   }
+  /* Оттиск итога: штамп «ложится» на бумагу — чуть крупнее и прозрачнее, затем на место */
+  --animate-stamp-in: stamp-in 260ms var(--ease-out-quint);
+  @keyframes stamp-in {
+    from { opacity: 0; transform: scale(1.18); }
+  }
 }
 
 html {
   background: var(--color-canvas);
-  color: #1c1917;
+  color: var(--color-stone-900);
   letter-spacing: -0.01em; /* Montserrat шире Inter — чуть плотнее, чтобы таблицы и меню не переносились */
   -webkit-font-smoothing: antialiased;
   caret-color: var(--color-brand-600);
   accent-color: var(--color-brand-600);
-  scrollbar-color: #c9c2ba transparent;
+  scrollbar-color: #b3aec0 transparent;
 }
 
 ::selection {
@@ -131,7 +159,7 @@ input[type="checkbox"] {
   width: 1rem;
   height: 1rem;
   margin: 0;
-  border: 1.5px solid #a8a29e;
+  border: 1.5px solid var(--color-stone-400);
   background: #fff;
   cursor: pointer;
   transition: background-color 120ms, border-color 120ms;
@@ -156,8 +184,28 @@ input[type="checkbox"]:hover:not(:checked) { border-color: var(--color-brand-500
   font-variant-numeric: tabular-nums;
 }
 
-/* На песочной контекстной панели серый #79716b даёт 3,9:1 — для мелкого текста там берём тон темнее (≥ 4,5:1) */
-[data-context] .text-stone-500 { color: #66605a; }
+/* Оттиск штампа: рамка в 1,5 px, капитель с разрядкой, цвет краски. Сплошной — итог записан,
+   пунктирный — отправка отмечена, итог ещё не записан (состояние передано формой линии, а не только цветом) */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  height: 1.35rem;
+  padding: 0 0.4rem;
+  border: 1.5px solid currentColor;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.stamp[data-pending] { border-style: dashed; }
+
+/* Ограничение контакта: штриховка как у погашенного талона — читается раньше подписи и не спорит с цветами поводов */
+.hatch {
+  background-image: repeating-linear-gradient(-45deg, var(--color-stone-100) 0 3px, #fff 3px 6px);
+}
 
 /* Нажатие видно сразу: цвет за 140 мс и лёгкое сжатие до 0.97 — интерфейс «услышал» клик.
    При «меньше движения» остаётся только смена цвета */
@@ -181,6 +229,11 @@ input[type="checkbox"]:hover:not(:checked) { border-color: var(--color-brand-500
   outline-offset: 2px;
 }
 
+/* На чернильной навигации и тёмной плашке «следующий пациент» кольцо светлее: ≥ 3:1 к фону */
+.bg-shell :focus-visible, .bg-shell:focus-visible {
+  outline-color: var(--color-brand-300);
+}
+
 /* у текстовых полей своё кольцо фокуса — вторая обводка не нужна */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
 textarea:focus-visible,
@@ -192,7 +245,7 @@ select:focus-visible {
    не анимируются; переходы цвета остаются — они показывают смену состояния и не вызывают укачивания.
    Остальные элементы не трогаем: им анимация и не назначена */
 @media (prefers-reduced-motion: reduce) {
-  .animate-layer-in, .animate-panel-in {
+  .animate-layer-in, .animate-panel-in, .animate-stamp-in {
     animation: fade-in 120ms ease-out;
   }
   .animate-pulse { animation: none; }

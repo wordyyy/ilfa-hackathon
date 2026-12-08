@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Check, ChevronDown, Copy, ExternalLink, Sparkles, TriangleAlert } from 'lucide-react'
+import { Check, ChevronDown, Copy, ExternalLink, Lock, SearchCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, CONTACT_KEYS, type Channel, type PatientCard, type VisitEvidence } from '../../lib/api'
@@ -142,9 +142,8 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     && (!visit.due_date || entry.due_date === visit.due_date)))
 
   return (
-    <section className="border-t border-[#d9cebf] first:border-t-0">
-      <div className="flex items-start gap-2.5 px-5 pt-4">
-        <Sparkles className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden="true" />
+    <section className="border-t border-context-line first:border-t-0">
+      <div className="px-5 pt-4">
         <div>
           <h2 className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-stone-900">Повод и сообщение</h2>
           <p className="mt-0.5 text-[12.5px] text-stone-600">
@@ -158,15 +157,15 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
         {recs.isLoading && <Skeleton className="h-40" />}
         {recs.error && <p role="alert" className="text-[13px] text-rose-700">Не удалось загрузить рекомендацию: {recs.error.message}</p>}
         {needsReview && (
-          <div className="flex gap-2 border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-950">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <div className="flex gap-2 border border-dashed border-reason-review bg-white p-3 text-[13px] text-stone-900">
+            <SearchCheck className="mt-0.5 size-4 shrink-0 text-reason-review" aria-hidden="true" />
             <div className="min-w-0 wrap-anywhere">
               <div role="alert">
                 <p className="font-medium">Требуется сверка</p>
                 <p className="mt-0.5">{recs.data?.review_reason || 'Проверьте историю визитов перед обращением к пациенту.'}</p>
               </div>
               <EvidenceVisits evidence={reviewEvidence} visitIds={visitIds} />
-              <p className="mt-2 text-amber-900">
+              <p className="mt-2 text-stone-700">
                 Мессенджеры и отметка отправки закрыты: писать пациенту по истории, которая может быть чужой или неполной, нельзя.
                 Проверьте эти визиты в программе клиники и передайте администратору, что нашли.
               </p>
@@ -240,7 +239,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                 <Segmented label="Канал отправки" value={channel} onChange={(c) => { setChannel(c); changed() }}
                   className="w-full" equal options={TABS.map(({ code, title }) => ({ value: code, label: title }))} />
                 {blocker && (
-                  <p className="flex gap-2 text-[13px] text-amber-900"><TriangleAlert className="mt-px size-4 shrink-0" aria-hidden="true" /> {blocker}</p>
+                  <p className="hatch flex gap-2 px-2 py-1.5 text-[13px] font-medium text-stone-800 ring-1 ring-stone-300 ring-inset"><Lock className="mt-px size-4 shrink-0 text-restricted" aria-hidden="true" /> {blocker}</p>
                 )}
                 {!blocker && hint && <p className="text-[12.5px] leading-relaxed text-stone-600">{hint}</p>}
                 <Button className="w-full" disabled={!text.trim() || !!blocker || send.isPending || !!sent} onClick={submit}>

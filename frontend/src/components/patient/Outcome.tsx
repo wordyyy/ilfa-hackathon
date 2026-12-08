@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { api, CONTACT_KEYS, OUTCOMES, type Communication, type Outcome as OutcomeCode } from '../../lib/api'
 import { date, inDays } from '../../lib/format'
 import { useToast } from '../../lib/toast'
+import { OutcomeStamp } from '../ui'
 
 const HINTS: Record<OutcomeCode, string> = {
   no_answer: 'Поставим задачу перезвонить завтра',
@@ -80,7 +81,8 @@ export function Outcome({ comm }: { comm: Communication }) {
         </div>
       )}
       {saved && !save.isPending && (
-        <p role="status" className="border border-[#d9cebf] bg-white/70 px-3 py-2 text-[12.5px] leading-relaxed text-stone-800">
+        <p role="status" className="border border-context-line bg-white px-3 py-2 text-[12.5px] leading-relaxed text-stone-800">
+          <OutcomeStamp outcome={saved.outcome} fresh className="mr-2 align-middle" />
           Итог виден в <Link to="/journal" className="font-medium text-brand-700 underline underline-offset-4">журнале</Link>
           {saved.outcome === 'no_answer' && <>; задача «Перезвонить» на завтра — в <Link to="/tasks" className="font-medium text-brand-700 underline underline-offset-4">задачах</Link></>}
           {saved.outcome === 'callback' && <>; задача «Перезвонить» на {date(saved.when ?? inDays(1))} — в <Link to="/tasks" className="font-medium text-brand-700 underline underline-offset-4">задачах</Link></>}

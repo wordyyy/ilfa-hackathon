@@ -3,16 +3,19 @@ import clsx from 'clsx'
 import { Download, Gift, HeartHandshake, Lightbulb, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, Button, Card, CardHeader, ErrorBox, inputClass, PageHeader, Pager, Skeleton } from '../components/ui'
+import { Avatar, Button, Card, CardHeader, ErrorBox, inputClass, PageHeader, Pager, ReasonSquare, Skeleton } from '../components/ui'
 import { buttonClass } from '../lib/ui'
 import { api, type SegmentKind, type SegmentSummary } from '../lib/api'
+import { BEHAVIOR_TONES } from '../lib/chart'
 import { ago, date, fullName, money, number, percent, plural } from '../lib/format'
+import { REASON_TYPES, reasonType } from '../lib/reasons'
 import { cardUrl, useRowLink } from '../lib/rowLink'
 import { useListParams } from '../lib/useListParams'
 
 const PAGE = 25
 const DEFAULTS = { kind: 'behavior', code: '', q: '', page: 1 }
-const pct = (v: number | null) => (v === null ? '—' : percent(v))
+// доля меньше процента — с десятыми: «0,2 %», а не «0 %», который читается как «никого»
+const pct = (v: number | null) => (v === null ? '—' : v > 0 && v < 0.01 ? percent(v, 1) : percent(v))
 const patientsWord = (n: number) => plural(n, 'пациент', 'пациента', 'пациентов')
 
 /** Все сегменты пациентов в одном месте: доля каждого и список пациентов — для рассылок и реактивации. */
@@ -54,7 +57,7 @@ export default function Segments() {
           <CardHeader title="По поведению" hint="Давность последнего визита × частота. Каждый пациент — ровно в одном сегменте" />
           <div className="flex h-2.5 gap-px overflow-hidden px-6" role="img" aria-label="Доли сегментов в базе">
             {data.behavior.filter((s) => s.patients > 0).map((s) => (
-              <div key={s.code} title={`${s.title} — ${pct(s.share)}`} style={{ flexGrow: s.patients, background: TONES[s.code] ?? '#a8a29e' }}
+              <div key={s.code} title={`${s.title} — ${pct(s.share)}`} style={{ flexGrow: s.patients, background: TONES[s.code] ?? '#a7a2b6' }}
                 className="h-full basis-0" />
             ))}
           </div>
@@ -70,7 +73,7 @@ export default function Segments() {
             hint={`У пациента может быть несколько поводов${data.reason_as_of ? ` · расчёт на ${date(data.reason_as_of)}` : ''}`} />
           <ul className="p-2 pt-0">
             {data.reasons.map((s) => (
-              <SegmentRow key={s.code} s={s} active={kind === 'reason' && params.code === s.code} onClick={() => choose('reason', s.code)} bar />
+              <SegmentRow key={s.code} s={s} active={kind === 'reason' && params.code === s.code} onClick={() => choose('reason', s.code)} bar reason />
             ))}
           </ul>
         </Card>
@@ -103,21 +106,20 @@ export default function Segments() {
   )
 }
 
-/** Цвета сегментов по поведению: от «держим» (тёмная бронза) до «теряем» (тёплый красный) и «случайных» (серый). */
-const TONES: Record<string, string> = {
-  loyal: '#6f5238', growing: '#a8825c', new: '#d8c19f', cooling: '#e0a84f', episodic: '#a8a29e', lost: '#d9776a', casual: '#d6d3d1',
-}
+const TONES = BEHAVIOR_TONES
 
-function SegmentRow({ s, active, onClick, tone, extra, bar, description, value, sub }: {
+function SegmentRow({ s, active, onClick, tone, extra, bar, reason, description, value, sub }: {
   s: SegmentSummary; active: boolean; onClick: () => void; tone?: string; extra?: string; bar?: boolean
+  reason?: boolean  // повод для связи: маркер и полоска в цвете типа повода — как в очереди и карточке
   description?: string; value?: string; sub?: string  // свои подписи вместо «доля базы · пациентов»
 }) {
   return (
     <li>
       <button type="button" onClick={onClick} aria-pressed={active}
         className={clsx('flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors',
-          active ? 'bg-brand-50 ring-1 ring-brand-500/30 ring-inset' : 'hover:bg-stone-50')}>
+          active ? 'bg-row-selected shadow-[inset_3px_0_0_var(--color-brand-600)]' : 'hover:bg-stone-50')}>
         {tone && <span className="size-2.5 shrink-0" style={{ background: tone }} />}
+        {reason && <ReasonSquare segment={s.code} className={clsx('size-2.5', REASON_TYPES[reasonType(s.code)].text)} />}
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-stone-900">{s.title}</span>
           <span className="mt-0.5 block text-xs text-stone-500">{description ?? s.description}</span>
@@ -125,7 +127,7 @@ function SegmentRow({ s, active, onClick, tone, extra, bar, description, value, 
         {extra && <span className="tabular hidden w-28 shrink-0 text-right text-xs text-stone-500 sm:block">{extra}</span>}
         {bar && (
           <span className="hidden h-1.5 w-20 shrink-0 overflow-hidden bg-stone-100 sm:block">
-            <span className="block h-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((s.share ?? 0) * 100))}%` }} />
+            <span className={clsx('block h-full', reason ? REASON_TYPES[reasonType(s.code)].bg : 'bg-series')} style={{ width: `${Math.min(100, Math.round((s.share ?? 0) * 100))}%` }} />
           </span>
         )}
         <span className="w-16 shrink-0 text-right">
@@ -186,7 +188,7 @@ function Members({ kind, s, q: query, page: pageParam, setParams }: {
       </div>
 
       {(s.action || s.offer) && (
-        <div className="mx-5 mt-4 grid gap-3 bg-brand-50/60 p-4 text-[13px] sm:mx-6 sm:grid-cols-2">
+        <div className="mx-5 mt-4 grid gap-3 bg-context p-4 text-[13px] sm:mx-6 sm:grid-cols-2">
           {s.action && (
             <div className="flex gap-2.5">
               <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
