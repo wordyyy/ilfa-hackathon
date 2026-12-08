@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { OutcomeBadge, StatusBadge } from '../components/patient/CommunicationHistory'
 import { Card, ErrorBox, PageHeader, Pager, Skeleton, Stat } from '../components/ui'
-import { api } from '../lib/api'
+import { api, CHANNEL_TITLES } from '../lib/api'
 import { dateTime, number, percent, plural } from '../lib/format'
 import { cardUrl, useFrom } from '../lib/rowLink'
 
@@ -46,7 +46,7 @@ export default function Journal() {
                 <td className="px-5 py-3"><Link to={cardUrl(c.patient_id, from)} className="font-medium text-stone-900 hover:text-brand-700">{c.patient_name}</Link></td>
                 <td className="px-5 py-3 text-stone-600">{c.segment_title ?? '—'}</td>
                 <td className="px-5 py-3 text-stone-600">{c.template_title ?? 'Своё сообщение'}</td>
-                <td className="px-5 py-3 text-stone-600">{c.channel === 'telegram' ? 'Telegram' : 'Вручную'}</td>
+                <td className="px-5 py-3 text-stone-600">{CHANNEL_TITLES[c.channel] ?? c.channel}</td>
                 <td className="px-5 py-3 text-stone-600">{c.user_name ?? '—'}</td>
                 <td className="px-5 py-3">{c.outcome ? <OutcomeBadge c={c} /> : <span className="text-stone-400">—</span>}</td>
                 <td className="px-5 py-3"><StatusBadge c={c} /></td>

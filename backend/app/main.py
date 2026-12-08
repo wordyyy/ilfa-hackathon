@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
+from . import messengers
 from .auth import current_user, require_admin
 from .comment_segmentation import enabled, process_pending
 from .db import get_session, init_db
@@ -31,12 +32,14 @@ from .routes import auth as auth_routes
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    worker = asyncio.create_task(process_pending()) if enabled() else None
+    workers = [asyncio.create_task(process_pending())] if enabled() else []
+    workers += [asyncio.create_task(poll()) for poll in messengers.pollers()]
     try:
         yield
     finally:
-        if worker is not None:
+        for worker in workers:
             worker.cancel()
+        for worker in workers:
             with suppress(asyncio.CancelledError):
                 await worker
 

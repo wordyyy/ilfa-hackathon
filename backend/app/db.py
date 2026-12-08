@@ -44,6 +44,11 @@ class Patient(Base):
     marketing_consent: Mapped[bool] = mapped_column(default=False)
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Мессенджеры: бот пишет только тем, кто сам открыл ссылку-приглашение и нажал «Старт»
+    telegram_chat_id: Mapped[str | None] = mapped_column(String(32))
+    max_user_id: Mapped[str | None] = mapped_column(String(32))
+    messenger_token: Mapped[str | None] = mapped_column(String(32), index=True)  # метка ссылки-приглашения
+    messenger_token_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     visits: Mapped[list[Visit]] = relationship(back_populates="patient", order_by="Visit.visit_date")
 
@@ -150,7 +155,7 @@ class Communication(Base):
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
     template_id: Mapped[int | None] = mapped_column(ForeignKey("templates.id", ondelete="SET NULL"))
     segment: Mapped[str | None] = mapped_column(String(32))
-    channel: Mapped[str] = mapped_column(String(16))  # manual / telegram
+    channel: Mapped[str] = mapped_column(String(16))  # manual / whatsapp / telegram_link — вручную; telegram / max — ботом
     text: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16))  # sent / failed
     error: Mapped[str | None] = mapped_column(Text)

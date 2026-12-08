@@ -2,7 +2,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..clock import clinic_today
@@ -47,8 +47,10 @@ def _queue(session: Session, cutoff: date) -> list[OutreachChoice]:
 
 
 def _reachable_ids(session: Session) -> set[int]:
-    """Кому можно написать прямо сейчас: есть телефон и согласие на сообщения."""
-    return set(session.scalars(select(Patient.id).where(Patient.phone.is_not(None), Patient.marketing_consent.is_(True))))
+    """Кому можно написать прямо сейчас: есть телефон или подключённый мессенджер и согласие на сообщения."""
+    return set(session.scalars(select(Patient.id).where(
+        or_(Patient.phone.is_not(None), Patient.telegram_chat_id.is_not(None), Patient.max_user_id.is_not(None)),
+        Patient.marketing_consent.is_(True))))
 
 
 def _queue_segment(choice: OutreachChoice) -> str:

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app import importer, telegram
+from app import importer, messengers
 from app.parser import ParsedItem, ParsedVisit
 
 DOC = "Миловзорова Арина Романовна"
@@ -143,7 +143,7 @@ def test_telegram_sends(client, ivanov, monkeypatch):
     allow_contact(client, ivanov)
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
-    monkeypatch.setattr(telegram.httpx, "post", fake_post)
+    monkeypatch.setattr(messengers.httpx, "post", fake_post)
     r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": "telegram", "text": "Привет"})
     assert r.json()["status"] == "sent"
     assert sent["chat_id"] == "42" and "Иванов Иван" in sent["text"] and "Привет" in sent["text"]
@@ -165,7 +165,7 @@ def test_meta(client):
     m = client.get("/api/meta").json()
     assert "unfinished" in [s["code"] for s in m["segments"]]
     assert "имя" in [p["key"] for p in m["placeholders"]]
-    assert "telegram" in m
+    assert set(m["channels"]) == {"telegram", "telegram_demo", "max"}
 
 
 def test_contact_requires_consent_and_phone(client, ivanov):
@@ -193,7 +193,7 @@ def test_telegram_non_json_answer_is_recorded_as_failure(client, ivanov, monkeyp
     allow_contact(client, ivanov)
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "1")
-    monkeypatch.setattr(telegram.httpx, "post", lambda *a, **k: Resp())
+    monkeypatch.setattr(messengers.httpx, "post", lambda *a, **k: Resp())
     r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": "telegram", "text": "Привет"})
     assert r.status_code == 201 and r.json()["status"] == "failed"
 

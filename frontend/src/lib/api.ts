@@ -50,6 +50,7 @@ export interface PatientCard {
   phone: string | null
   marketing_consent: boolean
   note: string | null
+  messengers: Record<Bot, boolean>
   ltv: number
   visits_count: number
   first_visit: string | null
@@ -114,7 +115,13 @@ export interface Recommendations {
   recommendations: Recommendation[]
 }
 
-export type Channel = 'manual' | 'telegram'
+export type Bot = 'telegram' | 'max'
+// manual, whatsapp, telegram_link — пишет администратор со своего телефона; telegram, max — бот клиники
+export type Channel = 'manual' | 'whatsapp' | 'telegram_link' | Bot
+export const CHANNEL_TITLES: Record<Channel, string> = {
+  manual: 'Вручную', whatsapp: 'WhatsApp', telegram_link: 'Telegram по номеру', telegram: 'Telegram-бот', max: 'MAX',
+}
+export interface MessengerInvite { telegram: string | null; max: string | null; expires_at: string }
 export interface Communication {
   id: number; patient_id: number; template_id: number | null; template_title: string | null
   segment: string | null; segment_title: string | null; channel: Channel; text: string
@@ -167,7 +174,7 @@ export interface Meta {
   segments: { code: string; title: string; description: string }[]
   audiences: { code: string; title: string }[]
   placeholders: { key: string; title: string }[]
-  telegram: boolean
+  channels: { telegram: boolean; telegram_demo: boolean; max: boolean }
 }
 
 export interface Task {
@@ -220,6 +227,8 @@ export const api = {
   patientCommunications: (id: number) => request<Communication[]>(`/api/patients/${id}/communications`),
   sendCommunication: (id: number, body: { template_id: number | null; segment: string | null; channel: Channel; text: string }) =>
     send<Communication>(`/api/patients/${id}/communications`, 'POST', body),
+  messengerInvite: (id: number) => send<MessengerInvite>(`/api/patients/${id}/messenger-invite`, 'POST'),
+  unlinkMessenger: (id: number, bot: Bot) => send<PatientCard>(`/api/patients/${id}/messengers/${bot}`, 'DELETE'),
   undoCommunication: (id: number) => send<void>(`/api/communications/${id}`, 'DELETE'),
   setOutcome: (id: number, outcome: Outcome, callback_date?: string) =>
     send<Communication>(`/api/communications/${id}/outcome`, 'PUT', { outcome, callback_date }),

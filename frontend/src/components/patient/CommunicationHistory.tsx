@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { api, OUTCOMES, type Communication } from '../../lib/api'
+import { api, CHANNEL_TITLES, OUTCOMES, type Communication } from '../../lib/api'
 import { dateTime } from '../../lib/format'
 import { Badge, Card, CardHeader } from '../ui'
 
@@ -28,7 +28,7 @@ export function CommunicationHistory({ patientId }: { patientId: number }) {
               <span className="font-medium text-stone-800">{c.template_title ?? 'Своё сообщение'}</span>
               <span className="flex gap-1"><OutcomeBadge c={c} /><StatusBadge c={c} /></span>
             </div>
-            <div className="text-xs text-stone-400">{dateTime(c.created_at)} · {c.channel === 'telegram' ? 'Telegram' : 'вручную'}{c.user_name && ` · ${c.user_name}`}</div>
+            <div className="text-xs text-stone-400">{dateTime(c.created_at)} · {CHANNEL_TITLES[c.channel] ?? c.channel}{c.user_name && ` · ${c.user_name}`}</div>
             <p className="mt-1 line-clamp-3 whitespace-pre-line text-stone-600">{c.text}</p>
           </li>
         ))}
