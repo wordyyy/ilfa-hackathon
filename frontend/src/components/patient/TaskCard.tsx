@@ -37,7 +37,7 @@ export function TaskCard({ patientId }: { patientId: number }) {
     <PanelSection title="Задачи по пациенту" hint="Пока срок задачи не наступил, пациента нет в очереди возврата">
       <div className="space-y-3">
         {tasks.data?.map((t) => <TaskRow key={t.id} task={t} onToggle={() => toggle.mutate(t)} />)}
-        <form onSubmit={(e) => { e.preventDefault(); submit() }} className="space-y-2 border border-context-line bg-white/60 p-3">
+        <form onSubmit={(e) => { e.preventDefault(); submit() }} className="space-y-2 border border-[#d9cebf] bg-white/60 p-3">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${DEFAULT_TITLE} (или своё: «после отпуска»)`} aria-label="Что сделать" className={inputClass} />
           <div className="flex flex-wrap items-center gap-1.5">
             {PRESETS.map(([label, n]) => (

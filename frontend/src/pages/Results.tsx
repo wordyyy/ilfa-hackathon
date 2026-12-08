@@ -58,33 +58,23 @@ export default function Results() {
 
 function Funnel({ data }: { data: ResultsData }) {
   const t = data.totals
-  // ноль и «нет базы» — разные состояния: доля от нуля связавшихся не 0 %, а не определена
-  const share = (v: number) => (t.contacted ? `${percent(v, 1)} от связавшихся` : 'доля не считается: никто не связался')
   const cells = [
-    { label: 'Связались', value: number(t.contacted), unit: plural(t.contacted, 'пациент', 'пациента', 'пациентов'), hint: `${number(t.messages)} ${plural(t.messages, 'отметка', 'отметки', 'отметок')} отправки` },
-    { label: 'Записались', value: number(t.booked), unit: plural(t.booked, 'пациент', 'пациента', 'пациентов'), hint: share(t.booked_rate) },
-    { label: 'Вернулись', value: number(t.returned), unit: plural(t.returned, 'пациент', 'пациента', 'пациентов'), hint: share(t.conversion) },
-    { label: 'Выручка вернувшихся', value: money(t.revenue), unit: '', hint: 'услуги визитов после сообщения' },
+    { label: 'Связались', value: number(t.contacted), hint: `${number(t.messages)} ${plural(t.messages, 'отметка', 'отметки', 'отметок')} отправки` },
+    { label: 'Записались', value: number(t.booked), hint: `${percent(t.booked_rate, 1)} от связавшихся` },
+    { label: 'Вернулись', value: number(t.returned), hint: `${percent(t.conversion, 1)} от связавшихся` },
+    { label: 'Выручка вернувшихся', value: money(t.revenue), hint: 'визиты после сообщения' },
   ]
   return (
-    <section aria-labelledby="funnel-period">
-    <h2 id="funnel-period" className="mb-2 text-[13px] font-semibold text-stone-900">
-      {data.days ? `За ${data.days} дней${data.since ? `, с ${date(data.since)}` : ''}` : 'За всё время работы CRM'}
-    </h2>
     <Card className="grid grid-cols-2 lg:grid-cols-4">
       {cells.map((c, i) => (
         <div key={c.label} className={clsx('min-w-0 px-4 py-3.5 sm:px-5', i % 2 === 1 && 'border-l border-stone-200',
           i >= 2 && 'border-t border-stone-200 lg:border-t-0', i === 2 && 'lg:border-l')}>
           <div className="text-[12px] font-medium tracking-[0.01em] text-stone-500">{c.label}</div>
-          <div className="mt-1 flex min-w-0 items-baseline gap-1.5">
-            <span className="tabular truncate text-[22px] leading-tight font-semibold tracking-[-0.02em] text-stone-900">{c.value}</span>
-            {c.unit && <span className="text-[12px] text-stone-600">{c.unit}</span>}
-          </div>
+          <div className="tabular mt-1 truncate text-[22px] leading-tight font-semibold tracking-[-0.02em] text-stone-900">{c.value}</div>
           <div className="mt-0.5 text-[12px] text-stone-500">{c.hint}</div>
         </div>
       ))}
     </Card>
-    </section>
   )
 }
 

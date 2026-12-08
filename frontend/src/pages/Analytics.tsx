@@ -4,12 +4,18 @@ import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardHeader, ErrorBox, PageHeader, Skeleton, Stat } from '../components/ui'
 import { api, type Analytics as Data } from '../lib/api'
-import { CHART, heat } from '../lib/chart'
 import { date, moneyCompact, monthLabel, number, percent, plural } from '../lib/format'
 
 const pct = (v: number | null) => (v === null ? '—' : percent(v))
-const TICK = CHART.tick
-const TOOLTIP = CHART.tooltip
+const TICK = { fontSize: 12, fill: '#78716c' }
+const TOOLTIP = { borderRadius: 12, border: '1px solid #e7e5e4', fontSize: 13 }
+
+/** Цвет ячейки тепловой карты: чем больше вернулось, тем насыщеннее бронза. */
+function heat(v: number | null, max: number) {
+  if (v === null) return { background: 'transparent', color: '#d6d3d1' }
+  const a = max > 0 ? 0.08 + 0.72 * (v / max) : 0.08
+  return { background: `rgba(139, 106, 74, ${a.toFixed(2)})`, color: a > 0.55 ? '#fff' : '#1c1917' }
+}
 
 /** Аналитика пациентов: где деньги, где теряем, с какой услуги приходят самые верные. */
 export default function Analytics() {
@@ -95,12 +101,12 @@ export default function Analytics() {
         <div className="h-64 px-3 pb-4">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data.weekdays} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke={CHART.grid} vertical={false} />
+              <CartesianGrid stroke="#f0ebe5" vertical={false} />
               <XAxis dataKey="weekday" tickLine={false} axisLine={false} tick={TICK} />
               <YAxis tickLine={false} axisLine={false} tick={TICK} width={48} />
-              <Tooltip contentStyle={TOOLTIP} cursor={{ fill: '#f6f5f9' }}
+              <Tooltip contentStyle={TOOLTIP} cursor={{ fill: '#faf5ef' }}
                 formatter={(v, _name, item) => [`${number(Number(v))} · ${moneyCompact(Number(item.payload.revenue))}`, 'Визитов · выручка']} />
-              <Bar dataKey="visits" fill={CHART.series} isAnimationActive={false} />
+              <Bar dataKey="visits" fill="#a8825c" isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>

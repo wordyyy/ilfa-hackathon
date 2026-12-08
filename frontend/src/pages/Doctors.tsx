@@ -85,7 +85,7 @@ export default function Doctors() {
               const others = data.rows.filter((x) => x.doctor === r.doctor && x.group !== group.code)
               return (
                 <Fragment key={r.doctor}>
-                  <tr className={clsx('cursor-pointer border-b border-stone-100 hover:bg-stone-50', !r.reliable && 'text-stone-500')}
+                  <tr className={clsx('cursor-pointer border-b border-stone-100 hover:bg-brand-50/40', !r.reliable && 'text-stone-500')}
                     onClick={() => setOpen(expanded ? null : r.doctor)}>
                     <td className="px-5 py-3">
                       <div className="flex flex-wrap items-center gap-2">

@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { StatusBadge } from '../components/patient/CommunicationHistory'
-import { Card, ErrorBox, OutcomeStamp, PageHeader, Pager, Skeleton, Stat } from '../components/ui'
+import { OutcomeBadge, StatusBadge } from '../components/patient/CommunicationHistory'
+import { Card, ErrorBox, PageHeader, Pager, Skeleton, Stat } from '../components/ui'
 import { api, CHANNEL_TITLES } from '../lib/api'
 import { dateTime, number, percent, plural } from '../lib/format'
 import { cardUrl, useFrom } from '../lib/rowLink'
@@ -29,13 +29,13 @@ export default function Journal() {
         <Stat label="Отправлено" value={number(stats.sent)} hint={`${number(stats.contacted)} ${plural(stats.contacted, 'пациенту', 'пациентам', 'пациентам')}`} />
         <Stat label="Записались" value={number(stats.booked)} hint="по итогу контакта" />
         <Stat label="Вернулись" value={number(stats.returned)} hint="пациентов с визитом после сообщения" />
-        <Stat label="Конверсия" value={stats.contacted ? percent(stats.conversion, 1) : '—'} hint={stats.contacted ? 'вернулись от связавшихся' : 'нет базы: контактов не было'} />
+        <Stat label="Конверсия" value={percent(stats.conversion, 1)} />
         <Stat label="Ошибки отправки" value={number(stats.failed)} />
       </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-stone-200 bg-stone-50 text-left text-[12px] text-stone-600">
+            <tr className="border-b border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
               {['Когда', 'Пациент', 'Повод', 'Шаблон', 'Канал', 'Менеджер', 'Итог', 'Статус'].map((h) => <th key={h} className="px-5 py-3 font-medium">{h}</th>)}
             </tr>
           </thead>
@@ -48,7 +48,7 @@ export default function Journal() {
                 <td className="px-5 py-3 text-stone-600">{c.template_title ?? 'Своё сообщение'}</td>
                 <td className="px-5 py-3 text-stone-600">{CHANNEL_TITLES[c.channel] ?? c.channel}</td>
                 <td className="px-5 py-3 text-stone-600">{c.user_name ?? '—'}</td>
-                <td className="px-5 py-3">{c.outcome ? <OutcomeStamp outcome={c.outcome} /> : <span className="text-[12.5px] text-stone-500">итог не записан</span>}</td>
+                <td className="px-5 py-3">{c.outcome ? <OutcomeBadge c={c} /> : <span className="text-stone-500">—</span>}</td>
                 <td className="px-5 py-3"><StatusBadge c={c} /></td>
               </tr>
             ))}

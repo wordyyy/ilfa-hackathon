@@ -1,7 +1,6 @@
 import clsx from 'clsx'
-import { Check, ChevronLeft, ChevronRight, Lock, RotateCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { OUTCOMES, type Outcome } from '../lib/api'
 import { initials } from '../lib/format'
 import { REASON_TYPES, reasonType } from '../lib/reasons'
 import { buttonClass, contactState, type ButtonSize, type ButtonVariant } from '../lib/ui'
@@ -28,7 +27,7 @@ export function CardHeader({ title, hint, action }: { title: string; hint?: stri
 /** Раздел контекстной панели карточки: без своей подложки, отделён линией — панель читается как одно целое. */
 export function PanelSection({ title, hint, action, children, className }: { title: string; hint?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={clsx('border-t border-context-line px-5 py-4 first:border-t-0', className)}>
+    <section className={clsx('border-t border-[#d9cebf] px-5 py-4 first:border-t-0', className)}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-stone-900">{title}</h2>
@@ -58,7 +57,7 @@ export function Stat({ label, value, hint, icon }: { label: string; value: strin
   return (
     <Card className="min-w-0 px-4 py-3.5 sm:px-5">
       <div className="flex items-center gap-1.5 text-[12px] font-medium tracking-[0.01em] text-stone-500">
-        {icon && <span className="shrink-0 text-stone-500 [&>svg]:size-3.5">{icon}</span>}
+        {icon && <span className="shrink-0 text-brand-600 [&>svg]:size-3.5">{icon}</span>}
         <span className="min-w-0">{label}</span>
       </div>
       <div className="tabular mt-1.5 text-xl leading-tight font-semibold tracking-[-0.02em] whitespace-nowrap text-stone-900 sm:text-[22px]">{value}</div>
@@ -72,7 +71,7 @@ export function Avatar({ p, size = 'md' }: { p: { id: number; last_name: string;
     <span
       aria-hidden="true"
       className={clsx(
-        'inline-grid shrink-0 place-items-center bg-stone-100 font-semibold text-stone-700 ring-1 ring-stone-200 ring-inset',
+        'inline-grid shrink-0 place-items-center bg-brand-50 font-semibold text-brand-800 ring-1 ring-brand-200 ring-inset',
         size === 'lg' ? 'size-12 text-base' : 'size-8 text-[12px]',
       )}
     >
@@ -106,54 +105,19 @@ export function RecencyBadge({ days }: { days: number }) {
   return <Badge tone="red">потерян</Badge>
 }
 
-/** Можно ли писать: «можно» — зелёным с галочкой; ограничение — штриховкой, замком и подписью,
-    чтобы с первого взгляда отличаться и от выбранной строки, и от просрочки. */
 export function ContactBadge({ p }: { p: { phone: string | null; marketing_consent: boolean } }) {
   const s = contactState(p)
-  return s.ok ? (
-    <span className="inline-flex h-5 shrink-0 items-center gap-1 text-[12px] leading-none font-semibold whitespace-nowrap text-ok">
-      <Check className="size-3.5" strokeWidth={2.5} aria-hidden="true" />{s.label}
-    </span>
-  ) : (
-    <span className="hatch inline-flex h-5 shrink-0 items-center gap-1 px-1.5 text-[11.5px] leading-none font-medium whitespace-nowrap text-restricted ring-1 ring-stone-300 ring-inset">
-      <Lock className="size-3" strokeWidth={2.25} aria-hidden="true" />{s.label}
-    </span>
-  )
+  return <Badge tone={s.ok ? 'green' : 'neutral'}>{s.label}</Badge>
 }
 
-/** Оттиск итога контакта — фирменный знак CRM: один и тот же в очереди, карточке и журнале.
-    Сплошная рамка — итог записан, пунктир — отправка отмечена, итога ещё нет. */
-export function Stamp({ children, pending = false, tone = 'brand', fresh = false, className }: {
-  children: ReactNode; pending?: boolean; tone?: 'brand' | 'ok' | 'overdue' | 'ink'; fresh?: boolean; className?: string
-}) {
-  const color = { brand: 'text-brand-700', ok: 'text-ok', overdue: 'text-overdue', ink: 'text-stone-700' }[tone]
-  return <span data-pending={pending || undefined} className={clsx('stamp', color, fresh && 'animate-stamp-in', className)}>{children}</span>
-}
-
-/** Квадрат типа повода. Сверка истории — пустой квадрат с пунктиром: «не подтверждено», а не ещё один цвет. */
-export function ReasonSquare({ segment, className }: { segment: string | null | undefined; className?: string }) {
-  const type = reasonType(segment)
-  const t = REASON_TYPES[type]
-  return <span aria-hidden="true" className={clsx('inline-block size-2 shrink-0', type === 'review' ? 'border border-dashed border-current' : t.bg, className)} />
-}
-
-/** Тип повода: квадратный маркер и название типа текстом — цвет одинаков во всех экранах. На тёмной плашке — светлая подпись. */
-export function ReasonMark({ segment, className, onDark = false }: { segment: string | null | undefined; className?: string; onDark?: boolean }) {
+/** Тип повода: квадратный маркер и название типа текстом — цвет одинаков во всех экранах. */
+export function ReasonMark({ segment, className }: { segment: string | null | undefined; className?: string }) {
   const t = REASON_TYPES[reasonType(segment)]
   return (
-    <span className={clsx('inline-flex items-center gap-1.5 text-[11.5px] leading-none font-semibold tracking-[0.02em]', onDark ? 'text-white/85' : t.text, className)}>
-      <ReasonSquare segment={segment} className={clsx(onDark && 'ring-1 ring-white/70', onDark && reasonType(segment) === 'review' && 'text-white')} />{t.label}
+    <span className={clsx('inline-flex items-center gap-1.5 text-[11.5px] leading-none font-semibold tracking-[0.02em]', t.text, className)}>
+      <span aria-hidden="true" className={clsx('size-2 shrink-0', t.bg)} />{t.label}
     </span>
   )
-}
-
-const OUTCOME_TONE: Record<Outcome, 'brand' | 'ok' | 'overdue' | 'ink'> = { booked: 'ok', declined: 'ink', callback: 'brand', no_answer: 'brand' }
-
-/** Оттиск по последнему контакту: итог — сплошной в цвете смысла (записался — зелёный), без итога — пунктир «отправлено». */
-export function OutcomeStamp({ outcome, fresh, className }: { outcome: Outcome | null | undefined; fresh?: boolean; className?: string }) {
-  return outcome
-    ? <Stamp tone={OUTCOME_TONE[outcome]} fresh={fresh} className={className}>{OUTCOMES[outcome]}</Stamp>
-    : <Stamp pending tone="ink" fresh={fresh} className={className}>Отправлено</Stamp>
 }
 
 export function Skeleton({ className }: { className?: string }) {
@@ -179,7 +143,7 @@ export function Button({ variant = 'primary', size = 'md', className, ...props }
 }
 
 export const inputClass =
-  'block w-full border border-stone-400/70 bg-white px-3 py-2 text-sm text-stone-900 outline-none transition-[border-color,box-shadow] duration-100 placeholder:text-stone-500 hover:border-stone-400 focus:border-brand-600 focus:ring-3 focus:ring-brand-500/20'
+  'block w-full border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none transition-[border-color,box-shadow] duration-100 placeholder:text-stone-500 hover:border-stone-400 focus:border-brand-600 focus:ring-3 focus:ring-brand-500/15'
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
