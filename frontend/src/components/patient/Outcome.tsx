@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, CONTACT_KEYS, OUTCOMES, type Communication, type Outcome as OutcomeCode } from '../../lib/api'
 import { date, inDays } from '../../lib/format'
 import { useToast } from '../../lib/toast'
@@ -22,12 +23,14 @@ export function Outcome({ comm }: { comm: Communication }) {
   const [picked, setPicked] = useState(comm.outcome)
   const [preview, setPreview] = useState<OutcomeCode | null>(null)  // наведение или фокус: что произойдёт при нажатии
   const inFlight = useRef(false)  // повторное нажатие до ответа сервера не отправляет итог второй раз
+  const [saved, setSaved] = useState<{ outcome: OutcomeCode; when?: string } | null>(null)  // куда ушёл результат
   const save = useMutation({
     mutationFn: ({ outcome, when }: { outcome: OutcomeCode; when?: string }) => api.setOutcome(comm.id, outcome, when),
     onSettled: () => { inFlight.current = false },
     onSuccess: (c, { outcome, when }) => {
       setAskDate(false)
-      setPreview(null)  // после сохранения подсказка показывает записанный итог, даже если фокус остался на кнопке
+      setPreview(null)
+      setSaved({ outcome, when })  // после сохранения подсказка показывает записанный итог, даже если фокус остался на кнопке
       setPicked(c.outcome)
       CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
       toast(outcome === 'callback' && when ? `Итог записан, перезвонить ${date(when)}` : `Итог записан: ${OUTCOMES[c.outcome!].toLowerCase()}`)
@@ -75,6 +78,16 @@ export function Outcome({ comm }: { comm: Communication }) {
             {save.isPending ? 'Ставим…' : 'Поставить задачу'}
           </button>
         </div>
+      )}
+      {saved && !save.isPending && (
+        <p role="status" className="border border-[#d9cebf] bg-white/70 px-3 py-2 text-[12.5px] leading-relaxed text-stone-800">
+          Итог виден в <Link to="/journal" className="font-medium text-brand-700 underline underline-offset-4">журнале</Link>
+          {saved.outcome === 'no_answer' && <>; задача «Перезвонить» на завтра — в <Link to="/tasks" className="font-medium text-brand-700 underline underline-offset-4">задачах</Link></>}
+          {saved.outcome === 'callback' && <>; задача «Перезвонить» на {date(saved.when ?? inDays(1))} — в <Link to="/tasks" className="font-medium text-brand-700 underline underline-offset-4">задачах</Link></>}
+          {saved.outcome === 'booked' && <>; пациент выйдет из очереди на 60 дней</>}
+          {saved.outcome === 'declined' && <>; беспокоить не будем полгода</>}
+          . Дальше — следующий пациент.
+        </p>
       )}
       {save.error && (
         <p role="alert" className="border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-900">

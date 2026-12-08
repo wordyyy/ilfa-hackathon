@@ -126,8 +126,28 @@ def segments(as_of: date | None = None, session: Session = Depends(get_session))
     }
 
 
-def _queue_item(choice: OutreachChoice, patient: Patient) -> dict:
+def _queue_evidence(choice: OutreachChoice):
+    """Событие-повод: визит, услуга и срок контроля, если он указан в истории."""
     p = choice.profile
+    if p.review is not None:
+        return p.review.evidence, None
+    trigger = p.triggers[0] if p.triggers else None
+    return (trigger.evidence if trigger else None), trigger
+
+
+def _last_contacts(session: Session, ids: list[int]) -> dict[int, dict]:
+    """Последнее отправленное сообщение каждого пациента: когда, каким каналом, чем закончилось."""
+    out: dict[int, dict] = {}
+    rows = session.scalars(select(Communication).where(Communication.patient_id.in_(ids), Communication.status == "sent")
+                           .order_by(Communication.created_at.desc(), Communication.id.desc()))
+    for c in rows:
+        out.setdefault(c.patient_id, {"date": c.created_at, "channel": c.channel, "outcome": c.outcome})
+    return out
+
+
+def _queue_item(choice: OutreachChoice, patient: Patient, last_contact: dict | None = None) -> dict:
+    p = choice.profile
+    evidence, trigger = _queue_evidence(choice)
     return {
         "patient_id": p.patient_id, "last_name": patient.last_name, "first_name": patient.first_name,
         "sex": p.sex, "phone": patient.phone, "marketing_consent": patient.marketing_consent,
@@ -136,6 +156,12 @@ def _queue_item(choice: OutreachChoice, patient: Patient) -> dict:
         "other_segments": [t.code for t in p.all_triggers if t.code != choice.primary_segment],
         "priority": round(p.priority, 1), "days_since_last": p.days_since_last, "ltv": round(p.ltv, 2),
         "visits": p.visits, "is_child": p.is_child,
+        # стоматологическая суть повода: какая услуга, когда был визит-основание, срок контроля
+        "service": (evidence.service if evidence and evidence.service else None) or p.key_service,
+        "event_date": evidence.visit_date if evidence else None,
+        "event_days": trigger.days if trigger else None,
+        "due_date": evidence.due_date if evidence else None,
+        "last_contact": last_contact,
     }
 
 
@@ -149,11 +175,13 @@ def queue(segment: str | None = None, q: str | None = None, ready: bool = False,
     page = items[offset: offset + limit]
     ids = [choice.profile.patient_id for choice in page]
     patients = {p.id: p for p in session.scalars(select(Patient).where(Patient.id.in_(ids)))}
+    contacts = _last_contacts(session, ids)
     return {
         "total": len(items),
         "ready_total": len(ready_choices),
         "as_of": cutoff,
-        "items": [_queue_item(choice, patients[choice.profile.patient_id]) for choice in page],
+        "items": [_queue_item(choice, patients[choice.profile.patient_id], contacts.get(choice.profile.patient_id))
+                  for choice in page],
     }
 
 

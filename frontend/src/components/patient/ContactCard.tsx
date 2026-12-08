@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, type PatientCard } from '../../lib/api'
 import { useToast } from '../../lib/toast'
-import { Button, Card, CardHeader, Field, inputClass } from '../ui'
+import { Button, Field, inputClass, PanelSection } from '../ui'
 
 export function ContactCard({ patient }: { patient: PatientCard }) {
   const qc = useQueryClient()
@@ -28,9 +28,8 @@ export function ContactCard({ patient }: { patient: PatientCard }) {
   const dirty = phone !== (patient.phone ?? '') || consent !== patient.marketing_consent || note !== (patient.note ?? '')
 
   return (
-    <Card>
-      <CardHeader title="Контакты" hint="В выгрузках телефонов нет — заполняет менеджер" />
-      <div className="space-y-3 px-5 pb-5">
+    <PanelSection title="Телефон и согласие" hint="В выгрузках телефонов нет — заполняет менеджер">
+      <div className="space-y-3">
         <Field label="Телефон">
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 900 000-00-00" className={inputClass} inputMode="tel" />
         </Field>
@@ -50,6 +49,6 @@ export function ContactCard({ patient }: { patient: PatientCard }) {
           {save.isPending ? 'Сохраняем…' : 'Сохранить'}
         </Button>
       </div>
-    </Card>
+    </PanelSection>
   )
 }

@@ -5,7 +5,7 @@ import { api, TASK_KEYS, type Task } from '../../lib/api'
 import { date, inDays } from '../../lib/format'
 import { useToast } from '../../lib/toast'
 import { TaskRow } from '../TaskRow'
-import { Button, Card, CardHeader, inputClass } from '../ui'
+import { Button, inputClass, PanelSection } from '../ui'
 
 const DEFAULT_TITLE = 'Перезвонить пациенту'
 const PRESETS: [string, number][] = [['Завтра', 1], ['Через неделю', 7], ['Через месяц', 30]]
@@ -34,11 +34,10 @@ export function TaskCard({ patientId }: { patientId: number }) {
   const toggle = useMutation({ mutationFn: (t: Task) => api.updateTask(t.id, !t.done), onSuccess: refresh })
 
   return (
-    <Card>
-      <CardHeader title="Задачи" hint="Перезвонить, напомнить, отложить контакт" />
-      <div className="space-y-3 px-5 pb-5">
+    <PanelSection title="Задачи по пациенту" hint="Пока срок задачи не наступил, пациента нет в очереди возврата">
+      <div className="space-y-3">
         {tasks.data?.map((t) => <TaskRow key={t.id} task={t} onToggle={() => toggle.mutate(t)} />)}
-        <form onSubmit={(e) => { e.preventDefault(); submit() }} className="space-y-2 border border-stone-200 bg-stone-50 p-3">
+        <form onSubmit={(e) => { e.preventDefault(); submit() }} className="space-y-2 border border-[#d9cebf] bg-white/60 p-3">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${DEFAULT_TITLE} (или своё: «после отпуска»)`} aria-label="Что сделать" className={inputClass} />
           <div className="flex flex-wrap items-center gap-1.5">
             {PRESETS.map(([label, n]) => (
@@ -58,9 +57,8 @@ export function TaskCard({ patientId }: { patientId: number }) {
           <Button type="submit" variant="secondary" className="w-full" disabled={!due || create.isPending}>
             {create.isPending ? 'Добавляем…' : 'Добавить задачу'}
           </Button>
-          <p className="text-[12px] text-stone-500">Пока срок задачи не наступил, пациента нет в очереди возврата.</p>
         </form>
       </div>
-    </Card>
+    </PanelSection>
   )
 }

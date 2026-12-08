@@ -9,7 +9,7 @@ import { useUser } from '../../lib/auth'
 import { date } from '../../lib/format'
 
 import { useToast } from '../../lib/toast'
-import { Button, Card, Segmented, Skeleton } from '../ui'
+import { Button, ReasonMark, Segmented, Skeleton } from '../ui'
 import { NextPatient } from './NextPatient'
 import { Outcome } from './Outcome'
 
@@ -136,13 +136,13 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     && (!visit.due_date || entry.due_date === visit.due_date)))
 
   return (
-    <Card className="border-brand-300">
-      <div className="flex items-start gap-2.5 border-b border-brand-200 bg-brand-50 px-5 py-3.5">
+    <section className="border-t border-[#d9cebf] first:border-t-0">
+      <div className="flex items-start gap-2.5 px-5 pt-4">
         <Sparkles className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden="true" />
         <div>
           <h2 className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-stone-900">Повод и сообщение</h2>
-          <p className="mt-0.5 text-[13px] text-stone-600">
-            {needsReview ? 'Сначала сверьте историю визитов' : 'Почему связаться, готовый текст и итог контакта'}
+          <p className="mt-0.5 text-[12.5px] text-stone-600">
+            {needsReview ? 'Сначала сверьте историю визитов — отправка откроется после сверки' : 'Почему связаться, готовый текст и итог контакта'}
           </p>
         </div>
       </div>
@@ -168,6 +168,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
           <ul className="space-y-1.5">
             {recs.data.segments.map((s, i) => (
               <li key={s.code} className={clsx('text-[13px] leading-relaxed', i === 0 ? 'text-stone-800' : 'text-stone-500')}>
+                <div className="mb-1"><ReasonMark segment={s.code} /></div>
                 <span className={clsx('font-semibold', i === 0 ? 'text-stone-900' : 'text-stone-600')}>{s.title}</span> — {s.reason}
                 {s.sources?.includes('kev-4b') && (
                   <span className="ml-2 text-xs text-stone-500">{s.sources.includes('rules') ? 'Правила и Kev‑4B' : 'Kev‑4B'}</span>
@@ -248,6 +249,6 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
           </>
         )}
       </div>
-    </Card>
+    </section>
   )
 }

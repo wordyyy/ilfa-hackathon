@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { initials } from '../lib/format'
+import { REASON_TYPES, reasonType } from '../lib/reasons'
 import { buttonClass, contactState, type ButtonSize, type ButtonVariant } from '../lib/ui'
 
 /* Единый словарь CRM: прямые углы (радиусы обнулены в токенах), тонкая граница вместо тени у поверхностей,
@@ -20,6 +21,22 @@ export function CardHeader({ title, hint, action }: { title: string; hint?: stri
       </div>
       {action}
     </div>
+  )
+}
+
+/** Раздел контекстной панели карточки: без своей подложки, отделён линией — панель читается как одно целое. */
+export function PanelSection({ title, hint, action, children, className }: { title: string; hint?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={clsx('border-t border-[#d9cebf] px-5 py-4 first:border-t-0', className)}>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-stone-900">{title}</h2>
+          {hint && <p className="mt-0.5 text-[12.5px] text-stone-600">{hint}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
   )
 }
 
@@ -91,6 +108,16 @@ export function RecencyBadge({ days }: { days: number }) {
 export function ContactBadge({ p }: { p: { phone: string | null; marketing_consent: boolean } }) {
   const s = contactState(p)
   return <Badge tone={s.ok ? 'green' : 'neutral'}>{s.label}</Badge>
+}
+
+/** Тип повода: квадратный маркер и название типа текстом — цвет одинаков во всех экранах. */
+export function ReasonMark({ segment, className }: { segment: string | null | undefined; className?: string }) {
+  const t = REASON_TYPES[reasonType(segment)]
+  return (
+    <span className={clsx('inline-flex items-center gap-1.5 text-[11.5px] leading-none font-semibold tracking-[0.02em]', t.text, className)}>
+      <span aria-hidden="true" className={clsx('size-2 shrink-0', t.bg)} />{t.label}
+    </span>
+  )
 }
 
 export function Skeleton({ className }: { className?: string }) {

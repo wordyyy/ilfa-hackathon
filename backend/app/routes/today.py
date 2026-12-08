@@ -33,6 +33,9 @@ def today(session: Session = Depends(get_session), user: User = Depends(current_
         # «записался» засчитывается в день, когда итог поставлен, — даже если сообщение ушло вчера
         "booked_today": session.scalar(mine.where(Communication.outcome == "booked", Communication.outcome_at >= start)),
         "top": [{"patient_id": x.patient_id, "last_name": names[x.patient_id].last_name,
-                 "first_name": names[x.patient_id].first_name, "segment_title": SEGMENTS[x.segment].title,
-                 "reason": x.triggers[0].reason, "ltv": round(x.ltv, 2)} for x in top],
+                 "first_name": names[x.patient_id].first_name, "segment": x.segment,
+                 "segment_title": SEGMENTS[x.segment].title, "reason": x.triggers[0].reason, "ltv": round(x.ltv, 2),
+                 "service": (x.triggers[0].evidence.service if x.triggers[0].evidence else None) or x.key_service,
+                 "event_date": x.triggers[0].evidence.visit_date if x.triggers[0].evidence else None,
+                 "days_since_last": x.days_since_last, "is_child": x.is_child} for x in top],
     }

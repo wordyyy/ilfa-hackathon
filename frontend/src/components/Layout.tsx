@@ -4,6 +4,7 @@ import { Calculator, ChartColumnIncreasing, FileText, HeartHandshake, History, L
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
+import { date } from '../lib/format'
 import { useUser } from '../lib/auth'
 import { Logo } from './Mark'
 
@@ -41,6 +42,7 @@ export default function Layout() {
     try { sessionStorage.setItem(QUEUE_KEY, location.search) } catch { /* приватный режим — просто не запоминаем */ }
   }, [location.pathname, location.search])
   const summary = useQuery({ queryKey: ['task-summary'], queryFn: api.taskSummary, refetchInterval: 60_000 })
+  const data = useQuery({ queryKey: ['summary'], queryFn: api.summary, staleTime: 5 * 60_000 })
   const logout = async () => {
     await api.logout().catch(() => undefined)
     window.location.assign('/')
@@ -79,7 +81,7 @@ export default function Layout() {
         <Logo className="size-8 shrink-0 ring-1 ring-white/15" />
         <div className="leading-tight">
           <div className="text-[15px] font-semibold tracking-[0.25em] text-cream">ИЛЬФА</div>
-          <div className="text-[11px] tracking-[0.01em] whitespace-nowrap text-stone-400">CRM возврата пациентов</div>
+          <div className="text-[11px] tracking-[0.01em] whitespace-nowrap text-stone-400">стоматология · CRM возврата</div>
         </div>
       </div>
       <nav className="flex flex-col gap-px" aria-label="Разделы">
@@ -92,7 +94,7 @@ export default function Layout() {
             className={({ isActive }) =>
               clsx(
                 'flex min-h-11 items-center gap-3 px-3 text-[13.5px] font-medium transition-colors duration-100 lg:min-h-9',
-                isActive ? 'bg-white/12 text-white' : 'text-stone-300 hover:bg-white/6 hover:text-white',
+                isActive ? 'bg-brand-600 font-semibold text-white' : 'text-stone-300 hover:bg-white/8 hover:text-white',
               )
             }
           >
@@ -105,6 +107,11 @@ export default function Layout() {
         ))}
       </nav>
       <div className="mt-auto space-y-3 pt-6">
+        {data.data && (
+          <p className="px-3 text-[11.5px] leading-snug text-stone-400">
+            Визиты в данных клиники<br /><span className="tabular font-medium text-stone-200">по {date(data.data.as_of)}</span>
+          </p>
+        )}
         <div className="flex items-center gap-3 border border-white/12 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-stone-100">{user.name}</div>
@@ -122,14 +129,14 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Графитовая колонка тянется на всю высоту страницы, а меню внутри неё прилипает к экрану:
           при любой высоте окна и длине страницы под меню не остаётся светлой полосы */}
-      <aside className="hidden w-60 shrink-0 bg-graphite text-stone-300 lg:block xl:w-64">
+      <aside className="hidden w-60 shrink-0 bg-shell text-stone-300 lg:block xl:w-64">
         <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto px-4 py-5">
           {content}
         </div>
       </aside>
 
       {/* Телефон и планшет: полоса сверху и выезжающее меню */}
-      <header className="sticky top-0 z-30 flex items-center gap-3 bg-graphite px-4 py-2.5 text-stone-300 lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center gap-3 bg-shell px-4 py-2.5 text-stone-300 lg:hidden">
         <Logo className="size-7 shrink-0 ring-1 ring-white/15" />
         <span className="text-sm font-semibold tracking-[0.25em] text-cream">ИЛЬФА</span>
         {summary.data?.due ? (
@@ -146,7 +153,7 @@ export default function Layout() {
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/45 [animation:fade-in_160ms_ease-out]" onClick={closeMenu} aria-hidden="true" />
           <div id="mobile-menu" ref={panel} role="dialog" aria-modal="true" aria-label="Меню"
-            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-panel-in flex-col overflow-y-auto bg-graphite px-4 py-5 text-stone-300 shadow-layer">
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-panel-in flex-col overflow-y-auto bg-shell px-4 py-5 text-stone-300 shadow-layer">
             <button onClick={closeMenu} aria-label="Закрыть меню" autoFocus
               className="absolute top-3 right-2 grid size-11 cursor-pointer place-items-center text-stone-400 hover:bg-white/10 hover:text-white">
               <X className="size-5" />

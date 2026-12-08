@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { ArrowLeft, Phone, ShieldCheck, ShieldOff, Stethoscope } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CommunicationHistory } from '../components/patient/CommunicationHistory'
 import { ContactCard } from '../components/patient/ContactCard'
+import { ContactSummary } from '../components/patient/ContactSummary'
 import { NextPatient } from '../components/patient/NextPatient'
 import { OutreachPanel } from '../components/patient/OutreachPanel'
 import { TaskCard } from '../components/patient/TaskCard'
@@ -16,6 +18,9 @@ export default function PatientCard() {
   const [search] = useSearchParams()
   const back = backLink(search.get('from'))
   const { data: p, error, isLoading, refetch } = useQuery({ queryKey: ['patient', id], queryFn: () => api.patient(id) })
+  useEffect(() => {  // очередь подсветит эту строку, когда менеджер вернётся к списку
+    try { sessionStorage.setItem('last-patient', id) } catch { /* приватный режим — без подсветки */ }
+  }, [id])
 
   if (error) return <ErrorBox error={error} onRetry={() => refetch()} />
   if (isLoading || !p) return <Skeleton className="h-96" />
@@ -61,8 +66,8 @@ export default function PatientCard() {
         </dl>
       </Card>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+        <Card>
           <CardHeader
             title="История лечения"
             hint={`${p.visits_count} ${plural(p.visits_count, 'визит', 'визита', 'визитов')}, новые сверху`}
@@ -72,13 +77,16 @@ export default function PatientCard() {
           </ol>
         </Card>
 
-        {/* на телефоне рекомендация и отметка — сразу под шапкой, история лечения — ниже */}
-        <div className="order-first space-y-4 lg:order-none">
+        {/* контекстная панель: связь, повод, действие и задачи рядом; на большом экране остаётся на виду,
+            пока менеджер листает историю. На телефоне — сразу под шапкой, история лечения ниже */}
+        <aside data-context aria-label="Работа с пациентом"
+          className="order-first border border-[#d9cebf] bg-context lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
+          <ContactSummary patient={p} />
           <OutreachPanel key={p.id} patient={p} />
-          <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
           <TaskCard patientId={p.id} />
+          <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
           <CommunicationHistory patientId={p.id} />
-        </div>
+        </aside>
       </div>
     </>
   )

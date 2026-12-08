@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { Card, CardHeader, ErrorBox, PageHeader, Segmented, Skeleton } from '../components/ui'
+import { Card, CardHeader, ErrorBox, PageHeader, ReasonMark, Segmented, Skeleton } from '../components/ui'
 import { api, OUTCOMES, type Outcome, type Results as ResultsData, type ResultsGroup } from '../lib/api'
 import { useUser } from '../lib/auth'
 import { date, money, number, percent, plural } from '../lib/format'
@@ -39,7 +39,7 @@ export default function Results() {
           ) : (
             <>
               <Breakdown title="По поводам" hint="Факт рядом с допущением, на котором построен прогноз «Экономики»" first="Повод"
-                rows={data.by_segment.map((s) => ({ key: s.code ?? 'none', name: s.title, group: s, assumed: s.assumed }))} />
+                rows={data.by_segment.map((s) => ({ key: s.code ?? 'none', name: s.title, group: s, assumed: s.assumed, segment: s.code ?? '' }))} />
               <Breakdown title="По менеджерам" hint="Запись, возврат и выручка засчитываются тому, кто написал пациенту первым за период" first="Менеджер"
                 rows={data.by_manager.map((m) => ({ key: String(m.user_id), name: m.name, group: m, messages: m.messages }))} />
               <Outcomes outcomes={data.outcomes} messages={data.totals.messages} />
@@ -78,7 +78,7 @@ function Funnel({ data }: { data: ResultsData }) {
   )
 }
 
-type Row = { key: string; name: string; group: ResultsGroup; assumed?: number | null; messages?: number }
+type Row = { key: string; name: string; group: ResultsGroup; assumed?: number | null; messages?: number; segment?: string }
 
 function Breakdown({ title, hint, first, rows }: { title: string; hint: string; first: string; rows: Row[] }) {
   const withAssumed = rows.some((r) => r.assumed !== undefined)
@@ -105,7 +105,9 @@ function Breakdown({ title, hint, first, rows }: { title: string; hint: string; 
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} className="border-b border-stone-100 last:border-0">
-                <td className="sticky left-0 z-10 min-w-36 bg-white px-5 py-2.5 font-medium text-stone-900">{r.name}</td>
+                <td className="sticky left-0 z-10 min-w-36 bg-white px-5 py-2.5 font-medium text-stone-900">
+                  {r.segment !== undefined && <div className="mb-1"><ReasonMark segment={r.segment} /></div>}{r.name}
+                </td>
                 {withMessages && <td className={clsx(td, 'text-stone-600')}>{number(r.messages ?? 0)}</td>}
                 <td className={td}>{number(r.group.contacted)}</td>
                 <td className={td}>{number(r.group.booked)}</td>

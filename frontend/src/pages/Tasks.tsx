@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { TaskRow } from '../components/TaskRow'
 import { Link } from 'react-router-dom'
-import { Card, CardHeader, ErrorBox, PageHeader, Segmented, Skeleton } from '../components/ui'
+import clsx from 'clsx'
+import { Card, ErrorBox, PageHeader, Segmented, Skeleton } from '../components/ui'
 import { api, TASK_KEYS, type Task } from '../lib/api'
-import { inDays } from '../lib/format'
+import { inDays, plural } from '../lib/format'
 
 export default function Tasks() {
   const qc = useQueryClient()
@@ -50,9 +51,12 @@ export default function Tasks() {
         <div className="space-y-4">
           {groups.filter((g) => g.items.length).map((g) => (
             <Card key={g.title}>
-              <CardHeader title={`${g.title} · ${g.items.length}`} />
-              <div className="space-y-3.5 px-5 pb-5">
-                {g.items.map((t) => <TaskRow key={t.id} task={t} showPatient onToggle={() => toggle.mutate(t)} />)}
+              <div className={clsx('flex items-baseline justify-between border-b border-stone-200 px-5 py-3', g.title === 'Просрочено' && 'bg-rose-50')}>
+                <h2 className={clsx('text-[15px] font-semibold', g.title === 'Просрочено' ? 'text-overdue' : 'text-stone-900')}>{g.title}</h2>
+                <span className="tabular text-[13px] text-stone-600">{g.items.length} {plural(g.items.length, 'задача', 'задачи', 'задач')}</span>
+              </div>
+              <div className="space-y-3.5 px-5 py-4">
+                {g.items.map((t) => <TaskRow key={t.id} task={t} today={today} showPatient onToggle={() => toggle.mutate(t)} />)}
               </div>
             </Card>
           ))}

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import current_user, utcnow
 from ..clock import clinic_today
-from ..db import Patient, Task, User, get_session
+from ..db import Communication, Patient, Task, User, get_session
 
 router = APIRouter()
 DUPLICATE_WINDOW = timedelta(minutes=2)  # та же задача тому же пациенту за 2 минуты — повтор, а не новая
@@ -32,18 +32,21 @@ class TaskPatch(BaseModel):
     done: bool
 
 
-def task_dict(t: Task, patient: Patient, author: str | None) -> dict:
+def task_dict(t: Task, patient: Patient, author: str | None, source: Communication | None = None) -> dict:
     return {
         "id": t.id, "patient_id": t.patient_id, "patient_name": f"{patient.last_name} {patient.first_name}",
         "title": t.title, "due_date": t.due_date, "done": t.done, "done_at": t.done_at, "created_at": t.created_at,
         "author": author, "overdue": not t.done and t.due_date < clinic_today(),
+        # задача поставлена итогом контакта — откуда она взялась
+        "source": {"date": source.created_at, "outcome": source.outcome, "channel": source.channel} if source else None,
     }
 
 
 def _rows(session: Session, *where, order=()):
-    stmt = (select(Task, Patient, User.name).join(Patient, Patient.id == Task.patient_id)
-            .outerjoin(User, User.id == Task.user_id).where(*where).order_by(*order))
-    return [task_dict(t, p, name) for t, p, name in session.execute(stmt)]
+    stmt = (select(Task, Patient, User.name, Communication).join(Patient, Patient.id == Task.patient_id)
+            .outerjoin(User, User.id == Task.user_id).outerjoin(Communication, Communication.task_id == Task.id)
+            .where(*where).order_by(*order))
+    return [task_dict(t, p, name, c) for t, p, name, c in session.execute(stmt)]
 
 
 @router.get("/api/tasks")

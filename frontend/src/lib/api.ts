@@ -86,6 +86,8 @@ export interface QueueItem {
   status: 'ready' | 'needs_review' | 'no_template'
   primary_segment: string | null
   priority: number; days_since_last: number; ltv: number; visits: number; is_child: boolean
+  service: string | null; event_date: string | null; event_days: number | null; due_date: string | null
+  last_contact: { date: string; channel: Channel; outcome: Outcome | null } | null
 }
 export interface QueuePage { total: number; ready_total: number; as_of: string; items: QueueItem[] }
 
@@ -128,7 +130,8 @@ export interface Communication {
 }
 export interface Today {
   date: string; tasks_overdue: number; tasks_today: number; ready: number; sent_today: number; booked_today: number
-  top: { patient_id: number; last_name: string; first_name: string; segment_title: string; reason: string; ltv: number }[]
+  top: { patient_id: number; last_name: string; first_name: string; segment: string; segment_title: string; reason: string; ltv: number
+    service: string | null; event_date: string | null; days_since_last: number; is_child: boolean }[]
 }
 export interface Analytics {
   as_of: string; first_date: string | null; start_month: string | null
@@ -186,6 +189,7 @@ export interface Task {
   id: number; patient_id: number; patient_name: string; title: string; due_date: string
   done: boolean; done_at: string | null; created_at: string; author: string | null; overdue: boolean
   duplicate?: boolean  // такая же задача уже была поставлена только что — вернули её
+  source: { date: string; outcome: Outcome | null; channel: Channel } | null  // контакт, итог которого поставил задачу
 }
 
 /** Что обновить после изменения задачи: списки задач, счётчик, очередь (задача может отложить контакт). */
