@@ -68,3 +68,14 @@ def test_results_need_login(client):
 
     from app.main import app
     assert TestClient(app).get("/api/results").status_code == 401
+
+
+def test_follow_up_manager_is_listed(client, manager_client, add_visit):
+    pid = add_visit("Иванов Иван", "2026-08-01", [("Лечение кариеса", DOC, 5000)])
+    contact(client, pid)
+    contact(manager_client, pid, text="Перезваниваю, как договорились")
+    r = client.get("/api/results").json()
+    rows = {m["name"]: m for m in r["by_manager"]}
+    assert rows["Админ Тестовый"]["contacted"] == 1 and rows["Админ Тестовый"]["messages"] == 1
+    assert rows["Менеджер Тестовый"]["contacted"] == 0 and rows["Менеджер Тестовый"]["messages"] == 1
+    assert sum(m["messages"] for m in r["by_manager"]) == r["totals"]["messages"] == 2

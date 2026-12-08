@@ -40,7 +40,7 @@ export default function Results() {
             <>
               <Breakdown title="По поводам" hint="Факт рядом с допущением, на котором построен прогноз «Экономики»" first="Повод"
                 rows={data.by_segment.map((s) => ({ key: s.code ?? 'none', name: s.title, group: s, assumed: s.assumed }))} />
-              <Breakdown title="По менеджерам" hint="Кому из команды пациенты отвечают чаще" first="Менеджер"
+              <Breakdown title="По менеджерам" hint="Запись, возврат и выручка засчитываются тому, кто написал пациенту первым за период" first="Менеджер"
                 rows={data.by_manager.map((m) => ({ key: String(m.user_id), name: m.name, group: m, messages: m.messages }))} />
               <Outcomes outcomes={data.outcomes} messages={data.totals.messages} />
             </>
@@ -60,8 +60,8 @@ function Funnel({ data }: { data: ResultsData }) {
   const t = data.totals
   const cells = [
     { label: 'Связались', value: number(t.contacted), hint: `${number(t.messages)} ${plural(t.messages, 'отметка', 'отметки', 'отметок')} отправки` },
-    { label: 'Записались', value: number(t.booked), hint: `${percent(t.booked_rate)} от связавшихся` },
-    { label: 'Вернулись', value: number(t.returned), hint: `${percent(t.conversion)} от связавшихся` },
+    { label: 'Записались', value: number(t.booked), hint: `${percent(t.booked_rate, 1)} от связавшихся` },
+    { label: 'Вернулись', value: number(t.returned), hint: `${percent(t.conversion, 1)} от связавшихся` },
     { label: 'Выручка вернувшихся', value: money(t.revenue), hint: 'визиты после сообщения' },
   ]
   return (
@@ -110,8 +110,8 @@ function Breakdown({ title, hint, first, rows }: { title: string; hint: string; 
                 <td className={td}>{number(r.group.contacted)}</td>
                 <td className={td}>{number(r.group.booked)}</td>
                 <td className={td}>{number(r.group.returned)}</td>
-                <td className={clsx(td, 'font-medium text-stone-900')}>{percent(r.group.conversion)}</td>
-                {withAssumed && <td className={clsx(td, 'text-stone-500')}>{r.assumed == null ? '—' : percent(r.assumed)}</td>}
+                <td className={clsx(td, 'font-medium text-stone-900')}>{percent(r.group.conversion, 1)}</td>
+                {withAssumed && <td className={clsx(td, 'text-stone-500')}>{r.assumed == null ? '—' : percent(r.assumed, 1)}</td>}
                 <td className={clsx(td, 'pr-5 font-medium text-stone-900')}>{money(r.group.revenue)}</td>
               </tr>
             ))}

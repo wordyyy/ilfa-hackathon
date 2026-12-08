@@ -7,12 +7,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .clock import clinic_today, local_date
+from .clock import clinic_today, clinic_tz, local_date
 from .db import Communication, User, Visit, VisitItem
 from .profiles import as_of
 from .segments import SEGMENTS
@@ -31,9 +31,11 @@ def _group(contacted: int, booked: int, returned: int, revenue: float) -> dict:
 
 def results(session: Session, days: int | None = None) -> dict:
     since = clinic_today() - timedelta(days=days - 1) if days else None  # «7 дней» — сегодня и шесть предыдущих
-    sent = [c for c in session.scalars(select(Communication).where(Communication.status == "sent")
-                                       .order_by(Communication.created_at, Communication.id))
-            if since is None or local_date(c.created_at) >= since]
+    query = select(Communication).where(Communication.status == "sent")
+    if since is not None:  # начало дня клиники в UTC — так в базе хранится время отметок, фильтр идёт по индексу
+        start = datetime.combine(since, time.min, clinic_tz()).astimezone(timezone.utc).replace(tzinfo=None)
+        query = query.where(Communication.created_at >= start)
+    sent = session.scalars(query.order_by(Communication.created_at, Communication.id)).all()
 
     first: dict[int, Communication] = {}  # пациент → первое сообщение в периоде
     booked: set[int] = set()
@@ -75,8 +77,9 @@ def results(session: Session, days: int | None = None) -> dict:
     segments.sort(key=lambda s: (-s["contacted"], s["title"]))
 
     names = dict(session.execute(select(User.id, User.name)).all())
+    # в таблице все, кто отмечал отправку, — и те, кто только писал повторно чужим пациентам
     managers = [{"user_id": uid, "name": names.get(uid, "Без автора") if uid else "Без автора",
-                 "messages": messages_by_user[uid]} | summary(pids) for uid, pids in by_user.items()]
+                 "messages": count} | summary(by_user.get(uid, set())) for uid, count in messages_by_user.items()]
     managers.sort(key=lambda m: (-m["contacted"], m["name"]))
 
     return {
