@@ -13,6 +13,7 @@ import Login from './pages/Login'
 import PatientCard from './pages/PatientCard'
 import Patients from './pages/Patients'
 import Queue from './pages/Queue'
+import Results from './pages/Results'
 import Segments from './pages/Segments'
 import Staff from './pages/Staff'
 import Tasks from './pages/Tasks'
@@ -87,6 +88,7 @@ function AuthGate() {
             <Route path="patients/:id" element={<PatientCard />} />
             <Route path="templates" element={<Templates />} />
             <Route path="journal" element={<Journal />} />
+            <Route path="results" element={<Results />} />
             <Route path="economics" element={chart(<Economics />)} />
             {me.data.role === 'admin' && <Route path="import" element={<Import />} />}
             {me.data.role === 'admin' && <Route path="staff" element={<Staff />} />}

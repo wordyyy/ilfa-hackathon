@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..auth import current_user
-from ..clock import clinic_today, clinic_tz
+from ..clock import clinic_today, local_date
 from ..db import Communication, Patient, Task, Template, User, Visit, get_session
 from ..messages import context_for, render
 from ..profiles import begin_read_snapshot, compute_recommendation_profile, recommendation_date
@@ -36,8 +36,7 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def _local_date(utc_naive: datetime) -> date:
-    return utc_naive.replace(tzinfo=timezone.utc).astimezone(clinic_tz()).date()  # день клиники, а не сервера
+_local_date = local_date  # день клиники, а не сервера
 
 
 def comm_dict(c: Communication, template_title: str | None, user_name: str | None = None) -> dict:

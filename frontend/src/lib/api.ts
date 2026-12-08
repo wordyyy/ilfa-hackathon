@@ -164,6 +164,15 @@ export type Outcome = 'no_answer' | 'callback' | 'booked' | 'declined'
 export const OUTCOMES: Record<Outcome, string> = { no_answer: 'Не дозвонился', callback: 'Перезвонить', booked: 'Записался', declined: 'Отказался' }
 export interface Journal { total: number; stats: { sent: number; failed: number; contacted: number; returned: number; booked: number; conversion: number }; items: Communication[] }
 
+export interface ResultsGroup { contacted: number; booked: number; returned: number; revenue: number; booked_rate: number; conversion: number }
+export interface Results {
+  days: 7 | 30 | null; since: string | null; visits_as_of: string
+  totals: ResultsGroup & { messages: number }
+  outcomes: Record<Outcome | 'none', number>
+  by_segment: (ResultsGroup & { code: string | null; title: string; assumed: number | null })[]
+  by_manager: (ResultsGroup & { user_id: number | null; name: string; messages: number })[]
+}
+
 export interface Template { id: number; code: string | null; title: string; segment: string; audience: string; body: string; active: boolean }
 export type TemplateInput = Omit<Template, 'id' | 'code'>
 
@@ -183,7 +192,7 @@ export interface Task {
 export const TASK_KEYS = ['tasks', 'task-summary', 'patient-tasks', 'queue', 'segments', 'today']
 
 /** Что обновить после отметки отправки или итога контакта: историю, журнал, очередь и задачи. */
-export const CONTACT_KEYS = [...TASK_KEYS, 'communications', 'journal', 'next']
+export const CONTACT_KEYS = [...TASK_KEYS, 'communications', 'journal', 'next', 'results']
 
 export interface EconomicsSegment { code: string; title: string; count: number; avg_check: number; conversion: number }
 export interface EconomicsAssumptions { minutes_per_contact: number; hourly_cost: number; fixed_cost: number; margin: number }
@@ -240,6 +249,7 @@ export const api = {
   createUser: (body: { login: string; name: string; role: 'admin' | 'manager'; password: string }) => send<StaffUser>('/api/users', 'POST', body),
   updateUser: (id: number, body: StaffPatch) => send<StaffUser>(`/api/users/${id}`, 'PATCH', body),
   journal: (params: Params) => request<Journal>('/api/communications?' + qs(params)),
+  results: (days: 7 | 30 | null) => request<Results>('/api/results' + (days ? `?days=${days}` : '')),
   templates: () => request<Template[]>('/api/templates'),
   createTemplate: (body: TemplateInput) => send<Template>('/api/templates', 'POST', body),
   updateTemplate: (id: number, body: TemplateInput) => send<Template>(`/api/templates/${id}`, 'PUT', body),

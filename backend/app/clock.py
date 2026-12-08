@@ -20,3 +20,8 @@ def clinic_today() -> date:
 def day_start_utc() -> datetime:
     """Начало сегодняшнего дня клиники в UTC без зоны — так в базе хранится время отметок."""
     return datetime.combine(clinic_today(), time.min, clinic_tz()).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def local_date(utc_naive: datetime) -> date:
+    """День клиники для времени из базы (там UTC без зоны), а не день сервера."""
+    return utc_naive.replace(tzinfo=timezone.utc).astimezone(clinic_tz()).date()

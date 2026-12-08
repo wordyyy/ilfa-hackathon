@@ -18,6 +18,7 @@ from .routes import (
     outreach,
     patients,
     queue,
+    results,
     segments,
     staff,
     stats,
@@ -45,7 +46,8 @@ app = FastAPI(title="Ильфа CRM", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth_routes.router)
-for module in (analytics, patients, stats, queue, segments, templates, outreach, tasks, economics, today, staff, doctors):
+for module in (analytics, patients, stats, queue, segments, templates, outreach, results, tasks, economics, today, staff,
+               doctors):
     app.include_router(module.router, dependencies=[Depends(current_user)])
 
 
