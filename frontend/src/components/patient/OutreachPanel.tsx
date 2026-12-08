@@ -66,14 +66,17 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const needsReview = recs.data?.status === 'needs_review'
   // Повод есть, а шаблона нет — менеджер пишет сам; контакт всё равно учитывается по поводу
   const ownMessage = recs.data?.status === 'no_template'
-  const current = needsReview ? undefined : recs.data?.recommendations[active]
+  // Шаблонов после обновления могло стать меньше — тогда возвращаемся к рекомендуемому
+  const shown = active < (recs.data?.recommendations.length ?? 0) ? active : 0
+  const current = needsReview ? undefined : recs.data?.recommendations[shown]
   const refresh = () => CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
 
-  // Текст подставляется заново только при смене шаблона: правки менеджера не затираются при обновлении данных
+  // Текст подставляется заново только при смене шаблона: правки менеджера не затираются при обновлении данных,
+  // и своё сообщение не заменяется шаблоном, который появился, пока менеджер писал
   const [textFor, setTextFor] = useState<number | undefined>(undefined)
   if (current?.template_id !== textFor) {
     setTextFor(current?.template_id)
-    setText(current?.text ?? '')
+    if (textFor !== undefined || !text.trim()) setText(current?.text ?? '')
   }
 
   const undo = useMutation({
@@ -164,8 +167,8 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
               </div>
               <EvidenceVisits evidence={reviewEvidence} visitIds={visitIds} />
               <p className="mt-2 text-amber-900">
-                Мессенджеры и отметка отправки закрыты, пока вопрос не снят: проверьте эти визиты в программе клиники.
-                Отправка откроется сама, когда ответ появится в новой выгрузке визитов.
+                Мессенджеры и отметка отправки закрыты: писать пациенту по истории, которая может быть чужой или неполной, нельзя.
+                Проверьте эти визиты в программе клиники и передайте администратору, что нашли.
               </p>
             </div>
           </div>
@@ -192,12 +195,12 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
             {recommendations.length === 0 ? (
               <p className="border-t border-stone-200 pt-3.5 text-[12.5px] leading-relaxed text-stone-600">
                 Готового шаблона для этого повода нет — напишите сообщение сами и выберите, куда отправить.
-                {user.role === 'admin' && <> Чтобы в следующий раз текст был готов, <Link to="/templates" className="font-medium text-stone-800 underline underline-offset-2">добавьте шаблон</Link>.</>}
+                {user.role === 'admin' && <> Чтобы в следующий раз текст был готов, <Link to="/templates" target="_blank" rel="noopener" className="font-medium text-stone-800 underline underline-offset-2">добавьте шаблон</Link>.</>}
               </p>
             ) : (
               <>
                 <div className="border-t border-stone-200 pt-3.5">
-                  <div className="text-[12px] font-medium tracking-[0.01em] text-stone-500">{active === 0 ? 'Рекомендуемый шаблон' : 'Выбранный шаблон'}</div>
+                  <div className="text-[12px] font-medium tracking-[0.01em] text-stone-500">{shown === 0 ? 'Рекомендуемый шаблон' : 'Выбранный шаблон'}</div>
                   <div className="mt-0.5 text-[13.5px] font-semibold text-stone-900">{current?.title}</div>
                   {current?.reason && <div className="mt-0.5 text-[12px] text-stone-500">{current.reason}</div>}
                 </div>
@@ -212,9 +215,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {[{ r: recommendations[0], i: 0 }, ...others].map(({ r, i }) => (
                           <button key={r.template_id} onClick={() => choose(i)}
-                            aria-pressed={i === active}
+                            aria-pressed={i === shown}
                             className={clsx('press min-h-8 cursor-pointer border px-2.5 text-[12.5px] font-medium',
-                              i === active ? 'border-graphite bg-graphite text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-400')}>
+                              i === shown ? 'border-graphite bg-graphite text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-400')}>
                             {r.title}{i === 0 && ' (рекомендуем)'}
                           </button>
                         ))}

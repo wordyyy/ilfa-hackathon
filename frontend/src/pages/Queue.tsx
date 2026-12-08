@@ -173,7 +173,7 @@ function Row({ q, from, row, selected }: { q: QueueItem; from: string; row: Retu
           {q.other_segments.length > 0 && <span className="shrink-0 text-[12px] text-stone-500">+{q.other_segments.length}</span>}
         </div>
         <div className="mt-0.5 truncate pl-4 text-[12.5px] text-stone-600" title={q.reason}>
-          {q.status === 'no_template' && <span className="font-medium text-reason-review">нет шаблона · </span>}
+          {q.status === 'no_template' && <span className="font-medium text-stone-700">свой текст · </span>}
           {selected && <span className="font-semibold text-brand-800">открывали последним · </span>}{q.reason}
         </div>
       </td>
@@ -188,7 +188,7 @@ function Row({ q, from, row, selected }: { q: QueueItem; from: string; row: Retu
             <span aria-hidden="true" className={clsx('size-2 shrink-0', type.bg)} />
             <span className="font-semibold text-stone-900"><span className="sr-only">{type.label}: </span>{q.segment_title}</span>
           </div>
-          <div className="mt-0.5 line-clamp-2 pl-4 text-[12.5px] text-stone-600">{q.status === 'no_template' && <span className="font-medium text-reason-review">нет шаблона · </span>}{q.reason}</div>
+          <div className="mt-0.5 line-clamp-2 pl-4 text-[12.5px] text-stone-600">{q.status === 'no_template' && <span className="font-medium text-stone-700">свой текст · </span>}{q.reason}</div>
         </div>
         <div className="mt-1.5 md:hidden"><ContactBadge p={q} /></div>
         {q.service && <div className="mt-1 line-clamp-1 text-[12px] text-stone-600 lg:hidden">{q.service}</div>}
