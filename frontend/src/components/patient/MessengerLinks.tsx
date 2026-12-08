@@ -56,7 +56,7 @@ export function MessengerLinks({ patient }: { patient: PatientCard }) {
           </li>
         ))}
       </ul>
-      {bots.some(({ code }) => !patient.messengers[code]) && (
+      {meta.data?.channels.invites && bots.some(({ code }) => !patient.messengers[code]) && (
         links ? (
           <div className="space-y-2">
             <textarea readOnly value={message} rows={5} aria-label="Текст приглашения"
@@ -71,8 +71,9 @@ export function MessengerLinks({ patient }: { patient: PatientCard }) {
               )}
             </div>
             <p className="text-xs text-stone-500">
-              Ссылка действует до {date(links.expires_at)}. Бот начнёт писать, когда пациент нажмёт «Старт».
+              Ссылка одноразовая, действует до {date(links.expires_at)}. Бот начнёт писать, когда пациент нажмёт «Старт».
             </p>
+            {links.errors.map((e) => <p key={e} role="alert" className="text-xs text-amber-700">{e}</p>)}
           </div>
         ) : (
           <Button variant="secondary" className="w-full" disabled={invite.isPending} onClick={() => invite.mutate()}>

@@ -28,7 +28,7 @@ def _patient(session: Session, patient_id: int) -> Patient:
     return p
 
 
-BOT_CHANNELS = {"telegram", "max"}  # отправляет бот — такое сообщение не отменить
+BOT_CHANNELS = {"telegram", "telegram_demo", "max"}  # отправляет бот — такое сообщение не отменить
 PHONE_CHANNELS = {"manual", "whatsapp", "telegram_link"}  # пишет администратор со своего телефона
 DUPLICATE_WINDOW = timedelta(minutes=2)  # повторное нажатие той же отметки — не новая отправка
 UNDO_WINDOW = timedelta(minutes=15)  # сколько времени можно отменить ошибочную отметку
@@ -140,24 +140,26 @@ def create_communication(patient_id: int, body: CommunicationIn, session: Sessio
         raise HTTPException(422, "Нет согласия пациента на сообщения — отметьте его в контактах")
     if body.channel in PHONE_CHANNELS and not patient.phone:
         raise HTTPException(422, "Не указан телефон пациента — добавьте его в контактах")
+    # отправка в Telegram без подключённого бота записывается как telegram_demo — это тот же повтор
+    same_channels = {"telegram", "telegram_demo"} if body.channel == "telegram" else {body.channel}
     same = session.scalar(select(Communication).where(
         Communication.patient_id == patient_id, Communication.user_id == user.id,
-        Communication.channel == body.channel, Communication.status == "sent", Communication.text == body.text,
+        Communication.channel.in_(same_channels), Communication.status == "sent", Communication.text == body.text,
         Communication.created_at >= _utcnow() - DUPLICATE_WINDOW).order_by(Communication.id.desc()))
     if same is not None:  # двойной клик или повторное нажатие — второй раз не отправляем
         return comm_dict(same, template.title if template else None, user.name) | {"duplicate": True}
-    status, error = "sent", None
+    status, error, channel = "sent", None, body.channel
     if body.channel in BOT_CHANNELS:
         try:
-            messengers.deliver(body.channel, patient, body.text)
+            channel = messengers.deliver(body.channel, patient, body.text)
         except messengers.MessengerError as e:
             status, error = "failed", str(e)
     c = Communication(patient_id=patient_id, template_id=body.template_id, segment=body.segment,
-                      channel=body.channel, text=body.text, status=status, error=error, user_id=user.id)
+                      channel=channel, text=body.text, status=status, error=error, user_id=user.id)
     session.add(c)
     session.commit()
     session.refresh(c)
-    _LOG.info("communication_recorded channel=%s status=%s", body.channel, c.status)
+    _LOG.info("communication_recorded channel=%s status=%s", channel, c.status)
     return comm_dict(c, template.title if template else None, user.name) | {"duplicate": False}
 
 

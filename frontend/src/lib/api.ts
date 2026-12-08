@@ -117,11 +117,11 @@ export interface Recommendations {
 
 export type Bot = 'telegram' | 'max'
 // manual, whatsapp, telegram_link — пишет администратор со своего телефона; telegram, max — бот клиники
-export type Channel = 'manual' | 'whatsapp' | 'telegram_link' | Bot
+export type Channel = 'manual' | 'whatsapp' | 'telegram_link' | Bot | 'telegram_demo'
 export const CHANNEL_TITLES: Record<Channel, string> = {
-  manual: 'Вручную', whatsapp: 'WhatsApp', telegram_link: 'Telegram по номеру', telegram: 'Telegram-бот', max: 'MAX',
+  manual: 'Вручную', whatsapp: 'WhatsApp', telegram_link: 'Telegram по номеру', telegram: 'Telegram-бот', telegram_demo: 'Telegram · демо-чат', max: 'MAX',
 }
-export interface MessengerInvite { telegram: string | null; max: string | null; expires_at: string }
+export interface MessengerInvite { telegram: string | null; max: string | null; errors: string[]; expires_at: string }
 export interface Communication {
   id: number; patient_id: number; template_id: number | null; template_title: string | null
   segment: string | null; segment_title: string | null; channel: Channel; text: string
@@ -174,7 +174,7 @@ export interface Meta {
   segments: { code: string; title: string; description: string }[]
   audiences: { code: string; title: string }[]
   placeholders: { key: string; title: string }[]
-  channels: { telegram: boolean; telegram_demo: boolean; max: boolean }
+  channels: { telegram: boolean; telegram_demo: boolean; max: boolean; invites: boolean }
 }
 
 export interface Task {

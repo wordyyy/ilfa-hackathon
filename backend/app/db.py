@@ -155,7 +155,7 @@ class Communication(Base):
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
     template_id: Mapped[int | None] = mapped_column(ForeignKey("templates.id", ondelete="SET NULL"))
     segment: Mapped[str | None] = mapped_column(String(32))
-    channel: Mapped[str] = mapped_column(String(16))  # manual / whatsapp / telegram_link — вручную; telegram / max — ботом
+    channel: Mapped[str] = mapped_column(String(16))  # manual / whatsapp / telegram_link — вручную; telegram / max — ботом; telegram_demo — в демо-чат
     text: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16))  # sent / failed
     error: Mapped[str | None] = mapped_column(Text)

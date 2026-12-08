@@ -23,6 +23,7 @@ def bots(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "ilfa_bot")
     monkeypatch.setenv("MAX_BOT_TOKEN", "max-token")
     monkeypatch.setenv("MAX_BOT_USERNAME", "ilfa_max_bot")
+    monkeypatch.setenv("ILFA_MESSENGER_POLLING", "1")
     calls = []
 
     def fake_post(url, json, timeout):
@@ -53,9 +54,12 @@ def _token(url):
 
 
 def test_meta_lists_configured_channels(client, bots, monkeypatch):
-    assert client.get("/api/meta").json()["channels"] == {"telegram": True, "telegram_demo": False, "max": True}
+    assert client.get("/api/meta").json()["channels"] == {
+        "telegram": True, "telegram_demo": False, "max": True, "invites": True}
     monkeypatch.delenv("MAX_BOT_TOKEN")
     assert client.get("/api/meta").json()["channels"]["max"] is False
+    monkeypatch.setenv("ILFA_MESSENGER_POLLING", "0")
+    assert client.get("/api/meta").json()["channels"]["invites"] is False
 
 
 def test_invite_links_and_linking(client, session_factory, bots, patient):
@@ -69,9 +73,17 @@ def test_invite_links_and_linking(client, session_factory, bots, patient):
 
     update = {"message": {"chat": {"id": 555, "type": "private"}, "text": f"/start {token}"}}
     messengers.handle_telegram_update(update, session_factory)
+    assert bots[-1] == ("telegram", "sendMessage", {"chat_id": "555", "text": messengers.REPLY_LINKED})
+    # ссылка одноразовая: второй мессенджер по ней не подключить, а повторный «Старт» — «вы уже подключены»
     messengers.handle_max_update({"update_type": "bot_started", "payload": token, "user": {"user_id": 777}},
                                  session_factory)
-    assert bots[-2] == ("telegram", "sendMessage", {"chat_id": "555", "text": messengers.REPLY_LINKED})
+    assert bots[-1] == ("max", "/messages", {"user_id": 777}, {"text": messengers.REPLY_EXPIRED})
+    messengers.handle_telegram_update(update, session_factory)
+    assert bots[-1][2]["text"] == messengers.REPLY_ALREADY
+    fresh = _token(client.post(f"/api/patients/{patient}/messenger-invite").json()["max"])
+    assert fresh != token
+    messengers.handle_max_update({"update_type": "bot_started", "payload": fresh, "user": {"user_id": 777}},
+                                 session_factory)
     assert bots[-1] == ("max", "/messages", {"user_id": 777}, {"text": messengers.REPLY_LINKED})
     card = client.get(f"/api/patients/{patient}").json()
     assert card["messengers"] == {"telegram": True, "max": True}
@@ -86,9 +98,24 @@ def test_forwarded_link_cannot_take_over_linked_chat(client, session_factory, bo
     for chat in (1, 2):
         messengers.handle_telegram_update({"message": {"chat": {"id": chat, "type": "private"},
                                                        "text": f"/start {token}"}}, session_factory)
+    assert bots[-1][2]["text"] == messengers.REPLY_EXPIRED
+    # и через другой мессенджер пересланная ссылка тоже не работает
+    messengers.handle_max_update({"update_type": "bot_started", "payload": token, "user": {"user_id": 9}},
+                                 session_factory)
+    assert bots[-1][3] == {"text": messengers.REPLY_EXPIRED}
+    with session_factory() as s:
+        p = s.get(db.Patient, patient)
+        assert p.telegram_chat_id == "1" and p.max_user_id is None
+
+
+def test_new_invite_cannot_take_over_linked_chat(client, session_factory, bots, patient):
+    _link(client, session_factory, patient)
+    token = _token(client.post(f"/api/patients/{patient}/messenger-invite").json()["telegram"])
+    messengers.handle_telegram_update({"message": {"chat": {"id": 2, "type": "private"},
+                                                   "text": f"/start {token}"}}, session_factory)
     assert bots[-1][2]["text"] == messengers.REPLY_TAKEN
     with session_factory() as s:
-        assert s.get(db.Patient, patient).telegram_chat_id == "1"
+        assert s.get(db.Patient, patient).telegram_chat_id == "555"
 
 
 def test_expired_or_unknown_link(client, session_factory, bots, patient):
@@ -111,6 +138,7 @@ def _link(client, session_factory, patient):
     token = _token(client.post(f"/api/patients/{patient}/messenger-invite").json()["telegram"])
     messengers.handle_telegram_update({"message": {"chat": {"id": 555, "type": "private"},
                                                    "text": f"/start {token}"}}, session_factory)
+    token = _token(client.post(f"/api/patients/{patient}/messenger-invite").json()["max"])
     messengers.handle_max_update({"update_type": "bot_started", "payload": token, "user": {"user_id": 777}},
                                  session_factory)
 
@@ -146,6 +174,40 @@ def test_blocked_bot_unlinks_patient(client, session_factory, bots, patient, mon
     assert client.get(f"/api/patients/{patient}").json()["messengers"] == {"telegram": False, "max": True}
 
 
+def test_max_403_unlinks_only_when_blocked(client, session_factory, bots, patient, monkeypatch):
+    _link(client, session_factory, patient)
+    answer = {"code": "access.denied", "message": "Bot has no access"}
+    monkeypatch.setattr(messengers.httpx, "request", lambda *a, **k: Resp(403, answer))
+    r = client.post(f"/api/patients/{patient}/communications", json={"channel": "max", "text": "Привет"})
+    assert r.json()["status"] == "failed" and "отключите MAX" in r.json()["error"]
+    assert client.get(f"/api/patients/{patient}").json()["messengers"]["max"] is True
+    answer.update(code="chat.denied", message="User blocked the bot")
+    r = client.post(f"/api/patients/{patient}/communications", json={"channel": "max", "text": "Привет!"})
+    assert "заблокировал" in r.json()["error"]
+    assert client.get(f"/api/patients/{patient}").json()["messengers"]["max"] is False
+
+
+def test_invite_survives_one_broken_bot(client, bots, patient, monkeypatch):
+    monkeypatch.delenv("MAX_BOT_USERNAME")
+    monkeypatch.setattr(messengers.httpx, "request", lambda *a, **k: Resp(500, {"message": "down"}))
+    links = client.post(f"/api/patients/{patient}/messenger-invite").json()
+    assert links["telegram"].startswith("https://t.me/ilfa_bot?start=") and links["max"] is None
+    assert links["errors"] and "MAX" in links["errors"][0]
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
+    assert client.post(f"/api/patients/{patient}/messenger-invite").status_code == 502
+
+
+def test_demo_chat_is_recorded_as_demo(client, bots, patient, monkeypatch):
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    r = client.post(f"/api/patients/{patient}/communications", json={"channel": "telegram", "text": "Привет"})
+    assert r.json()["status"] == "sent" and r.json()["channel"] == "telegram_demo"
+    assert bots[-1][2]["chat_id"] == "42"
+    sent = len(bots)
+    again = client.post(f"/api/patients/{patient}/communications", json={"channel": "telegram", "text": "Привет"})
+    assert again.json()["duplicate"] is True and len(bots) == sent
+    assert client.delete(f"/api/communications/{r.json()['id']}").status_code == 409
+
+
 def test_stop_and_manual_unlink(client, session_factory, bots, patient):
     _link(client, session_factory, patient)
     messengers.handle_telegram_update({"message": {"chat": {"id": 555, "type": "private"}, "text": "/stop"}},
@@ -153,6 +215,17 @@ def test_stop_and_manual_unlink(client, session_factory, bots, patient):
     assert bots[-1][2]["text"] == messengers.REPLY_STOPPED
     card = client.delete(f"/api/patients/{patient}/messengers/max").json()
     assert card["messengers"] == {"telegram": False, "max": False}
+
+
+def test_unlink_cancels_pending_invite(client, session_factory, bots, patient):
+    _link(client, session_factory, patient)
+    token = _token(client.post(f"/api/patients/{patient}/messenger-invite").json()["telegram"])
+    client.delete(f"/api/patients/{patient}/messengers/telegram")
+    messengers.handle_telegram_update({"message": {"chat": {"id": 2, "type": "private"},
+                                                   "text": f"/start {token}"}}, session_factory)
+    assert bots[-1][2]["text"] == messengers.REPLY_EXPIRED
+    with session_factory() as s:
+        assert s.get(db.Patient, patient).telegram_chat_id is None
 
 
 def test_replies_explain_that_chat_is_not_read(client, session_factory, bots, patient):
@@ -187,7 +260,15 @@ def test_invite_needs_a_configured_bot(client, patient, monkeypatch):
     assert client.post(f"/api/patients/{patient}/messenger-invite").status_code == 409
 
 
-def test_pollers_respect_switch(bots, monkeypatch):
+def test_invite_needs_polling(client, bots, patient, monkeypatch):
+    monkeypatch.delenv("ILFA_MESSENGER_POLLING")
+    r = client.post(f"/api/patients/{patient}/messenger-invite")
+    assert r.status_code == 409 and "ILFA_MESSENGER_POLLING" in r.json()["detail"]
+
+
+def test_pollers_are_opt_in(bots, monkeypatch):
     assert len(messengers.pollers()) == 2
     monkeypatch.setenv("ILFA_MESSENGER_POLLING", "0")
+    assert messengers.pollers() == []
+    monkeypatch.delenv("ILFA_MESSENGER_POLLING")
     assert messengers.pollers() == []

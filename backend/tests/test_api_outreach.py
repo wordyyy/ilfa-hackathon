@@ -145,7 +145,8 @@ def test_telegram_sends(client, ivanov, monkeypatch):
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
     monkeypatch.setattr(messengers.httpx, "post", fake_post)
     r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": "telegram", "text": "Привет"})
-    assert r.json()["status"] == "sent"
+    # пациент бота не подключил — ушло в демо-чат, и журнал это честно помечает
+    assert r.json()["status"] == "sent" and r.json()["channel"] == "telegram_demo"
     assert sent["chat_id"] == "42" and "Иванов Иван" in sent["text"] and "Привет" in sent["text"]
 
 
@@ -165,7 +166,7 @@ def test_meta(client):
     m = client.get("/api/meta").json()
     assert "unfinished" in [s["code"] for s in m["segments"]]
     assert "имя" in [p["key"] for p in m["placeholders"]]
-    assert set(m["channels"]) == {"telegram", "telegram_demo", "max"}
+    assert set(m["channels"]) == {"telegram", "telegram_demo", "max", "invites"}
 
 
 def test_contact_requires_consent_and_phone(client, ivanov):

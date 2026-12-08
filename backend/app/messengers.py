@@ -40,7 +40,9 @@ TITLES = {"telegram": "Telegram", "max": "MAX"}
 
 REPLY_LINKED = (f"Готово! Клиника «{CLINIC}» будет присылать сюда напоминания о визитах. "
                 "Чтобы отписаться, отправьте /stop.")
-REPLY_EXPIRED = "Ссылка устарела. Попросите в клинике новую."
+REPLY_EXPIRED = "Ссылка устарела или уже использована. Попросите в клинике новую."
+REPLY_ALREADY = (f"Вы уже подключены: клиника «{CLINIC}» присылает сюда напоминания о визитах. "
+                 "Чтобы отписаться, отправьте /stop.")
 REPLY_TAKEN = "Эта ссылка уже подключена к другому аккаунту. Если это ошибка, обратитесь в клинику."
 REPLY_HELLO = (f"Это бот напоминаний клиники «{CLINIC}». "
                "Чтобы получать сообщения, откройте ссылку-приглашение от клиники.")
@@ -72,9 +74,16 @@ def max_token() -> str | None:
     return _env("MAX_BOT_TOKEN")
 
 
+def polling_enabled() -> bool:
+    """Опрос ботов включается только явно: тот же бот может обслуживать другая программа."""
+    return _env("ILFA_MESSENGER_POLLING") in {"1", "true", "yes", "on"}
+
+
 def configured() -> dict[str, bool]:
-    return {"telegram": bool(telegram_token()), "telegram_demo": bool(telegram_token() and demo_chat()),
-            "max": bool(max_token())}
+    telegram, max_bot = bool(telegram_token()), bool(max_token())
+    return {"telegram": telegram, "telegram_demo": bool(telegram and demo_chat()), "max": max_bot,
+            # без опроса бот не узнает, что пациент нажал «Старт», — приглашать бессмысленно
+            "invites": (telegram or max_bot) and polling_enabled()}
 
 
 def _utcnow() -> datetime:
@@ -137,7 +146,12 @@ def _max(method: str, path: str, *, params: dict | None = None, json: dict | Non
     if r.status_code == 200 and not (isinstance(data, dict) and data.get("success") is False):
         return data if isinstance(data, dict) else {}
     message = data.get("message") if isinstance(data, dict) else None
-    raise MessengerError(f"MAX ответил {r.status_code}: {message or r.text[:200]}", blocked=r.status_code == 403)
+    code = data.get("code") if isinstance(data, dict) else None
+    # 403 бывает и из-за прав самого бота: подключение снимаем, только если MAX прямо говорит о блокировке
+    blocked = r.status_code == 403 and "block" in f"{code} {message}".lower()
+    hint = (" Если пациент заблокировал бота, отключите MAX в его карточке"
+            if r.status_code == 403 and not blocked else "")
+    raise MessengerError(f"MAX ответил {r.status_code}: {message or r.text[:200]}.{hint}", blocked=blocked)
 
 
 def telegram_send(chat_id: str, text: str) -> None:
@@ -169,8 +183,11 @@ def bot_username(bot: Bot) -> str:
 
 # --- отправка из карточки ---------------------------------------------------------------------------------------
 
-def deliver(bot: Bot, patient: Patient, text: str) -> None:
-    """Отправить пациенту. Заблокировавшему бота пациенту снимает подключение (сохраняет вызывающий)."""
+def deliver(bot: Bot, patient: Patient, text: str) -> str:
+    """Отправить пациенту и вернуть канал для журнала: telegram, max или telegram_demo — ушло в демо-чат.
+
+    Заблокировавшему бота пациенту снимает подключение (сохраняет вызывающий).
+    """
     field = LINK_FIELD[bot]
     chat = getattr(patient, field)
     try:
@@ -179,6 +196,7 @@ def deliver(bot: Bot, patient: Patient, text: str) -> None:
                 telegram_send(chat, text)
             elif telegram_token() and demo_chat():
                 telegram_send(demo_chat(), f"[Демо · {patient.last_name} {patient.first_name}]\n\n{text}")
+                return "telegram_demo"
             elif telegram_token():
                 raise MessengerError("Пациент не подключил Telegram — отправьте ему приглашение из карточки")
             else:
@@ -192,15 +210,17 @@ def deliver(bot: Bot, patient: Patient, text: str) -> None:
     except MessengerError as e:
         if e.blocked and chat:
             setattr(patient, field, None)
+            patient.messenger_token = None
             raise MessengerError(f"Пациент заблокировал бота {TITLES[bot]} — подключение снято. "
                                  "Чтобы писать снова, нужно новое приглашение") from e
         raise
+    return bot
 
 
 # --- приглашение и подключение ----------------------------------------------------------------------------------
 
 def invite_token(patient: Patient) -> str:
-    """Метка ссылки-приглашения: одна на пациента, живёт INVITE_DAYS дней."""
+    """Метка ссылки-приглашения: одна на пациента, живёт INVITE_DAYS дней и гаснет после подключения."""
     now = _utcnow()
     fresh = patient.messenger_token_at and patient.messenger_token_at >= now - timedelta(days=INVITE_DAYS)
     if not (patient.messenger_token and fresh):
@@ -209,13 +229,24 @@ def invite_token(patient: Patient) -> str:
     return patient.messenger_token
 
 
-def invite_links(patient: Patient) -> dict[str, str | None]:
+INVITE_BASE = {"telegram": "https://t.me", "max": "https://max.ru"}
+
+
+def invite_links(patient: Patient) -> dict:
+    """Ссылки на настроенных ботов. Сбой одного бота не мешает пригласить в другой — он попадает в errors."""
     token = invite_token(patient)
     on = configured()
-    return {
-        "telegram": f"https://t.me/{bot_username('telegram')}?start={token}" if on["telegram"] else None,
-        "max": f"https://max.ru/{bot_username('max')}?start={token}" if on["max"] else None,
-    }
+    links: dict = {"telegram": None, "max": None, "errors": []}
+    for bot, base in INVITE_BASE.items():
+        if not on[bot]:
+            continue
+        try:
+            links[bot] = f"{base}/{bot_username(bot)}?start={token}"
+        except MessengerError as e:
+            links["errors"].append(str(e))
+    if links["errors"] and not (links["telegram"] or links["max"]):
+        raise MessengerError("; ".join(links["errors"]))
+    return links
 
 
 LinkResult = Literal["linked", "expired", "taken"]
@@ -230,24 +261,43 @@ def link_chat(session: Session, bot: Bot, token: str, chat: str) -> LinkResult:
     field = LINK_FIELD[bot]
     current = getattr(patient, field)
     if current and current != chat:
-        return "taken"  # переслали чужую ссылку: подключённый чат не перехватить, только снять в карточке
+        return "taken"  # подключённый чат не перехватить, только снять в карточке
     setattr(patient, field, chat)
+    # ссылка одноразовая: пересланное приглашение не подключит чужой чат ни к этому, ни к другому мессенджеру
+    patient.messenger_token = None
     session.commit()
     return "linked"
 
 
+def unlink_patient(patient: Patient, bot: Bot) -> None:
+    """Отключение из карточки: заодно гасит выданное приглашение (сохраняет вызывающий)."""
+    setattr(patient, LINK_FIELD[bot], None)
+    patient.messenger_token = None
+
+
 def unlink_chat(session: Session, bot: Bot, chat: str) -> int:
     column = getattr(Patient, LINK_FIELD[bot])
-    count = session.execute(update(Patient).where(column == chat).values({LINK_FIELD[bot]: None})).rowcount
+    count = session.execute(update(Patient).where(column == chat).values(
+        {LINK_FIELD[bot]: None, "messenger_token": None})).rowcount
     session.commit()
     return count
 
 
+def _is_linked(session: Session, bot: Bot, chat: str) -> bool:
+    column = getattr(Patient, LINK_FIELD[bot])
+    return session.scalar(select(Patient.id).where(column == chat).limit(1)) is not None
+
+
 def _start_reply(session: Session, bot: Bot, payload: str, chat: str) -> str:
-    if not payload:
-        return REPLY_HELLO
-    return {"linked": REPLY_LINKED, "expired": REPLY_EXPIRED, "taken": REPLY_TAKEN}[
-        link_chat(session, bot, payload, chat)]
+    result = link_chat(session, bot, payload, chat) if payload else None
+    if result == "linked":
+        return REPLY_LINKED
+    if result == "taken":
+        return REPLY_TAKEN
+    # повторный «Старт» уже подключённого пациента (в том числе по использованной ссылке)
+    if _is_linked(session, bot, chat):
+        return REPLY_ALREADY
+    return REPLY_EXPIRED if payload else REPLY_HELLO
 
 
 def _is_stop(text: str) -> bool:
@@ -274,8 +324,7 @@ def handle_telegram_update(update: dict, session_factory: Callable[[], Session] 
             unlink_chat(session, "telegram", chat)
             reply = REPLY_STOPPED
         else:
-            linked = session.scalar(select(Patient.id).where(Patient.telegram_chat_id == chat).limit(1))
-            reply = REPLY_NO_INBOX if linked else REPLY_HELLO
+            reply = REPLY_NO_INBOX if _is_linked(session, "telegram", chat) else REPLY_HELLO
     telegram_send(chat, reply)
 
 
@@ -301,10 +350,9 @@ def handle_max_update(update: dict, session_factory: Callable[[], Session] = Ses
                 unlink_chat(session, "max", user)
                 reply = REPLY_STOPPED
             elif text.startswith("/start"):
-                reply = REPLY_HELLO
+                reply = _start_reply(session, "max", "", user)
             else:
-                linked = session.scalar(select(Patient.id).where(Patient.max_user_id == user).limit(1))
-                reply = REPLY_NO_INBOX if linked else REPLY_HELLO
+                reply = REPLY_NO_INBOX if _is_linked(session, "max", user) else REPLY_HELLO
         max_send(user, reply)
 
 
@@ -361,8 +409,8 @@ async def poll_max() -> None:
 
 
 def pollers() -> list:
-    """Фоновые опросы ботов. ILFA_MESSENGER_POLLING=0 выключает их, если бота опрашивает другая программа."""
-    if _env("ILFA_MESSENGER_POLLING") in {"0", "false", "no", "off"}:
+    """Фоновые опросы ботов: только при ILFA_MESSENGER_POLLING=1, чтобы не отнимать обновления у другой программы."""
+    if not polling_enabled():
         return []
     on = configured()
     return [poll for poll, enabled in ((poll_telegram, on["telegram"]), (poll_max, on["max"])) if enabled]

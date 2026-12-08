@@ -152,6 +152,8 @@ def messenger_invite(patient_id: int, session: Session = Depends(get_session)):
     on = messengers.configured()
     if not (on["telegram"] or on["max"]):
         raise HTTPException(409, "Боты мессенджеров не настроены")
+    if not on["invites"]:
+        raise HTTPException(409, "Боты не принимают подключения: включите ILFA_MESSENGER_POLLING=1")
     try:
         links = messengers.invite_links(p)
     except messengers.MessengerError as e:
@@ -167,6 +169,6 @@ def messenger_unlink(patient_id: int, bot: Literal["telegram", "max"], session: 
     p = session.get(Patient, patient_id)
     if p is None:
         raise HTTPException(404, "Пациент не найден")
-    setattr(p, messengers.LINK_FIELD[bot], None)
+    messengers.unlink_patient(p, bot)
     session.commit()
     return get_patient(patient_id, session)

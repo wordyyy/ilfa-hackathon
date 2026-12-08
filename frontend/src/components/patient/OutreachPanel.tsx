@@ -68,8 +68,8 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const current = needsReview ? undefined : recs.data?.recommendations[active]
   const refresh = () => CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
   const bots = meta.data?.channels
-  // Вкладка Telegram: бот пишет сам, если пациент его подключил (или есть демо-чат); иначе — чат по номеру телефона
-  const telegramBot = !!bots?.telegram && (patient.messengers.telegram || !!bots.telegram_demo)
+  // Вкладка Telegram: бот пишет сам, если пациент его подключил; иначе чат по номеру, а без телефона — демо-чат
+  const telegramBot = !!bots?.telegram && (patient.messengers.telegram || (!!bots.telegram_demo && !patient.phone))
   const channel: Channel = tab === 'telegram' ? (telegramBot ? 'telegram' : 'telegram_link') : tab
   const manualChannel = channel === 'manual' || channel === 'whatsapp' || channel === 'telegram_link'
 
@@ -127,7 +127,7 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     : null
   const hint = channel === 'telegram' && !patient.messengers.telegram
     ? 'Пациент не подключил бота — сообщение уйдёт в демо-чат.'
-    : channel === 'telegram_link' && bots?.telegram
+    : channel === 'telegram_link' && bots?.invites
       ? 'Пациент не подключил бота: текст скопируется и откроется чат по номеру. Пригласите его в контактах ниже — тогда бот будет писать сам.'
       : null
   const sent = send.data?.status === 'sent' ? send.data : null
