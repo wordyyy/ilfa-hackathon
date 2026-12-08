@@ -4,20 +4,22 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .db import Communication, Patient, Task
-from .profiles import compute_profiles
 
 DEMO_PHONE_PREFIX = "+7900000"  # +7 900 000-XX-XX — заведомо несуществующие номера
 DEMO_NOTE = "Демо-контакт для показа"
 
 
 def seed_demo(session: Session, count: int = 30) -> int:
-    queue = sorted((p for p in compute_profiles(session).values() if p.segment),
-                   key=lambda p: (-p.priority, p.patient_id))
+    """Контакты сначала тем, кому на показе сразу можно написать (повод подтверждён, шаблон есть), затем остальным."""
+    from .profiles import recommendation_date
+    from .routes.queue import _sorted_queue  # порядок очереди — как в интерфейсе
+    queue = _sorted_queue(session, None, None, False, recommendation_date())
+    ordered = [c for c in queue if c.status == "ready"] + [c for c in queue if c.status != "ready"]
     filled = 0
-    for prof in queue:
+    for choice in ordered:
         if filled >= count:
             break
-        p = session.get(Patient, prof.patient_id)
+        p = session.get(Patient, choice.profile.patient_id)
         if p.phone or (p.note and p.note != DEMO_NOTE):
             continue  # настоящие контакты и заметки менеджера не трогаем
         filled += 1
