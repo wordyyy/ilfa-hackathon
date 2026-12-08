@@ -72,8 +72,8 @@ export default function Dashboard() {
                   <span className="truncate text-stone-700" title={s.service}>{s.service}</span>
                   <span className="tabular shrink-0 font-medium text-stone-900">{moneyCompact(s.revenue)}</span>
                 </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100">
-                  <div className="h-full rounded-full bg-brand-500" style={{ width: `${(s.revenue / maxService) * 100}%` }} />
+                <div className="mt-1.5 h-1.5 overflow-hidden bg-stone-100">
+                  <div className="h-full bg-brand-500" style={{ width: `${(s.revenue / maxService) * 100}%` }} />
                 </div>
               </li>
             ))}

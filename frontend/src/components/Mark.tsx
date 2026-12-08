@@ -6,7 +6,7 @@ const TOOTH = 'M10 9c-2.5 0-4 2-4 4.5 0 3 1.2 5 2 8.5.5 2 1 3 2 3s1.4-1.5 1.8-3.
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>
-      <rect width="32" height="32" rx="8" fill="#3a3a3a" />
+      <rect width="32" height="32" fill="#3a3a3a" />
       <path d={TOOTH} fill="#d8c19f" />
     </svg>
   )

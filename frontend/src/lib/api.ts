@@ -176,6 +176,7 @@ export interface Meta {
 export interface Task {
   id: number; patient_id: number; patient_name: string; title: string; due_date: string
   done: boolean; done_at: string | null; created_at: string; author: string | null; overdue: boolean
+  duplicate?: boolean  // такая же задача уже была поставлена только что — вернули её
 }
 
 /** Что обновить после изменения задачи: списки задач, счётчик, очередь (задача может отложить контакт). */

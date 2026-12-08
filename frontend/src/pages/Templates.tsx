@@ -50,13 +50,13 @@ export default function Templates() {
               <section key={s.code} className="border-b border-stone-100 last:border-0">
                 <div className="flex items-baseline justify-between gap-3 bg-stone-50/60 px-5 py-2 text-xs font-medium text-stone-500">
                   <span>{s.title}</span>
-                  <span className="tabular shrink-0 text-stone-400">{group.length}</span>
+                  <span className="tabular shrink-0 text-stone-500">{group.length}</span>
                 </div>
                 <ul className="p-1.5">
                   {group.map((t) => (
                     <li key={t.id}>
                       <button onClick={() => setSelected(t.id)} aria-current={selected === t.id}
-                        className={clsx('block w-full rounded-xl px-3.5 py-2 text-left transition-colors',
+                        className={clsx('block w-full px-3.5 py-2 text-left transition-colors',
                           selected === t.id ? 'bg-brand-50' : 'hover:bg-stone-50', !t.active && 'opacity-50')}>
                         <span className="flex items-center justify-between gap-2">
                           <span className={clsx('truncate text-sm font-medium', selected === t.id ? 'text-brand-800' : 'text-stone-900')}>{t.title}</span>
@@ -144,12 +144,12 @@ function TemplateEditor({ template, meta, readOnly, onSaved, onDeleted }: {
           <div className="flex flex-wrap gap-1.5">
             {meta.placeholders.map((p) => (
               <button key={p.key} type="button" onClick={() => insert(p.key)} title={p.title}
-                className="rounded-lg bg-stone-100 px-2 py-1 font-mono text-xs text-stone-600 hover:bg-brand-50 hover:text-brand-700">
+                className="bg-stone-100 px-2 py-1 font-mono text-xs text-stone-600 hover:bg-brand-50 hover:text-brand-700">
                 {`{${p.key}}`}
               </button>
             ))}
           </div>
-          <div className="rounded-xl bg-stone-50 p-4">
+          <div className="bg-stone-50 p-4">
             <div className="mb-1 text-xs font-medium text-stone-500">Предпросмотр</div>
             <p className="text-[13px] leading-relaxed whitespace-pre-line text-stone-800">{preview(form.body) || '—'}</p>
           </div>

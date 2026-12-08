@@ -52,17 +52,104 @@
   --color-brand-900: #3a2e24;
   --color-cream: #f9eee3;
   --color-graphite: #3a3a3a;
+  --color-canvas: #f7f3ee; /* холст под карточками */
+
+  /* Геометрия CRM — прямые углы 90°. Все скругления Tailwind (rounded-sm … rounded-4xl) равны нулю,
+     поэтому ни кнопка, ни поле, ни меню, ни уведомление не получат радиус даже из сторонней разметки */
+  --radius-control: 0;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
+
+  /* Тень — только у слоя над страницей (меню, уведомление, выпадающий список): смещение и мягкое размытие */
+  --shadow-layer: 0 12px 32px -8px rgb(28 25 23 / 0.22), 0 2px 6px rgb(28 25 23 / 0.08);
+
+  /* Движение: короткое, с замедлением в конце — состояние меняется сразу, без хореографии */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-layer-in: layer-in 180ms var(--ease-out-quint);
+  --animate-panel-in: panel-in 220ms var(--ease-out-quint);
+
+  @keyframes layer-in {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+  @keyframes panel-in {
+    from { transform: translateX(-100%); }
+  }
 }
 
 html {
-  background: #f7f3ee;
+  background: var(--color-canvas);
   color: #1c1917;
   letter-spacing: -0.01em; /* Montserrat шире Inter — чуть плотнее, чтобы таблицы и меню не переносились */
   -webkit-font-smoothing: antialiased;
+  caret-color: var(--color-brand-600);
+  accent-color: var(--color-brand-600);
+  scrollbar-color: #c9c2ba transparent;
 }
+
+::selection {
+  background: var(--color-brand-200);
+  color: var(--color-brand-900);
+}
+
+/* Прямые углы и у того, что рисует браузер: поля, списки, кнопки выбора файла */
+input, select, textarea, button, ::file-selector-button {
+  border-radius: 0;
+}
+
+/* Флажок — квадрат в фирменном цвете вместо системного скруглённого */
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid #a8a29e;
+  background: #fff;
+  cursor: pointer;
+  transition: background-color 120ms, border-color 120ms;
+}
+input[type="checkbox"]::after {
+  content: "";
+  width: 0.55rem;
+  height: 0.3rem;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: translateY(-1px) rotate(-45deg);
+  opacity: 0;
+}
+input[type="checkbox"]:checked {
+  background: var(--color-brand-600);
+  border-color: var(--color-brand-600);
+}
+input[type="checkbox"]:checked::after { opacity: 1; }
+input[type="checkbox"]:hover:not(:checked) { border-color: var(--color-brand-500); }
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Нажатие видно сразу: цвет за 140 мс и лёгкое сжатие до 0.97 — интерфейс «услышал» клик.
+   При «меньше движения» остаётся только смена цвета */
+@utility press {
+  transition-property: color, background-color, border-color, transform;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out-quint);
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
 }
 
 /* Фокус с клавиатуры виден на любом фоне — и на кремовом, и в графитовом меню */
@@ -71,16 +158,24 @@ html {
   outline-offset: 2px;
 }
 
-/* у текстовых полей своё мягкое кольцо фокуса — вторая обводка не нужна */
+/* у текстовых полей своё кольцо фокуса — вторая обводка не нужна */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
 textarea:focus-visible,
 select:focus-visible {
   outline: none;
 }
 
+/* Меньше движения: появление слоёв — только прозрачностью, без сдвига; переходы цвета остаются,
+   потому что они показывают смену состояния и не вызывают укачивания */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation-name: fade-in !important;
+    animation-duration: 120ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
+  .animate-pulse { animation: none !important; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
 }

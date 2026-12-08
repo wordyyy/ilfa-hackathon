@@ -38,3 +38,14 @@ def test_overdue_task_listed_and_completed(client, pid):
 
 def test_blank_title_rejected(client, pid):
     assert client.post(f"/api/patients/{pid}/tasks", json={"title": "  ", "due_date": day(1)}).status_code == 422
+
+
+def test_repeated_submit_does_not_duplicate_task(client, pid):
+    body = {"title": "Перезвонить пациенту", "due_date": day(1)}
+    first = client.post(f"/api/patients/{pid}/tasks", json=body).json()
+    again = client.post(f"/api/patients/{pid}/tasks", json=body).json()
+    assert again["id"] == first["id"] and again["duplicate"] is True
+    assert len(client.get(f"/api/patients/{pid}/tasks").json()) == 1
+    # другой срок или текст — это уже новая задача
+    other = client.post(f"/api/patients/{pid}/tasks", json=body | {"due_date": day(7)}).json()
+    assert other["id"] != first["id"] and "duplicate" not in other

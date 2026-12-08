@@ -30,18 +30,22 @@ export function ContactCard({ patient }: { patient: PatientCard }) {
   return (
     <Card>
       <CardHeader title="Контакты" hint="В выгрузках телефонов нет — заполняет менеджер" />
-      <div className="space-y-3 px-6 pb-5">
+      <div className="space-y-3 px-5 pb-5">
         <Field label="Телефон">
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 900 000-00-00" className={inputClass} inputMode="tel" />
         </Field>
-        <label className="flex items-center gap-2 text-sm text-stone-700">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 accent-brand-600" />
+        <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-sm text-stone-800">
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           Согласие на информационные сообщения
         </label>
         <Field label="Заметка">
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className={inputClass} placeholder="Например: удобно звонить после 18:00" />
         </Field>
-        {save.error && <p className="text-xs text-rose-600">{save.error.message}</p>}
+        {save.error && (
+          <p role="alert" className="border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-900">
+            Не сохранилось: {save.error.message}. Введённое на месте — нажмите «Сохранить» ещё раз.
+          </p>
+        )}
         <Button variant="secondary" className="w-full" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? 'Сохраняем…' : 'Сохранить'}
         </Button>

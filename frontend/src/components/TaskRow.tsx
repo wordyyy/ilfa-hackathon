@@ -9,14 +9,16 @@ export function TaskRow({ task, onToggle, showPatient = false }: { task: Task; o
   const from = useFrom()
   return (
     <div className="flex items-start gap-3">
-      <button onClick={onToggle} aria-label={task.done ? 'Вернуть в работу' : 'Отметить выполненной'}
-        className={clsx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition-colors',
-          task.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-300 bg-white hover:border-brand-500')}>
-        {task.done && <Check className="size-3.5" />}
+      <button onClick={onToggle} aria-label={task.done ? `Вернуть в работу: ${task.title}` : `Отметить выполненной: ${task.title}`} aria-pressed={task.done}
+        className="-m-2 grid shrink-0 cursor-pointer place-items-center p-2 group">
+        <span className={clsx('grid size-[18px] place-items-center border-[1.5px] transition-colors duration-100',
+          task.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-400 bg-white group-hover:border-brand-600')}>
+          {task.done && <Check className="size-3" strokeWidth={3} />}
+        </span>
       </button>
       <div className="min-w-0 flex-1 text-sm">
-        <div className={clsx(task.done ? 'text-stone-400 line-through' : 'text-stone-800')}>{task.title}</div>
-        <div className="text-xs text-stone-500">
+        <div className={clsx(task.done ? 'text-stone-500 line-through' : 'text-stone-800')}>{task.title}</div>
+        <div className="text-[12px] text-stone-500">
           {showPatient && (
             <><Link to={cardUrl(task.patient_id, from)} className="font-medium text-stone-700 hover:text-brand-700">{task.patient_name}</Link> · </>
           )}

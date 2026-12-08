@@ -48,10 +48,10 @@ export default function Doctors() {
         {data.groups.map((g) => (
           <button key={g.code} type="button" aria-pressed={g.code === group.code}
             onClick={() => { setParams({ group: g.code }); setOpen(null) }}
-            className={clsx('flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-left text-sm leading-tight font-medium transition-colors',
+            className={clsx('flex items-center justify-between gap-2 border px-3.5 py-2 text-left text-sm leading-tight font-medium transition-colors',
               g.code === group.code ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300')}>
             <span className="min-w-0 [overflow-wrap:anywhere]">{g.parent && <span className="opacity-60">↳ </span>}{g.title}</span>
-            <span className={clsx('tabular shrink-0 rounded-full px-1.5 py-0.5 text-xs', g.code === group.code ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}
+            <span className={clsx('tabular shrink-0 px-1.5 py-0.5 text-xs', g.code === group.code ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}
               title="Врачей в группе">{g.doctors}</span>
           </button>
         ))}
@@ -85,7 +85,7 @@ export default function Doctors() {
               const others = data.rows.filter((x) => x.doctor === r.doctor && x.group !== group.code)
               return (
                 <Fragment key={r.doctor}>
-                  <tr className={clsx('cursor-pointer border-b border-stone-100 hover:bg-brand-50/40', !r.reliable && 'text-stone-400')}
+                  <tr className={clsx('cursor-pointer border-b border-stone-100 hover:bg-brand-50/40', !r.reliable && 'text-stone-500')}
                     onClick={() => setOpen(expanded ? null : r.doctor)}>
                     <td className="px-5 py-3">
                       <div className="flex flex-wrap items-center gap-2">
@@ -99,8 +99,8 @@ export default function Doctors() {
                     <td className="tabular px-3 py-3 text-right">{number(r.returned)}</td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="h-2 w-28 shrink-0 overflow-hidden rounded-full bg-stone-100">
-                          <div className={clsx('h-full rounded-full', r.reliable ? 'bg-brand-500' : 'bg-stone-300')}
+                        <div className="h-2 w-28 shrink-0 overflow-hidden bg-stone-100">
+                          <div className={clsx('h-full', r.reliable ? 'bg-brand-500' : 'bg-stone-300')}
                             style={{ width: `${Math.min(100, Math.round(((r.rate ?? 0) / maxRate) * 100))}%` }} />
                         </div>
                         <span className={clsx('tabular font-medium', r.reliable && 'text-stone-900')}>{pct(r.rate)}</span>
@@ -108,9 +108,9 @@ export default function Doctors() {
                       </div>
                     </td>
                     <td className={clsx('tabular px-3 py-3 text-right font-medium whitespace-nowrap', r.reliable && 'text-stone-900')}>{money(Math.round(r.avg_check))}</td>
-                    <td className="px-2 py-3 text-stone-400">
+                    <td className="px-2 py-3 text-stone-500">
                       <button type="button" aria-expanded={expanded} aria-label={`${expanded ? 'Скрыть' : 'Показать'} группы услуг врача ${r.doctor}`}
-                        onClick={(e) => { e.stopPropagation(); setOpen(expanded ? null : r.doctor) }} className="grid size-7 place-items-center rounded-lg hover:bg-stone-100">
+                        onClick={(e) => { e.stopPropagation(); setOpen(expanded ? null : r.doctor) }} className="grid size-7 place-items-center hover:bg-stone-100">
                         <ChevronDown className={clsx('size-4 transition-transform', expanded && 'rotate-180')} />
                       </button>
                     </td>
@@ -124,11 +124,11 @@ export default function Doctors() {
                             const g = data.groups.find((y) => y.code === x.group)
                             return (
                               <button key={x.group} type="button" onClick={() => { setParams({ group: x.group }); setOpen(x.doctor) }}
-                                className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1 text-left text-[13px] hover:bg-white">
-                                <span className="text-stone-700">{g?.title ?? x.group} <span className="text-xs text-stone-400">· {number(x.patients)} пац.</span></span>
+                                className="flex items-baseline justify-between gap-3 px-2 py-1 text-left text-[13px] hover:bg-white">
+                                <span className="text-stone-700">{g?.title ?? x.group} <span className="text-xs text-stone-500">· {number(x.patients)} пац.</span></span>
                                 <span className="tabular shrink-0 text-stone-900">
-                                  {x.reliable ? pct(x.rate) : <span className="text-stone-400">мало данных</span>}
-                                  {x.reliable && g?.rate != null && <span className="text-xs text-stone-400"> ({pct(g.rate)})</span>}
+                                  {x.reliable ? pct(x.rate) : <span className="text-stone-500">мало данных</span>}
+                                  {x.reliable && g?.rate != null && <span className="text-xs text-stone-500"> ({pct(g.rate)})</span>}
                                 </span>
                               </button>
                             )

@@ -48,7 +48,7 @@ export default function Journal() {
                 <td className="px-5 py-3 text-stone-600">{c.template_title ?? 'Своё сообщение'}</td>
                 <td className="px-5 py-3 text-stone-600">{CHANNEL_TITLES[c.channel] ?? c.channel}</td>
                 <td className="px-5 py-3 text-stone-600">{c.user_name ?? '—'}</td>
-                <td className="px-5 py-3">{c.outcome ? <OutcomeBadge c={c} /> : <span className="text-stone-400">—</span>}</td>
+                <td className="px-5 py-3">{c.outcome ? <OutcomeBadge c={c} /> : <span className="text-stone-500">—</span>}</td>
                 <td className="px-5 py-3"><StatusBadge c={c} /></td>
               </tr>
             ))}

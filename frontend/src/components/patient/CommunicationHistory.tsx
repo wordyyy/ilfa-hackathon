@@ -21,14 +21,14 @@ export function CommunicationHistory({ patientId }: { patientId: number }) {
   return (
     <Card>
       <CardHeader title="Коммуникации" hint="Что и когда отправляли пациенту" />
-      <ul className="space-y-4 px-6 pb-5">
+      <ul className="divide-y divide-stone-100 border-t border-stone-200">
         {data.map((c) => (
-          <li key={c.id} className="text-[13px]">
+          <li key={c.id} className="px-5 py-3 text-[13px]">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-stone-800">{c.template_title ?? 'Своё сообщение'}</span>
               <span className="flex gap-1"><OutcomeBadge c={c} /><StatusBadge c={c} /></span>
             </div>
-            <div className="text-xs text-stone-400">{dateTime(c.created_at)} · {CHANNEL_TITLES[c.channel] ?? c.channel}{c.user_name && ` · ${c.user_name}`}</div>
+            <div className="tabular mt-0.5 text-[12px] text-stone-500">{dateTime(c.created_at)} · {CHANNEL_TITLES[c.channel] ?? c.channel}{c.user_name && ` · ${c.user_name}`}</div>
             <p className="mt-1 line-clamp-3 whitespace-pre-line text-stone-600">{c.text}</p>
           </li>
         ))}
