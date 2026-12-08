@@ -4,11 +4,6 @@ services:
     volumes:
       - ${ILFA_DATA_DIR:-./data}:/app/data
     environment:
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
-      MAX_BOT_TOKEN: ${MAX_BOT_TOKEN:-}
-      MAX_CA_BUNDLE: ${MAX_CA_BUNDLE:-}
-      ILFA_MESSENGER_POLLING: ${ILFA_MESSENGER_POLLING:-0}
       ILFA_TZ: ${ILFA_TZ:-Europe/Moscow}  # «сегодня» для задач и плана дня — по часам клиники, а не контейнера
     restart: unless-stopped
 

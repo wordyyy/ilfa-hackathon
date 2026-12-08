@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app import importer, messengers
+from app import importer
 from app.parser import ParsedItem, ParsedVisit
 
 DOC = "Миловзорова Арина Романовна"
@@ -118,36 +118,21 @@ def test_manual_communication_leaves_queue_and_lands_in_journal(client, ivanov):
     assert len(client.get(f"/api/patients/{ivanov}/communications").json()) == 1
 
 
-def test_telegram_not_configured_records_failure(client, ivanov, monkeypatch):
+@pytest.mark.parametrize("channel", ["whatsapp", "telegram_link", "max_link"])
+def test_messenger_channels_mark_sending_from_manager_account(client, ivanov, channel):
     allow_contact(client, ivanov)
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
-    r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": "telegram", "text": "Привет"})
-    assert r.json()["status"] == "failed" and "не настроен" in r.json()["error"]
-    assert client.get("/api/queue").json()["total"] == 1  # неудачная отправка не убирает из очереди
+    r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": channel, "text": "Привет"})
+    assert r.status_code == 201 and r.json()["status"] == "sent" and r.json()["channel"] == channel
+    again = client.post(f"/api/patients/{ivanov}/communications", json={"channel": channel, "text": "Привет"})
+    assert again.json()["duplicate"] is True
+    assert client.delete(f"/api/communications/{r.json()['id']}").status_code == 204  # отметку можно отменить
 
 
-def test_telegram_sends(client, ivanov, monkeypatch):
-    sent = {}
-
-    class Resp:
-        status_code, text = 200, '{"ok":true}'
-
-        def json(self):
-            return {"ok": True}
-
-    def fake_post(url, json, timeout):
-        sent.update(url=url, **json)
-        return Resp()
-
+def test_bot_channels_are_gone(client, ivanov):
     allow_contact(client, ivanov)
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
-    monkeypatch.setattr(messengers.httpx, "post", fake_post)
-    r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": "telegram", "text": "Привет"})
-    # пациент бота не подключил — ушло в демо-чат, и журнал это честно помечает
-    assert r.json()["status"] == "sent" and r.json()["channel"] == "telegram_demo"
-    assert sent["chat_id"] == "42" and "Иванов Иван" in sent["text"] and "Привет" in sent["text"]
+    for channel in ("telegram", "max"):
+        r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": channel, "text": "Привет"})
+        assert r.status_code == 422
 
 
 def test_template_crud_and_validation(client):
@@ -166,7 +151,6 @@ def test_meta(client):
     m = client.get("/api/meta").json()
     assert "unfinished" in [s["code"] for s in m["segments"]]
     assert "имя" in [p["key"] for p in m["placeholders"]]
-    assert set(m["channels"]) == {"telegram", "telegram_demo", "max", "invites"}
 
 
 def test_contact_requires_consent_and_phone(client, ivanov):
@@ -182,21 +166,6 @@ def test_contact_requires_consent_and_phone(client, ivanov):
 def test_blank_text_rejected(client, ivanov):
     allow_contact(client, ivanov)
     assert client.post(f"/api/patients/{ivanov}/communications", json={"text": "   "}).status_code == 422
-
-
-def test_telegram_non_json_answer_is_recorded_as_failure(client, ivanov, monkeypatch):
-    class Resp:
-        status_code, text = 200, "<html>proxy</html>"
-
-        def json(self):
-            raise ValueError("not json")
-
-    allow_contact(client, ivanov)
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", "1")
-    monkeypatch.setattr(messengers.httpx, "post", lambda *a, **k: Resp())
-    r = client.post(f"/api/patients/{ivanov}/communications", json={"channel": "telegram", "text": "Привет"})
-    assert r.status_code == 201 and r.json()["status"] == "failed"
 
 
 def test_return_counted_only_for_later_visit(client, ivanov, add_visit):

@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { api, type PatientCard } from '../../lib/api'
 import { useToast } from '../../lib/toast'
 import { Button, Card, CardHeader, Field, inputClass } from '../ui'
-import { MessengerLinks } from './MessengerLinks'
 
 export function ContactCard({ patient }: { patient: PatientCard }) {
   const qc = useQueryClient()
@@ -46,7 +45,6 @@ export function ContactCard({ patient }: { patient: PatientCard }) {
         <Button variant="secondary" className="w-full" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? 'Сохраняем…' : 'Сохранить'}
         </Button>
-        <MessengerLinks patient={patient} />
       </div>
     </Card>
   )

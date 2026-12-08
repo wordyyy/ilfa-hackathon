@@ -3,7 +3,6 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .. import messengers
 from ..auth import require_admin
 from ..db import Communication, Template, User, get_session
 from ..messages import PLACEHOLDERS
@@ -52,7 +51,6 @@ def meta():
         "segments": [{"code": s.code, "title": s.title, "description": s.description} for s in SEGMENTS.values()],
         "audiences": [{"code": k, "title": v} for k, v in AUDIENCES.items()],
         "placeholders": [{"key": k, "title": v} for k, v in PLACEHOLDERS.items()],
-        "channels": messengers.configured(),
     }
 
 

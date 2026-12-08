@@ -1,4 +1,4 @@
-// Ссылки «открыть чат по номеру» и копирование текста для отправки со своего телефона
+// Ссылки «открыть чат по номеру» и копирование текста: менеджер пишет пациенту со своего аккаунта
 
 /** +79161234567 → 79161234567: так номер ждут ссылки WhatsApp и Telegram */
 const digits = (phone: string) => phone.replace(/\D/g, '')
@@ -7,6 +7,9 @@ export function phoneLink(app: 'whatsapp' | 'telegram', phone: string, text?: st
   if (app === 'whatsapp') return `https://wa.me/${digits(phone)}${text ? `?text=${encodeURIComponent(text)}` : ''}`
   return `https://t.me/+${digits(phone)}`  // Telegram не умеет подставлять текст в чат по номеру — его копируем
 }
+
+/** У MAX нет ссылки на чат по номеру: открываем веб-версию, пациента менеджер находит по номеру сам */
+export const MAX_WEB = 'https://web.max.ru'
 
 /** Синхронное копирование: работает прямо в обработчике клика, до открытия нового окна */
 export function copyNow(text: string) {

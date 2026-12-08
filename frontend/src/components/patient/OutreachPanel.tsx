@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Check, ChevronDown, Copy, ExternalLink, Send, Sparkles, TriangleAlert } from 'lucide-react'
+import { Check, ChevronDown, Copy, ExternalLink, Sparkles, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, CONTACT_KEYS, type Channel, type PatientCard, type VisitEvidence } from '../../lib/api'
-import { copyNow, copyText, phoneLink } from '../../lib/messengers'
+import { copyNow, copyText, MAX_WEB, phoneLink } from '../../lib/messengers'
 import { useUser } from '../../lib/auth'
 import { date } from '../../lib/format'
 
@@ -47,10 +47,10 @@ function EvidenceVisits({ evidence, visitIds }: { evidence?: VisitEvidence[]; vi
   )
 }
 
-type Tab = 'manual' | 'whatsapp' | 'telegram' | 'max'
-const TABS: { code: Tab; title: string }[] = [
+// Все каналы — сообщение пишет менеджер со своего аккаунта: CRM открывает чат, копирует текст и отмечает отправку
+const TABS: { code: Channel; title: string }[] = [
   { code: 'manual', title: 'Вручную' }, { code: 'whatsapp', title: 'WhatsApp' },
-  { code: 'telegram', title: 'Telegram' }, { code: 'max', title: 'MAX' },
+  { code: 'telegram_link', title: 'Telegram' }, { code: 'max_link', title: 'MAX' },
 ]
 
 export function OutreachPanel({ patient }: { patient: PatientCard }) {
@@ -59,19 +59,13 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const toast = useToast()
   const recs = useQuery({ queryKey: ['recommendations', patient.id], queryFn: () => api.recommendations(patient.id) })
   const comms = useQuery({ queryKey: ['communications', patient.id], queryFn: () => api.patientCommunications(patient.id) })
-  const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta })
   const [active, setActive] = useState(0)
   const [text, setText] = useState('')
-  const [tab, setTab] = useState<Tab>('manual')
+  const [channel, setChannel] = useState<Channel>('manual')
   const [showOthers, setShowOthers] = useState(false)
   const needsReview = recs.data?.status === 'needs_review'
   const current = needsReview ? undefined : recs.data?.recommendations[active]
   const refresh = () => CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
-  const bots = meta.data?.channels
-  // Вкладка Telegram: бот пишет сам, если пациент его подключил; иначе чат по номеру, а без телефона — демо-чат
-  const telegramBot = !!bots?.telegram && (patient.messengers.telegram || (!!bots.telegram_demo && !patient.phone))
-  const channel: Channel = tab === 'telegram' ? (telegramBot ? 'telegram' : 'telegram_link') : tab
-  const manualChannel = channel === 'manual' || channel === 'whatsapp' || channel === 'telegram_link'
 
   // Текст подставляется заново только при смене шаблона: правки менеджера не затираются при обновлении данных
   const [textFor, setTextFor] = useState<number | undefined>(undefined)
@@ -99,10 +93,8 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
       refresh()
       if (c.duplicate) { toast('Эта отправка уже отмечена'); return }
       if (c.status !== 'sent') return
-      if (manualChannel) {
-        const label = channel === 'manual' && c.copied ? 'Текст скопирован, отправка отмечена' : 'Отправка отмечена'
-        toast(label, { action: { label: 'Отменить', run: () => undo.mutate(c.id) } })
-      } else toast('Сообщение отправлено')  // ушедшее через бота не отменить
+      const label = channel !== 'whatsapp' && c.copied ? 'Текст скопирован, отправка отмечена' : 'Отправка отмечена'
+      toast(label, { action: { label: 'Отменить', run: () => undo.mutate(c.id) } })
     },
   })
   const changed = () => { if (send.data) send.reset() }  // новая правка — новая отправка
@@ -113,22 +105,21 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     if (channel === 'whatsapp' && patient.phone) {
       window.open(phoneLink('whatsapp', patient.phone, text), '_blank', 'noopener')
       send.mutate(true)
-    } else if (channel === 'telegram_link' && patient.phone) {
+    } else if ((channel === 'telegram_link' || channel === 'max_link') && patient.phone) {
       const copied = copyNow(text)  // до открытия окна: потом страница теряет фокус и буфер недоступен
-      window.open(phoneLink('telegram', patient.phone), '_blank', 'noopener')
+      window.open(channel === 'max_link' ? MAX_WEB : phoneLink('telegram', patient.phone), '_blank', 'noopener')
       send.mutate(copied)
     } else send.mutate(undefined)
   }
   const choose = (i: number) => { setActive(i); changed() }
   const blocker = !patient.marketing_consent
     ? 'Нет согласия пациента на сообщения — отметьте его в контактах ниже.'
-    : manualChannel && !patient.phone ? 'Телефон не указан — добавьте его в контактах ниже.'
-    : channel === 'max' && !patient.messengers.max ? 'Пациент не подключил MAX — отправьте ему приглашение в контактах ниже.'
+    : !patient.phone ? 'Телефон не указан — добавьте его в контактах ниже.'
     : null
-  const hint = channel === 'telegram' && !patient.messengers.telegram
-    ? 'Пациент не подключил бота — сообщение уйдёт в демо-чат.'
-    : channel === 'telegram_link' && bots?.invites
-      ? 'Пациент не подключил бота: текст скопируется и откроется чат по номеру. Пригласите его в контактах ниже — тогда бот будет писать сам.'
+  const hint = channel === 'telegram_link'
+    ? 'Текст скопируется, и откроется чат с пациентом в вашем Telegram — вставьте текст и отправьте.'
+    : channel === 'max_link'
+      ? `MAX не открывает чат по номеру: текст скопируется, откроется MAX — найдите пациента по номеру ${patient.phone ?? ''} и вставьте текст.`
       : null
   const sent = send.data?.status === 'sent' ? send.data : null
   // Итог ставится к последней отправке — и сразу после отметки, и вернувшись к пациенту позже (после звонка)
@@ -223,19 +214,13 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                   className="w-full resize-y rounded-xl border border-stone-200 p-3 text-[13px] leading-relaxed text-stone-800 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10" />
                 <div className="@container">
                 <div role="group" aria-label="Канал отправки" className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-xs font-medium @xs:grid-cols-4">
-                  {TABS.map(({ code, title }) => {
-                    const off = code === 'max' && !bots?.max
-                    const linked = (code === 'telegram' || code === 'max') && patient.messengers[code]
-                    return (
-                      <button key={code} onClick={() => { setTab(code); changed() }} disabled={off} aria-pressed={tab === code}
-                        title={off ? 'Бот MAX не настроен' : undefined}
-                        className={clsx('inline-flex min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-                          tab === code ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500')}>
-                        {title}
-                        {linked && <><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-500" /><span className="sr-only">, бот подключён</span></>}
-                      </button>
-                    )
-                  })}
+                  {TABS.map(({ code, title }) => (
+                    <button key={code} onClick={() => { setChannel(code); changed() }} aria-pressed={channel === code}
+                      className={clsx('min-w-0 rounded-lg px-1 py-1.5 transition-colors',
+                        channel === code ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500')}>
+                      {title}
+                    </button>
+                  ))}
                 </div>
                 </div>
                 {blocker && (
@@ -245,12 +230,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                 <Button className="w-full" disabled={!text.trim() || !!blocker || send.isPending || !!sent} onClick={submit}>
                   {sent ? <><Check className="size-4" /> Отмечено</>
                     : channel === 'manual' ? <><Copy className="size-4" /> Скопировать и отметить отправку</>
-                    : channel === 'whatsapp' ? <><ExternalLink className="size-4" /> Открыть WhatsApp и отметить</>
-                    : channel === 'telegram_link' ? <><ExternalLink className="size-4" /> Открыть Telegram и отметить</>
-                    : channel === 'telegram' && !patient.messengers.telegram ? <><Send className="size-4" /> Отправить в демо-чат</>
-                    : <><Send className="size-4" /> Отправить</>}
+                    : <><ExternalLink className="size-4" /> Открыть {TABS.find((t) => t.code === channel)?.title} и отметить</>}
                 </Button>
-                {sent && (channel === 'manual' || channel === 'telegram_link') && !sent.copied && (
+                {sent && channel !== 'whatsapp' && !sent.copied && (
                   <p className="text-[13px] text-amber-700">Скопировать автоматически не удалось — выделите текст выше и скопируйте вручную.</p>
                 )}
                 {(send.data?.status === 'failed' || send.error) && (

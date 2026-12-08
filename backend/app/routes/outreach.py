@@ -7,7 +7,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import messengers
 from ..auth import current_user
 from ..clock import clinic_today, clinic_tz
 from ..db import Communication, Patient, Task, Template, User, Visit, get_session
@@ -28,8 +27,6 @@ def _patient(session: Session, patient_id: int) -> Patient:
     return p
 
 
-BOT_CHANNELS = {"telegram", "telegram_demo", "max"}  # отправляет бот — такое сообщение не отменить
-PHONE_CHANNELS = {"manual", "whatsapp", "telegram_link"}  # пишет администратор со своего телефона
 DUPLICATE_WINDOW = timedelta(minutes=2)  # повторное нажатие той же отметки — не новая отправка
 UNDO_WINDOW = timedelta(minutes=15)  # сколько времени можно отменить ошибочную отметку
 OUTCOMES = {"no_answer": "не дозвонился", "callback": "перезвонить", "booked": "записался", "declined": "отказался"}
@@ -118,7 +115,8 @@ def recommendations(
 class CommunicationIn(BaseModel):
     template_id: int | None = None
     segment: str | None = None
-    channel: Literal["manual", "whatsapp", "telegram_link", "telegram", "max"] = "manual"
+    # все каналы — сообщение пишет менеджер со своего аккаунта, CRM открывает чат и отмечает отправку
+    channel: Literal["manual", "whatsapp", "telegram_link", "max_link"] = "manual"
     text: str = Field(min_length=1, max_length=4000)
 
     @field_validator("text")
@@ -138,28 +136,20 @@ def create_communication(patient_id: int, body: CommunicationIn, session: Sessio
         raise HTTPException(404, "Шаблон не найден")
     if not patient.marketing_consent:
         raise HTTPException(422, "Нет согласия пациента на сообщения — отметьте его в контактах")
-    if body.channel in PHONE_CHANNELS and not patient.phone:
+    if not patient.phone:
         raise HTTPException(422, "Не указан телефон пациента — добавьте его в контактах")
-    # отправка в Telegram без подключённого бота записывается как telegram_demo — это тот же повтор
-    same_channels = {"telegram", "telegram_demo"} if body.channel == "telegram" else {body.channel}
     same = session.scalar(select(Communication).where(
         Communication.patient_id == patient_id, Communication.user_id == user.id,
-        Communication.channel.in_(same_channels), Communication.status == "sent", Communication.text == body.text,
+        Communication.channel == body.channel, Communication.status == "sent", Communication.text == body.text,
         Communication.created_at >= _utcnow() - DUPLICATE_WINDOW).order_by(Communication.id.desc()))
-    if same is not None:  # двойной клик или повторное нажатие — второй раз не отправляем
+    if same is not None:  # двойной клик или повторное нажатие — возвращаем уже записанную отметку
         return comm_dict(same, template.title if template else None, user.name) | {"duplicate": True}
-    status, error, channel = "sent", None, body.channel
-    if body.channel in BOT_CHANNELS:
-        try:
-            channel = messengers.deliver(body.channel, patient, body.text)
-        except messengers.MessengerError as e:
-            status, error = "failed", str(e)
     c = Communication(patient_id=patient_id, template_id=body.template_id, segment=body.segment,
-                      channel=channel, text=body.text, status=status, error=error, user_id=user.id)
+                      channel=body.channel, text=body.text, status="sent", user_id=user.id)
     session.add(c)
     session.commit()
     session.refresh(c)
-    _LOG.info("communication_recorded channel=%s status=%s", channel, c.status)
+    _LOG.info("communication_recorded channel=%s", c.channel)
     return comm_dict(c, template.title if template else None, user.name) | {"duplicate": False}
 
 
@@ -178,8 +168,6 @@ def undo_communication(comm_id: int, session: Session = Depends(get_session), us
         raise HTTPException(403, "Отменить можно только свою отметку")
     if c.created_at < _utcnow() - UNDO_WINDOW:
         raise HTTPException(409, "Отметку можно отменить только в первые 15 минут")
-    if c.channel in BOT_CHANNELS and c.status == "sent":
-        raise HTTPException(409, "Сообщение уже ушло пациенту — его нельзя отменить")
     _drop_auto_task(session, c)
     session.delete(c)
     session.commit()

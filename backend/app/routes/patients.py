@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from sqlalchemy import bindparam, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from .. import messengers
 from ..db import Patient, Visit, VisitItem, get_session
 from ..profiles import as_of
 from ..search import matching_ids
@@ -99,7 +98,6 @@ def get_patient(patient_id: int, session: Session = Depends(get_session)):
     return {
         "id": p.id, "last_name": p.last_name, "first_name": p.first_name, "sex": p.sex,
         "phone": p.phone, "marketing_consent": p.marketing_consent, "note": p.note,
-        "messengers": {"telegram": bool(p.telegram_chat_id), "max": bool(p.max_user_id)},
         "ltv": round(sum(v["total"] for v in visits), 2),
         "visits_count": len(visits),
         "first_visit": p.visits[0].visit_date if p.visits else None,
@@ -139,36 +137,5 @@ def update_patient(patient_id: int, body: PatientUpdate, session: Session = Depe
         p.marketing_consent = data["marketing_consent"]
     if "note" in data:
         p.note = (data["note"] or "").strip() or None
-    session.commit()
-    return get_patient(patient_id, session)
-
-
-@router.post("/api/patients/{patient_id}/messenger-invite")
-def messenger_invite(patient_id: int, session: Session = Depends(get_session)):
-    """Ссылки-приглашения к ботам клиники: пациент открывает и нажимает «Старт»."""
-    p = session.get(Patient, patient_id)
-    if p is None:
-        raise HTTPException(404, "Пациент не найден")
-    on = messengers.configured()
-    if not (on["telegram"] or on["max"]):
-        raise HTTPException(409, "Боты мессенджеров не настроены")
-    if not on["invites"]:
-        raise HTTPException(409, "Боты не принимают подключения: включите ILFA_MESSENGER_POLLING=1")
-    try:
-        links = messengers.invite_links(p)
-    except messengers.MessengerError as e:
-        raise HTTPException(502, str(e)) from e
-    session.commit()
-    expires = p.messenger_token_at + timedelta(days=messengers.INVITE_DAYS)
-    return links | {"expires_at": expires}
-
-
-@router.delete("/api/patients/{patient_id}/messengers/{bot}")
-def messenger_unlink(patient_id: int, bot: Literal["telegram", "max"], session: Session = Depends(get_session)):
-    """Отключить мессенджер: бот больше не пишет пациенту, пока тот снова не откроет приглашение."""
-    p = session.get(Patient, patient_id)
-    if p is None:
-        raise HTTPException(404, "Пациент не найден")
-    messengers.unlink_patient(p, bot)
     session.commit()
     return get_patient(patient_id, session)
