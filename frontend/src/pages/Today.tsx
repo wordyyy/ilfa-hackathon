@@ -104,26 +104,26 @@ function NextPatient({ p, ready }: { p: TodayData['top'][number]; ready: number 
           </h2>
           {p.is_child && <span className="inline-flex items-center gap-1 text-[12px] text-white/80"><Baby className="size-3.5" aria-hidden="true" /> ребёнок</span>}
         </div>
-        <p className="mt-1 text-[13px] text-[#c9c2dc]">
+        <p className="mt-1 text-[13px] text-shell-text">
           {ready > 1
-            ? <>Первый из {number(ready)} готовых к контакту: повод важнее остальных, телефон и согласие есть</>
+            ? <>Первый из {number(ready)} готовых к контакту: выше всех по важности повода и сумме визитов, телефон и согласие есть</>
             : 'Единственный готовый к контакту: телефон и согласие есть'}
         </p>
         <dl className="mt-4 grid gap-x-8 gap-y-3 border-t border-white/15 pt-3.5 text-[13px] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]">
           <div className="min-w-0">
             <dt><ReasonMark segment={p.segment} onDark /></dt>
             <dd className="mt-1 font-semibold">{p.segment_title}</dd>
-            <dd className="text-[#d9d5e4]">{p.reason}</dd>
+            <dd className="text-shell-text">{p.reason}</dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-[12px] text-[#a39db5]">Основание</dt>
+            <dt className="text-[12px] text-shell-muted">Основание</dt>
             <dd className="mt-0.5">{p.service ?? 'услуга не указана'}</dd>
-            {p.event_date && <dd className="tabular text-[#d9d5e4]">визит {date(p.event_date)}</dd>}
+            {p.event_date && <dd className="tabular text-shell-text">визит {date(p.event_date)}</dd>}
           </div>
           <div>
-            <dt className="text-[12px] text-[#a39db5]">Последний визит</dt>
+            <dt className="text-[12px] text-shell-muted">Последний визит</dt>
             <dd className="mt-0.5">{ago(p.days_since_last)}</dd>
-            <dd className="tabular text-[#d9d5e4]">сумма визитов {money(p.ltv)}</dd>
+            <dd className="tabular text-shell-text">сумма визитов {money(p.ltv)}</dd>
           </div>
         </dl>
       </div>

@@ -17,9 +17,11 @@ export function ContactSummary({ patient }: { patient: PatientCard }) {
   const blocked = conditions.find((c) => !c.ok)
   // оттиск «ложится» только когда итог появился при менеджере, а не при каждом открытии карточки
   const key = data === undefined ? undefined : last ? `${last.id}:${last.outcome ?? ''}` : null
-  const [firstSeen, setFirstSeen] = useState<string | null | undefined>(undefined)
-  if (firstSeen === undefined && key !== undefined) setFirstSeen(key)
-  const fresh = firstSeen !== undefined && key !== undefined && firstSeen !== key
+  // «новый» — только более поздний контакт или появившийся итог; отмена отметки возвращает прежний оттиск без анимации
+  const [seen, setSeen] = useState<{ id: number; outcome: string | null } | null | undefined>(undefined)
+  const current = data === undefined ? undefined : last ? { id: last.id, outcome: last.outcome } : null
+  if (seen === undefined && current !== undefined) setSeen(current)
+  const fresh = !!current && seen !== undefined && (seen === null || current.id > seen.id || (current.id === seen.id && current.outcome !== seen.outcome))
   return (
     <PanelSection title="Связь и последнее касание">
       <ul className="space-y-1 text-[13px]">

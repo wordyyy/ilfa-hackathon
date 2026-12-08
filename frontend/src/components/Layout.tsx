@@ -100,7 +100,7 @@ export default function Layout() {
         <Logo className="size-8 shrink-0" />
         <div className="leading-tight">
           <div className="text-[15px] font-semibold tracking-[0.25em] text-cream">ИЛЬФА</div>
-          <div className="text-[11px] tracking-[0.01em] whitespace-nowrap text-[#a39db5]">стоматология · CRM возврата</div>
+          <div className="text-[11px] tracking-[0.01em] whitespace-nowrap text-shell-muted">стоматология · CRM возврата</div>
         </div>
       </div>
       <nav className="flex flex-col gap-5" aria-label="Разделы">
@@ -109,7 +109,7 @@ export default function Layout() {
           if (!items.length) return null
           return (
             <div key={g.title}>
-              <h2 className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.06em] text-[#a39db5] uppercase">{g.title}</h2>
+              <h2 className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.06em] text-shell-muted uppercase">{g.title}</h2>
               <ul className="flex flex-col gap-px">
                 {items.map(({ to, label, icon: Icon, end, badge }) => (
                   <li key={to}>
@@ -120,7 +120,7 @@ export default function Layout() {
                       className={({ isActive }) =>
                         clsx(
                           'flex min-h-11 items-center gap-3 px-3 text-[13.5px] font-medium transition-colors duration-100 lg:min-h-9',
-                          isActive ? 'bg-brand-600 font-semibold text-white' : 'text-[#d9d5e4] hover:bg-shell-hover hover:text-white',
+                          isActive ? 'bg-brand-600 font-semibold text-white' : 'text-shell-text hover:bg-shell-hover hover:text-white',
                         )
                       }
                     >
@@ -137,13 +137,19 @@ export default function Layout() {
           )
         })}
       </nav>
-      <div className="mt-auto pt-6">
+      <div className="mt-auto space-y-3 pt-6">
+        {/* на телефоне полосы контекста нет — дата данных остаётся в меню */}
+        {data.data && (
+          <p className="px-3 text-[11.5px] leading-snug text-shell-muted sm:hidden">
+            Визиты в данных клиники<br /><span className="tabular font-medium text-white">по {date(data.data.as_of)}</span>
+          </p>
+        )}
         <div className="flex items-center gap-3 border border-white/12 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-white">{user.name}</div>
-            {user.role_title !== user.name && <div className="text-xs text-[#a39db5]">{user.role_title}</div>}
+            {user.role_title !== user.name && <div className="text-xs text-shell-muted">{user.role_title}</div>}
           </div>
-          <button onClick={logout} title="Выйти" aria-label="Выйти" className="grid size-9 cursor-pointer place-items-center text-[#a39db5] transition-colors duration-100 hover:bg-shell-hover hover:text-white">
+          <button onClick={logout} title="Выйти" aria-label="Выйти" className="grid size-9 cursor-pointer place-items-center text-shell-muted transition-colors duration-100 hover:bg-shell-hover hover:text-white">
             <LogOut className="size-4" />
           </button>
         </div>
@@ -181,7 +187,7 @@ export default function Layout() {
           <div id="mobile-menu" ref={panel} role="dialog" aria-modal="true" aria-label="Меню"
             className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-panel-in flex-col overflow-y-auto bg-shell px-4 py-5 shadow-layer">
             <button onClick={closeMenu} aria-label="Закрыть меню" autoFocus
-              className="absolute top-3 right-2 grid size-11 cursor-pointer place-items-center text-[#a39db5] hover:bg-shell-hover hover:text-white">
+              className="absolute top-3 right-2 grid size-11 cursor-pointer place-items-center text-shell-muted hover:bg-shell-hover hover:text-white">
               <X className="size-5" />
             </button>
             {content}

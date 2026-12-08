@@ -20,7 +20,7 @@ export default function PatientCard() {
   const back = backLink(search.get('from'))
   const { data: p, error, isLoading, refetch } = useQuery({ queryKey: ['patient', id], queryFn: () => api.patient(id) })
   // тот же запрос, что у панели «Повод и сообщение» (общий кэш): какие визиты стали основанием повода
-  const recs = useQuery({ queryKey: ['recommendations', Number(id)], queryFn: () => api.recommendations(Number(id)), enabled: !!id })
+  const recs = useQuery({ queryKey: ['recommendations', Number(id)], queryFn: () => api.recommendations(Number(id)), enabled: /^\d+$/.test(id) })
   const basis = new Map<string, { code: string; title: string }[]>()
   for (const s of recs.data?.segments ?? []) {
     for (const e of s.evidence ?? []) {

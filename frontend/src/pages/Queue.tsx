@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { Button, Card, ContactBadge, ErrorBox, inputClass, OutcomeStamp, PageHeader, Pager, ReasonMark, ReasonSquare, Segmented, Skeleton } from '../components/ui'
 import { buttonClass } from '../lib/ui'
 import { api, CHANNEL_TITLES, type QueueItem, type SegmentInfo } from '../lib/api'
-import { ago, date, dateTime, fullName, money, number, plural } from '../lib/format'
+import { ago, date, dateTime, fullName, inDays, money, number, plural } from '../lib/format'
 import { REASON_TYPES, reasonType, type ReasonType } from '../lib/reasons'
 import { cardUrl, useRowLink } from '../lib/rowLink'
 import { useListParams } from '../lib/useListParams'
@@ -143,7 +143,7 @@ export default function Queue() {
                   </tr>
                 </thead>
                 <tbody ref={table}>
-                  {queue.data.items.map((q) => <Row key={q.patient_id} q={q} from={from} row={row(q.patient_id)} selected={q.patient_id === lastId} asOf={queue.data.as_of} />)}
+                  {queue.data.items.map((q) => <Row key={q.patient_id} q={q} from={from} row={row(q.patient_id)} selected={q.patient_id === lastId} today={inDays(0)} />)}
                 </tbody>
               </table>
               {queue.data.items.length === 0 && (filtered ? (
@@ -164,9 +164,9 @@ export default function Queue() {
 }
 
 /** Строка очереди читается как решение: какой повод → кто → насколько срочно → когда трогали → можно ли писать. */
-function Row({ q, from, row, selected, asOf }: { q: QueueItem; from: string; row: ReturnType<ReturnType<typeof useRowLink>['row']>; selected: boolean; asOf: string }) {
+function Row({ q, from, row, selected, today }: { q: QueueItem; from: string; row: ReturnType<ReturnType<typeof useRowLink>['row']>; selected: boolean; today: string }) {
   const type = REASON_TYPES[reasonType(q.segment)]
-  const controlOverdue = !!q.due_date && q.due_date < asOf.slice(0, 10)
+  const controlOverdue = !!q.due_date && q.due_date < today  // как в «Задачах»: срок прошёл относительно сегодняшнего дня
   return (
     <tr data-patient={q.patient_id} aria-current={selected ? 'true' : undefined} {...row}
       className={clsx('cursor-pointer border-b border-stone-100 align-top transition-colors duration-100 last:border-0',
