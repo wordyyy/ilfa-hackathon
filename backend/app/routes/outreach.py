@@ -125,6 +125,14 @@ class CommunicationIn(BaseModel):
             raise ValueError("Пустое сообщение")
         return v.strip()
 
+    @field_validator("segment")
+    @classmethod
+    def _known_segment(cls, v: str | None) -> str | None:
+        # своё сообщение без шаблона несёт повод из карточки — по нему контакт учитывается в «Результатах»
+        if v is not None and v not in SEGMENTS:
+            raise ValueError("Неизвестный повод")
+        return v
+
 
 @router.post("/api/patients/{patient_id}/communications", status_code=201)
 def create_communication(patient_id: int, body: CommunicationIn, session: Session = Depends(get_session),

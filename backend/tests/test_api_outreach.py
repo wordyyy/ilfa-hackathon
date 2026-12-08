@@ -163,6 +163,14 @@ def test_contact_requires_consent_and_phone(client, ivanov):
     assert client.get("/api/queue").json()["total"] == 1
 
 
+def test_own_message_without_template_keeps_its_reason(client, ivanov):
+    allow_contact(client, ivanov)
+    url = f"/api/patients/{ivanov}/communications"
+    assert client.post(url, json={"text": "Своё сообщение", "segment": "nope"}).status_code == 422
+    r = client.post(url, json={"channel": "whatsapp", "text": "Своё сообщение", "template_id": None, "segment": "lapsed"})
+    assert r.status_code == 201 and r.json()["template_id"] is None and r.json()["segment_title"]
+
+
 def test_blank_text_rejected(client, ivanov):
     allow_contact(client, ivanov)
     assert client.post(f"/api/patients/{ivanov}/communications", json={"text": "   "}).status_code == 422

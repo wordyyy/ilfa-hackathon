@@ -64,6 +64,8 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const [channel, setChannel] = useState<Channel>('manual')
   const [showOthers, setShowOthers] = useState(false)
   const needsReview = recs.data?.status === 'needs_review'
+  // Повод есть, а шаблона нет — менеджер пишет сам; контакт всё равно учитывается по поводу
+  const ownMessage = recs.data?.status === 'no_template'
   const current = needsReview ? undefined : recs.data?.recommendations[active]
   const refresh = () => CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
 
@@ -84,7 +86,8 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     mutationFn: async (preCopied?: boolean) => {
       const copied = preCopied ?? (channel === 'manual' ? await copyText(text) : true)
       const result = await api.sendCommunication(patient.id, {
-        template_id: current?.template_id ?? null, segment: current?.segment ?? null, channel, text,
+        template_id: current?.template_id ?? null,
+        segment: current?.segment ?? (ownMessage ? recs.data?.primary_segment ?? null : null), channel, text,
       })
       return { ...result, copied }
     },
@@ -142,7 +145,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
         <div>
           <h2 className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-stone-900">Повод и сообщение</h2>
           <p className="mt-0.5 text-[12.5px] text-stone-600">
-            {needsReview ? 'Сначала сверьте историю визитов — отправка откроется после сверки' : 'Почему связаться, готовый текст и итог контакта'}
+            {needsReview ? 'Писать пока нельзя — историю визитов нужно сверить'
+              : ownMessage ? 'Почему связаться, ваше сообщение и итог контакта'
+              : 'Почему связаться, готовый текст и итог контакта'}
           </p>
         </div>
       </div>
@@ -154,10 +159,14 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <div className="min-w-0 wrap-anywhere">
               <div role="alert">
-                <p className="font-medium">Требуется проверка</p>
+                <p className="font-medium">Требуется сверка</p>
                 <p className="mt-0.5">{recs.data?.review_reason || 'Проверьте историю визитов перед обращением к пациенту.'}</p>
               </div>
               <EvidenceVisits evidence={reviewEvidence} visitIds={visitIds} />
+              <p className="mt-2 text-amber-900">
+                Мессенджеры и отметка отправки закрыты, пока вопрос не снят: проверьте эти визиты в программе клиники.
+                Отправка откроется сама, когда ответ появится в новой выгрузке визитов.
+              </p>
             </div>
           </div>
         )}
@@ -181,10 +190,9 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
         {!needsReview && recs.data && recs.data.segments.length > 0 && (
           <>
             {recommendations.length === 0 ? (
-              <p className="border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-950">
-                {user.role === 'admin'
-                  ? <>Нет подходящего шаблона. <Link to="/templates" className="font-medium underline">Добавьте его</Link> для этого повода.</>
-                  : 'Нет подходящего шаблона — попросите администратора добавить его для этого повода.'}
+              <p className="border-t border-stone-200 pt-3.5 text-[12.5px] leading-relaxed text-stone-600">
+                Готового шаблона для этого повода нет — напишите сообщение сами и выберите, куда отправить.
+                {user.role === 'admin' && <> Чтобы в следующий раз текст был готов, <Link to="/templates" className="font-medium text-stone-800 underline underline-offset-2">добавьте шаблон</Link>.</>}
               </p>
             ) : (
               <>
@@ -214,9 +222,16 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
                     )}
                   </div>
                 )}
+              </>
+            )}
+            {(current || ownMessage) && (
+              <>
                 <label className="block">
-                  <span className="mb-1 block text-[12px] font-medium tracking-[0.01em] text-stone-600">Текст сообщения — можно поправить</span>
+                  <span className="mb-1 block text-[12px] font-medium tracking-[0.01em] text-stone-600">
+                    {current ? 'Текст сообщения — можно поправить' : 'Ваше сообщение'}
+                  </span>
                   <textarea value={text} onChange={(e) => { setText(e.target.value); changed() }} rows={8}
+                    placeholder={current ? undefined : `Здравствуйте, ${patient.first_name}! …`}
                     className="block w-full resize-y border border-stone-300 bg-white p-3 text-[13.5px] leading-relaxed text-stone-800 outline-none transition-[border-color,box-shadow] duration-100 hover:border-stone-400 focus:border-brand-600 focus:ring-3 focus:ring-brand-500/15" />
                 </label>
                 <Segmented label="Канал отправки" value={channel} onChange={(c) => { setChannel(c); changed() }}
