@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Calculator, ChartColumnIncreasing, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Menu, PieChart, Stethoscope, Sun, Upload, UserCog, Users, X } from 'lucide-react'
+import { Calculator, ChartColumnIncreasing, FileText, HeartHandshake, History, LayoutDashboard, ListTodo, LogOut, Menu, PieChart, Stethoscope, Sun, TrendingUp, Upload, UserCog, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
+import { date } from '../lib/format'
 import { useUser } from '../lib/auth'
 import { Logo } from './Mark'
 
@@ -12,6 +13,7 @@ type NavItem = { to: string; label: string; icon: typeof Users; end?: boolean; a
 const NAV: NavItem[] = [
   { to: '/today', label: 'Сегодня', icon: Sun },
   { to: '/overview', label: 'Обзор', icon: LayoutDashboard },
+  { to: '/results', label: 'Результаты', icon: TrendingUp },
   { to: '/analytics', label: 'Аналитика', icon: ChartColumnIncreasing },
   { to: '/segments', label: 'Сегменты', icon: PieChart },
   { to: '/queue', label: 'Возврат пациентов', icon: HeartHandshake },
@@ -40,6 +42,8 @@ export default function Layout() {
     try { sessionStorage.setItem(QUEUE_KEY, location.search) } catch { /* приватный режим — просто не запоминаем */ }
   }, [location.pathname, location.search])
   const summary = useQuery({ queryKey: ['task-summary'], queryFn: api.taskSummary, refetchInterval: 60_000 })
+  // дата данных меняется только с загрузкой выгрузки — сводку берём один раз за сеанс (её же показывает «Обзор»)
+  const data = useQuery({ queryKey: ['summary'], queryFn: api.summary, staleTime: Infinity })
   const logout = async () => {
     await api.logout().catch(() => undefined)
     window.location.assign('/')
@@ -74,14 +78,14 @@ export default function Layout() {
 
   const content = (
     <>
-      <div className="mb-8 flex items-center gap-2.5 px-2">
-        <Logo className="size-8 shrink-0 rounded-lg ring-1 ring-white/10" />
+      <div className="mb-7 flex items-center gap-2.5 px-2">
+        <Logo className="size-8 shrink-0 ring-1 ring-white/15" />
         <div className="leading-tight">
           <div className="text-[15px] font-semibold tracking-[0.25em] text-cream">ИЛЬФА</div>
-          <div className="text-[11px] whitespace-nowrap text-stone-400">CRM возврата пациентов</div>
+          <div className="text-[11px] tracking-[0.01em] whitespace-nowrap text-stone-400">стоматология · CRM возврата</div>
         </div>
       </div>
-      <nav className="flex flex-col gap-0.5" aria-label="Разделы">
+      <nav className="flex flex-col gap-px" aria-label="Разделы">
         {NAV.filter((n) => !n.adminOnly || user.role === 'admin').map(({ to, label, icon: Icon, end, badge }) => (
           <NavLink
             key={to}
@@ -90,26 +94,31 @@ export default function Layout() {
             onClick={closeMenu}
             className={({ isActive }) =>
               clsx(
-                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors lg:py-2',
-                isActive ? 'bg-white/10 text-cream' : 'text-stone-300 hover:bg-white/5 hover:text-white',
+                'flex min-h-11 items-center gap-3 px-3 text-[13.5px] font-medium transition-colors duration-100 lg:min-h-9',
+                isActive ? 'bg-brand-600 font-semibold text-white' : 'text-stone-300 hover:bg-white/8 hover:text-white',
               )
             }
           >
-            <Icon className="size-[18px]" strokeWidth={2} />
+            <Icon className="size-[17px] shrink-0" strokeWidth={1.75} />
             {label}
             {badge && summary.data?.due ? (
-              <span className="tabular ml-auto rounded-full bg-rose-500 px-1.5 text-xs font-semibold text-white">{summary.data.due}</span>
+              <span className="tabular ml-auto bg-rose-600 px-1.5 py-px text-[11.5px] font-semibold text-white" aria-label={`задач на сегодня и просроченных: ${summary.data.due}`}>{summary.data.due}</span>
             ) : null}
           </NavLink>
         ))}
       </nav>
       <div className="mt-auto space-y-3 pt-6">
-        <div className="flex items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5">
+        {data.data && (
+          <p className="px-3 text-[11.5px] leading-snug text-stone-400">
+            Визиты в данных клиники<br /><span className="tabular font-medium text-stone-200">по {date(data.data.as_of)}</span>
+          </p>
+        )}
+        <div className="flex items-center gap-3 border border-white/12 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-stone-100">{user.name}</div>
             {user.role_title !== user.name && <div className="text-xs text-stone-400">{user.role_title}</div>}
           </div>
-          <button onClick={logout} title="Выйти" aria-label="Выйти" className="grid size-8 place-items-center rounded-lg text-stone-400 hover:bg-white/10 hover:text-white">
+          <button onClick={logout} title="Выйти" aria-label="Выйти" className="grid size-9 cursor-pointer place-items-center text-stone-400 transition-colors duration-100 hover:bg-white/10 hover:text-white">
             <LogOut className="size-4" />
           </button>
         </div>
@@ -121,33 +130,33 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Графитовая колонка тянется на всю высоту страницы, а меню внутри неё прилипает к экрану:
           при любой высоте окна и длине страницы под меню не остаётся светлой полосы */}
-      <aside className="hidden w-60 shrink-0 bg-graphite text-stone-300 lg:block xl:w-64">
+      <aside className="hidden w-60 shrink-0 bg-shell text-stone-300 lg:block xl:w-64">
         <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto px-4 py-5">
           {content}
         </div>
       </aside>
 
       {/* Телефон и планшет: полоса сверху и выезжающее меню */}
-      <header className="sticky top-0 z-30 flex items-center gap-3 bg-graphite px-4 py-2.5 text-stone-300 lg:hidden">
-        <Logo className="size-7 shrink-0 rounded-lg ring-1 ring-white/10" />
+      <header className="sticky top-0 z-30 flex items-center gap-3 bg-shell px-4 py-2.5 text-stone-300 lg:hidden">
+        <Logo className="size-7 shrink-0 ring-1 ring-white/15" />
         <span className="text-sm font-semibold tracking-[0.25em] text-cream">ИЛЬФА</span>
         {summary.data?.due ? (
-          <NavLink to="/tasks" className="tabular rounded-full bg-rose-500 px-2 py-0.5 text-xs font-semibold text-white" aria-label={`Задач на сегодня и просроченных: ${summary.data.due}`}>
+          <NavLink to="/tasks" className="tabular bg-rose-600 px-2 py-0.5 text-xs font-semibold text-white" aria-label={`Задач на сегодня и просроченных: ${summary.data.due}`}>
             {summary.data.due}
           </NavLink>
         ) : null}
         <button ref={menuButton} onClick={() => setMenuKey(location.key)} aria-expanded={menuOpen} aria-controls="mobile-menu"
-          className="ml-auto inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-stone-200 hover:bg-white/10">
+          className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-medium text-stone-200 hover:bg-white/10">
           <Menu className="size-5" /> Меню
         </button>
       </header>
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={closeMenu} aria-hidden="true" />
+          <div className="absolute inset-0 bg-black/45 [animation:fade-in_160ms_ease-out]" onClick={closeMenu} aria-hidden="true" />
           <div id="mobile-menu" ref={panel} role="dialog" aria-modal="true" aria-label="Меню"
-            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-graphite px-4 py-5 text-stone-300 shadow-xl">
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-panel-in flex-col overflow-y-auto bg-shell px-4 py-5 text-stone-300 shadow-layer">
             <button onClick={closeMenu} aria-label="Закрыть меню" autoFocus
-              className="absolute top-4 right-3 grid size-8 place-items-center rounded-lg text-stone-400 hover:bg-white/10 hover:text-white">
+              className="absolute top-3 right-2 grid size-11 cursor-pointer place-items-center text-stone-400 hover:bg-white/10 hover:text-white">
               <X className="size-5" />
             </button>
             {content}
@@ -155,7 +164,7 @@ export default function Layout() {
         </div>
       )}
 
-      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-10 lg:py-8">
+      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-10 lg:py-7">
         <div className="mx-auto max-w-[1200px]">
           <Outlet />
         </div>

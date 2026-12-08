@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, CONTACT_KEYS, OUTCOMES, type Communication, type Outcome as OutcomeCode } from '../../lib/api'
 import { date, inDays } from '../../lib/format'
 import { useToast } from '../../lib/toast'
@@ -20,46 +21,79 @@ export function Outcome({ comm }: { comm: Communication }) {
   const [askDate, setAskDate] = useState(false)
   const [day, setDay] = useState(inDays(1))
   const [picked, setPicked] = useState(comm.outcome)
+  const [preview, setPreview] = useState<OutcomeCode | null>(null)  // наведение или фокус: что произойдёт при нажатии
+  const inFlight = useRef(false)  // повторное нажатие до ответа сервера не отправляет итог второй раз
+  const [saved, setSaved] = useState<{ outcome: OutcomeCode; when?: string } | null>(null)  // куда ушёл результат
   const save = useMutation({
     mutationFn: ({ outcome, when }: { outcome: OutcomeCode; when?: string }) => api.setOutcome(comm.id, outcome, when),
+    onSettled: () => { inFlight.current = false },
     onSuccess: (c, { outcome, when }) => {
       setAskDate(false)
+      setPreview(null)
+      setSaved({ outcome, when })  // после сохранения подсказка показывает записанный итог, даже если фокус остался на кнопке
       setPicked(c.outcome)
       CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
       toast(outcome === 'callback' && when ? `Итог записан, перезвонить ${date(when)}` : `Итог записан: ${OUTCOMES[c.outcome!].toLowerCase()}`)
     },
   })
 
+  const commit = (outcome: OutcomeCode, when?: string) => {
+    if (inFlight.current) return
+    inFlight.current = true
+    save.mutate({ outcome, when })
+  }
+  const shown = preview ?? picked
+  const hintId = `outcome-hint-${comm.id}`
+
   return (
     <div className="space-y-2">
-      <div className="text-xs font-medium text-stone-500">Итог контакта</div>
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="text-[12px] font-medium tracking-[0.01em] text-stone-600">Итог контакта</div>
+      <div className="grid grid-cols-2 gap-1.5" onMouseLeave={() => setPreview(null)}>
         {(Object.keys(OUTCOMES) as OutcomeCode[]).map((o) => (
-          <button key={o} type="button" title={HINTS[o]} disabled={save.isPending}
-            onClick={() => (o === 'callback' ? setAskDate(!askDate) : save.mutate({ outcome: o }))}
-            className={clsx('rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
-              picked === o ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50')}>
+          <button key={o} type="button" disabled={save.isPending} aria-pressed={picked === o} aria-describedby={hintId}
+            onMouseEnter={() => setPreview(o)} onFocus={() => setPreview(o)} onBlur={() => setPreview(null)}
+            onClick={() => (o === 'callback' ? setAskDate(!askDate) : commit(o))}
+            className={clsx('press min-h-9 cursor-pointer border px-2 text-[13px] font-medium disabled:cursor-wait disabled:opacity-60',
+              picked === o ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-400 hover:bg-stone-50')}>
             {OUTCOMES[o]}
           </button>
         ))}
       </div>
+      <p id={hintId} className="min-h-[1.25rem] text-[12.5px] text-stone-600">
+        {save.isPending ? 'Сохраняем итог…' : shown ? `${picked === shown ? 'Записано. ' : ''}${HINTS[shown]}` : 'Отметьте, чем закончился контакт, — следующий шаг поставится сам'}
+      </p>
       {askDate && (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-stone-50 p-2">
+        <div className="flex flex-wrap items-center gap-1.5 border border-stone-200 bg-stone-50 p-2">
           {CALLBACK_PRESETS.map(([label, n]) => (
-            <button key={label} type="button" onClick={() => setDay(inDays(n))}
-              className={clsx('rounded-lg px-2 py-1 text-xs font-medium', day === inDays(n) ? 'bg-brand-600 text-white' : 'bg-white text-stone-600 hover:bg-stone-100')}>
+            <button key={label} type="button" onClick={() => setDay(inDays(n))} aria-pressed={day === inDays(n)}
+              className={clsx('press min-h-8 cursor-pointer border px-2 text-[12.5px] font-medium',
+                day === inDays(n) ? 'border-graphite bg-graphite text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-400')}>
               {label}
             </button>
           ))}
           <input type="date" value={day} min={inDays(0)} onChange={(e) => setDay(e.target.value)} aria-label="Дата звонка"
-            className="rounded-lg border border-stone-200 bg-white px-2 py-1 text-xs" />
-          <button type="button" disabled={!day || save.isPending} onClick={() => save.mutate({ outcome: 'callback', when: day })}
-            className="ml-auto rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-50">
-            Поставить задачу
+            className="h-8 border border-stone-300 bg-white px-2 text-[12.5px]" />
+          <button type="button" disabled={!day || save.isPending} onClick={() => commit('callback', day)}
+            className="press ml-auto h-8 cursor-pointer bg-brand-600 px-3 text-[12.5px] font-medium text-white hover:bg-brand-700 disabled:cursor-wait disabled:opacity-60">
+            {save.isPending ? 'Ставим…' : 'Поставить задачу'}
           </button>
         </div>
       )}
-      {save.error && <p className="text-xs text-rose-600">{save.error.message}</p>}
+      {saved && !save.isPending && (
+        <p role="status" className="border border-[#d9cebf] bg-white/70 px-3 py-2 text-[12.5px] leading-relaxed text-stone-800">
+          Итог виден в <Link to="/journal" className="font-medium text-brand-700 underline underline-offset-4">журнале</Link>
+          {saved.outcome === 'no_answer' && <>; задача «Перезвонить» на завтра — в <Link to="/tasks" className="font-medium text-brand-700 underline underline-offset-4">задачах</Link></>}
+          {saved.outcome === 'callback' && <>; задача «Перезвонить» на {date(saved.when ?? inDays(1))} — в <Link to="/tasks" className="font-medium text-brand-700 underline underline-offset-4">задачах</Link></>}
+          {saved.outcome === 'booked' && <>; пациент выйдет из очереди на 60 дней</>}
+          {saved.outcome === 'declined' && <>; беспокоить не будем полгода</>}
+          . Дальше — следующий пациент.
+        </p>
+      )}
+      {save.error && (
+        <p role="alert" className="border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-900">
+          Итог не сохранился: {save.error.message}. Выбор на месте — нажмите ещё раз.
+        </p>
+      )}
     </div>
   )
 }

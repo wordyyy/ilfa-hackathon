@@ -82,8 +82,8 @@ export default function Analytics() {
                   <td className="tabular px-3 py-2.5 text-right text-stone-700">{number(l.happened ?? 0)}</td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
-                      <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-stone-100">
-                        <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.round(((l.rate ?? 0) / maxLinkRate) * 100)}%` }} />
+                      <div className="h-2 w-24 shrink-0 overflow-hidden bg-stone-100">
+                        <div className="h-full bg-brand-500" style={{ width: `${Math.round(((l.rate ?? 0) / maxLinkRate) * 100)}%` }} />
                       </div>
                       <span className="tabular text-stone-900">{l.rate == null ? '—' : percent(l.rate, 1)}</span>
                     </div>
@@ -106,7 +106,7 @@ export default function Analytics() {
               <YAxis tickLine={false} axisLine={false} tick={TICK} width={48} />
               <Tooltip contentStyle={TOOLTIP} cursor={{ fill: '#faf5ef' }}
                 formatter={(v, _name, item) => [`${number(Number(v))} · ${moneyCompact(Number(item.payload.revenue))}`, 'Визитов · выручка']} />
-              <Bar dataKey="visits" fill="#a8825c" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="visits" fill="#a8825c" isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -133,7 +133,7 @@ function Cohorts({ data }: { data: Data }) {
             <td className="tabular px-3 py-1.5 text-right text-stone-500">{number(c.patients)}</td>
             {c.retention.map((v, i) => (
               <td key={i} className="px-1 py-1">
-                <div className="tabular rounded-md py-1.5 text-center text-xs font-medium" style={heat(v, max)}
+                <div className="tabular py-1.5 text-center text-xs font-medium" style={heat(v, max)}
                   title={v === null ? 'Месяц ещё не наступил в выгрузках' : `${percent(v)} из ${number(c.patients)}`}>
                   {v === null ? '·' : percent(v)}
                 </div>
@@ -165,17 +165,17 @@ function Rfm({ data }: { data: Data }) {
                 title="Пациенты сегмента">{s.title}</Link>
               <div className="mt-0.5 text-xs text-stone-500">{s.description}</div>
               {/* действие — плашкой: его не спутать с описанием сегмента */}
-              <div className="mt-1.5 inline-flex items-baseline gap-1.5 rounded-md bg-brand-50 px-2 py-1 text-xs font-medium text-brand-800">
+              <div className="mt-1.5 inline-flex items-baseline gap-1.5 bg-brand-50 px-2 py-1 text-xs font-medium text-brand-800">
                 <span aria-hidden="true">→</span>{s.action}
               </div>
             </td>
             <td className="tabular px-3 py-3 text-right whitespace-nowrap text-stone-700">
-              {number(s.patients)} <span className="text-xs text-stone-400">· {pct(s.share)}</span>
+              {number(s.patients)} <span className="text-xs text-stone-500">· {pct(s.share)}</span>
             </td>
             <td className="px-3 py-3">
               <div className="flex items-center gap-2">
-                <div className="h-2 w-24 shrink-0 overflow-hidden rounded-full bg-stone-100">
-                  <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.round((s.revenue_share ?? 0) * 100)}%` }} />
+                <div className="h-2 w-24 shrink-0 overflow-hidden bg-stone-100">
+                  <div className="h-full bg-brand-500" style={{ width: `${Math.round((s.revenue_share ?? 0) * 100)}%` }} />
                 </div>
                 <span className="tabular text-stone-700">{pct(s.revenue_share)}</span>
               </div>
@@ -195,19 +195,19 @@ function Entry({ data }: { data: Data }) {
       {rows.map((e) => (
         <li key={e.category}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-stone-800">{e.title} <span className="text-xs text-stone-400">· {number(e.patients)}</span></span>
+            <span className="text-stone-800">{e.title} <span className="text-xs text-stone-500">· {number(e.patients)}</span></span>
             <span className="tabular shrink-0 text-xs text-stone-500">LTV {moneyCompact(e.avg_ltv)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100">
-              <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.round((e.returned ?? 0) * 100)}%` }} />
+            <div className="h-2 flex-1 overflow-hidden bg-stone-100">
+              <div className="h-full bg-brand-500" style={{ width: `${Math.round((e.returned ?? 0) * 100)}%` }} />
             </div>
             <span className="tabular w-10 text-right text-sm font-medium text-stone-900">{pct(e.returned)}</span>
           </div>
         </li>
       ))}
       {data.entry.length > rows.length && (
-        <li className="text-xs text-stone-400">Направления, где судить можно меньше чем по 10 пациентам, скрыты.</li>
+        <li className="text-xs text-stone-500">Направления, где судить можно меньше чем по 10 пациентам, скрыты.</li>
       )}
     </ul>
   )

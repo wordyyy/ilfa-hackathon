@@ -32,15 +32,16 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
     return () => clearTimeout(timer)
   }, [long])
   return (
-    <div className="pointer-events-auto flex items-center gap-3 rounded-xl bg-graphite px-4 py-3 text-sm text-stone-100 shadow-lg">
+    <div className="pointer-events-auto flex animate-layer-in items-center gap-3 border border-white/10 bg-graphite py-2 pr-2 pl-4 text-sm text-stone-100 shadow-layer">
       <CircleCheck className="size-4 shrink-0 text-brand-300" />
-      <span className="flex-1">{toast.text}</span>
+      <span className="flex-1 py-1">{toast.text}</span>
       {toast.action && (
-        <button onClick={() => { toast.action!.run(); onClose() }} className="font-semibold text-cream hover:underline">
+        <button onClick={() => { toast.action!.run(); onClose() }}
+          className="min-h-9 cursor-pointer px-2 font-semibold text-cream underline-offset-4 hover:bg-white/10 hover:underline">
           {toast.action.label}
         </button>
       )}
-      <button onClick={onClose} aria-label="Закрыть" className="text-stone-400 hover:text-white"><X className="size-4" /></button>
+      <button onClick={onClose} aria-label="Закрыть" className="grid size-9 shrink-0 cursor-pointer place-items-center text-stone-500 hover:bg-white/10 hover:text-white"><X className="size-4" /></button>
     </div>
   )
 }

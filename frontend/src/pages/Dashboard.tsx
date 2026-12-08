@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarCheck, Users, Wallet, HeartPulse } from 'lucide-react'
+import clsx from 'clsx'
+import { ArrowRight, CalendarCheck, HeartPulse, Users, Wallet } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, CardHeader, ErrorBox, PageHeader, Skeleton, Stat } from '../components/ui'
 import { api } from '../lib/api'
-import { date, money, moneyCompact, monthLabel, number } from '../lib/format'
+import { date, money, moneyCompact, monthLabel, number, percent } from '../lib/format'
 
 export default function Dashboard() {
   const { data, error, isLoading } = useQuery({ queryKey: ['summary'], queryFn: api.summary })
@@ -16,16 +18,19 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Обзор клиники" subtitle={`Данные по ${date(data.as_of)} включительно`} />
+      <PageHeader title="Обзор клиники" subtitle={`Работа команды — по отметкам в CRM; данные клиники — по визитам до ${date(data.as_of)} включительно`} />
 
+      <TeamWork />
+
+      <h2 className="mt-7 mb-3 text-[15px] font-semibold text-stone-900">Клиника за весь период</h2>
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Stat label="Выручка" value={moneyCompact(data.revenue)} hint="за весь период" icon={<Wallet className="size-4" />} />
         <Stat label="Пациентов" value={number(data.patients)} hint="уникальных ФИО" icon={<Users className="size-4" />} />
         <Stat label="Визитов" value={number(data.visits)} hint="карточек в базе" icon={<CalendarCheck className="size-4" />} />
         <Stat
-          label="Средний LTV"
+          label="Сумма визитов на пациента"
           value={money(data.revenue / Math.max(data.patients, 1))}
-          hint="выручка на пациента"
+          hint="средняя, за весь период"
           icon={<HeartPulse className="size-4" />}
         />
       </div>
@@ -72,8 +77,8 @@ export default function Dashboard() {
                   <span className="truncate text-stone-700" title={s.service}>{s.service}</span>
                   <span className="tabular shrink-0 font-medium text-stone-900">{moneyCompact(s.revenue)}</span>
                 </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100">
-                  <div className="h-full rounded-full bg-brand-500" style={{ width: `${(s.revenue / maxService) * 100}%` }} />
+                <div className="mt-1.5 h-1.5 overflow-hidden bg-stone-100">
+                  <div className="h-full bg-brand-500" style={{ width: `${(s.revenue / maxService) * 100}%` }} />
                 </div>
               </li>
             ))}
@@ -109,5 +114,62 @@ function DashboardSkeleton() {
       </div>
       <Skeleton className="mt-4 h-80" />
     </>
+  )
+}
+
+/** Что изменилось за неделю, где нужна реакция и что открыть дальше — первым экраном у руководителя. */
+function TeamWork() {
+  const results = useQuery({ queryKey: ['results', 7], queryFn: () => api.results(7) })
+  const today = useQuery({ queryKey: ['today'], queryFn: api.today })
+  const segments = useQuery({ queryKey: ['segments'], queryFn: api.segments })
+  const review = segments.data?.segments.find((x) => x.code === 'needs_review')?.count
+  const r = results.data?.totals
+  const actions = [
+    { label: 'Просроченные задачи', value: today.data?.tasks_overdue, to: '/tasks', urgent: (today.data?.tasks_overdue ?? 0) > 0,
+      hint: 'пациенты ждут обещанного звонка' },
+    { label: 'Готовы к контакту', value: today.data?.ready, to: '/queue?ready=1', urgent: false, hint: 'есть телефон, согласие и шаблон' },
+    { label: 'Требуют сверки истории', value: review, to: '/queue?seg=needs_review', urgent: false, hint: 'отправка откроется после сверки визитов' },
+  ]
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Card>
+        <CardHeader title="Что изменилось за 7 дней" hint="По отметкам менеджеров: сегодня и шесть предыдущих дней"
+          action={<Link to="/results?days=7" className="shrink-0 text-[13px] font-medium text-brand-700 underline-offset-4 hover:underline">Результаты</Link>} />
+        {results.error ? <div className="px-5 pb-5"><ErrorBox error={results.error} onRetry={() => results.refetch()} /></div>
+          : !r ? <Skeleton className="mx-5 mb-5 h-20" /> : (
+            <dl className="grid grid-cols-2 border-t border-stone-200 sm:grid-cols-4">
+              {[
+                { label: 'Связались', value: number(r.contacted), hint: `${number(r.messages)} отметок` },
+                { label: 'Записались', value: number(r.booked), hint: `${percent(r.booked_rate, 1)} от связавшихся` },
+                { label: 'Вернулись', value: number(r.returned), hint: 'визит после сообщения' },
+                { label: 'Выручка вернувшихся', value: money(r.revenue), hint: 'по загруженным визитам' },
+              ].map((c, i) => (
+                <div key={c.label} className={clsx('px-5 py-3', i % 2 === 1 && 'border-l border-stone-200', i >= 2 && 'max-sm:border-t sm:border-l', 'border-stone-200')}>
+                  <dt className="text-[12px] font-medium text-stone-500">{c.label}</dt>
+                  <dd className="tabular mt-0.5 truncate text-lg font-semibold text-stone-900">{c.value}</dd>
+                  <dd className="text-[12px] text-stone-500">{c.hint}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+      </Card>
+      <Card>
+        <CardHeader title="Где нужна реакция" hint="Что открыть дальше" />
+        <ul className="border-t border-stone-200">
+          {actions.map((a) => (
+            <li key={a.label} className="border-b border-stone-100 last:border-0">
+              <Link to={a.to} className="group flex items-center gap-3 px-5 py-2.5 hover:bg-stone-50">
+                <div className="min-w-0 flex-1">
+                  <div className={clsx('text-sm font-medium', a.urgent ? 'text-overdue' : 'text-stone-900')}>{a.label}</div>
+                  <div className="text-[12px] text-stone-500">{a.hint}</div>
+                </div>
+                <span className={clsx('tabular text-lg font-semibold', a.urgent ? 'text-overdue' : 'text-stone-900')}>{a.value === undefined ? '…' : number(a.value)}</span>
+                <ArrowRight className="size-4 text-stone-400 group-hover:text-brand-700" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
   )
 }

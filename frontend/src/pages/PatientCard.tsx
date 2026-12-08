@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Phone, Stethoscope } from 'lucide-react'
+import { useEffect } from 'react'
+import { ArrowLeft, Stethoscope } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CommunicationHistory } from '../components/patient/CommunicationHistory'
 import { ContactCard } from '../components/patient/ContactCard'
+import { ContactSummary } from '../components/patient/ContactSummary'
 import { NextPatient } from '../components/patient/NextPatient'
 import { OutreachPanel } from '../components/patient/OutreachPanel'
 import { TaskCard } from '../components/patient/TaskCard'
-import { Avatar, Badge, Card, CardHeader, ErrorBox, RecencyBadge, Skeleton } from '../components/ui'
+import { Badge, Card, CardHeader, ContactBadge, ErrorBox, RecencyBadge, Skeleton } from '../components/ui'
 import { api, type Visit } from '../lib/api'
 import { ago, date, fullName, money, number, plural } from '../lib/format'
 import { backLink } from '../lib/rowLink'
@@ -15,66 +17,68 @@ export default function PatientCard() {
   const { id = '' } = useParams()
   const [search] = useSearchParams()
   const back = backLink(search.get('from'))
-  const { data: p, error, isLoading } = useQuery({ queryKey: ['patient', id], queryFn: () => api.patient(id) })
+  const { data: p, error, isLoading, refetch } = useQuery({ queryKey: ['patient', id], queryFn: () => api.patient(id) })
+  useEffect(() => {  // очередь подсветит эту строку, когда менеджер вернётся к списку
+    try { sessionStorage.setItem('last-patient', id) } catch { /* приватный режим — без подсветки */ }
+  }, [id])
 
-  if (error) return <ErrorBox error={error} />
+  if (error) return <ErrorBox error={error} onRetry={() => refetch()} />
   if (isLoading || !p) return <Skeleton className="h-96" />
 
   return (
     <>
-      <div className="mb-5 flex items-center justify-between gap-4">
-        <Link to={back.to} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900">
+      <div className="mb-4 flex min-h-9 flex-wrap items-center justify-between gap-3">
+        <Link to={back.to} className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-stone-600 hover:text-stone-900">
           <ArrowLeft className="size-4" /> {back.label}
         </Link>
         <NextPatient patientId={p.id} />
       </div>
 
-      <Card className="p-6">
-        <div className="flex flex-wrap items-center gap-5">
-          <Avatar p={p} size="lg" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-stone-900">{fullName(p)}</h1>
+      <Card>
+        <div className="px-5 pt-4 pb-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.02em] text-stone-900 sm:text-2xl">{fullName(p)}</h1>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <ContactBadge p={p} />
               {p.days_since_last !== null && <RecencyBadge days={p.days_since_last} />}
-              {p.sex && <Badge>{p.sex === 'F' ? 'Жен' : 'Муж'}</Badge>}
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500">
-              <span className="inline-flex items-center gap-1.5">
-                <Phone className="size-3.5" /> {p.phone ?? 'телефон не указан'}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Stethoscope className="size-3.5" /> {p.doctors.join(', ') || 'нет данных о врачах'}
-              </span>
+              {p.sex && <Badge>{p.sex === 'F' ? 'жен.' : 'муж.'}</Badge>}
             </div>
           </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-stone-600">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Stethoscope className="size-3.5 shrink-0 text-stone-500" aria-hidden="true" /> {p.doctors.join(', ') || 'нет данных о врачах'}
+            </span>
+          </div>
         </div>
-
-        <dl className="mt-6 grid grid-cols-2 gap-y-3 divide-x divide-stone-100 rounded-xl md:grid-cols-4 bg-stone-50/70 py-4">
-          <Metric label="LTV" value={money(p.ltv)} />
+        <dl className="grid grid-cols-2 border-t border-stone-200 md:grid-cols-4">
+          <Metric label="Сумма визитов" value={money(p.ltv)} />
           <Metric label="Визитов" value={number(p.visits_count)} />
           <Metric label="Первый визит" value={date(p.first_visit)} />
           <Metric label="Последний визит" value={date(p.last_visit)} hint={ago(p.days_since_last)} />
         </dl>
       </Card>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
+        <Card>
           <CardHeader
             title="История лечения"
             hint={`${p.visits_count} ${plural(p.visits_count, 'визит', 'визита', 'визитов')}, новые сверху`}
           />
-          <ol className="relative px-6 pb-6">
+          <ol className="relative px-5 pb-5 sm:px-6">
             {p.visits.map((v) => <VisitEntry key={v.id} v={v} />)}
           </ol>
         </Card>
 
-        {/* на телефоне рекомендация и отметка — сразу под шапкой, история лечения — ниже */}
-        <div className="order-first space-y-4 lg:order-none">
+        {/* контекстная панель: связь, повод, действие и задачи рядом; на большом экране остаётся на виду,
+            пока менеджер листает историю. На телефоне — сразу под шапкой, история лечения ниже */}
+        <aside data-context aria-label="Работа с пациентом"
+          className="order-first border border-[#d9cebf] bg-context lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
+          <ContactSummary patient={p} />
           <OutreachPanel key={p.id} patient={p} />
-          <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
           <TaskCard patientId={p.id} />
+          <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
           <CommunicationHistory patientId={p.id} />
-        </div>
+        </aside>
       </div>
     </>
   )
@@ -82,26 +86,27 @@ export default function PatientCard() {
 
 function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="px-5">
-      <dt className="text-xs font-medium text-stone-500">{label}</dt>
-      <dd className="tabular mt-1 text-lg font-semibold text-stone-900">{value}</dd>
-      {hint && <dd className="text-xs text-stone-500">{hint}</dd>}
+    <div className="border-stone-200 px-5 py-2.5 not-first:border-l max-md:nth-3:border-l-0 max-md:nth-[n+3]:border-t sm:px-6 sm:py-3">
+      <dt className="text-[12px] font-medium tracking-[0.01em] text-stone-500">{label}</dt>
+      <dd className="tabular mt-0.5 text-[15px] font-semibold text-stone-900">
+        {value}{hint && <span className="block text-[12px] font-normal text-stone-500 sm:ml-1.5 sm:inline">{hint}</span>}
+      </dd>
     </div>
   )
 }
 
 function VisitEntry({ v }: { v: Visit }) {
   return (
-    <li id={`visit-${v.id}`} tabIndex={-1} className="relative scroll-mt-20 border-l border-stone-200 pb-6 pl-6 last:pb-0 focus-visible:outline-2 focus-visible:outline-brand-500">
-      <span className={`absolute top-1 -left-[5px] size-[9px] rounded-full ring-4 ring-white ${v.items.length ? 'bg-brand-500' : 'bg-stone-300'}`} />
+    <li id={`visit-${v.id}`} tabIndex={-1} className="relative scroll-mt-20 border-l border-stone-200 pb-5 pl-5 last:pb-0 focus-visible:outline-2 focus-visible:outline-brand-500">
+      <span aria-hidden="true" className={`absolute top-1.5 -left-[4px] size-[7px] ring-4 ring-white ${v.items.length ? 'bg-brand-600' : 'bg-stone-300'}`} />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-sm font-medium text-stone-900">
-          {date(v.date)} <span className="font-normal text-stone-400">· визит № {v.number}</span>
+          <span className="tabular">{date(v.date)}</span> <span className="font-normal text-stone-500">· визит № {v.number}</span>
         </div>
         {v.total > 0 && <div className="tabular text-sm font-semibold text-stone-900">{money(v.total)}</div>}
       </div>
       {v.comment && (
-        <p className="mt-1.5 rounded-lg bg-amber-50/70 px-3 py-2 text-[13px] whitespace-pre-line text-amber-900">{v.comment}</p>
+        <p className="mt-1.5 border-l-0 bg-amber-50 px-3 py-2 text-[13px] whitespace-pre-line text-amber-950 ring-1 ring-amber-200 ring-inset">{v.comment}</p>
       )}
       {v.items.length > 0 ? (
         <ul className="mt-2 space-y-1">
@@ -109,18 +114,18 @@ function VisitEntry({ v }: { v: Visit }) {
             <li key={k} className="flex justify-between gap-4 text-[13px]">
               <span className="text-stone-700">
                 {i.service}
-                {i.qty > 1 && <span className="text-stone-400"> × {i.qty}</span>}
-                {i.doctor && <span className="block text-xs text-stone-400">{i.doctor}</span>}
+                {i.qty > 1 && <span className="text-stone-500"> × {i.qty}</span>}
+                {i.doctor && <span className="block text-[12px] text-stone-500">{i.doctor}</span>}
               </span>
               <span className="tabular shrink-0 text-stone-500">
-                {i.amount < i.price * i.qty && <s className="mr-1.5 text-stone-300">{money(i.price * i.qty)}</s>}
+                {i.amount < i.price * i.qty && <s className="mr-1.5 text-stone-500">{money(i.price * i.qty)}</s>}
                 {money(i.amount)}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-[13px] text-stone-400">Без оплачиваемых услуг</p>
+        <p className="mt-1 text-[13px] text-stone-500">Без оплачиваемых услуг</p>
       )}
     </li>
   )
