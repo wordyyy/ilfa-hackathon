@@ -42,7 +42,8 @@ export default function Layout() {
     try { sessionStorage.setItem(QUEUE_KEY, location.search) } catch { /* приватный режим — просто не запоминаем */ }
   }, [location.pathname, location.search])
   const summary = useQuery({ queryKey: ['task-summary'], queryFn: api.taskSummary, refetchInterval: 60_000 })
-  const data = useQuery({ queryKey: ['summary'], queryFn: api.summary, staleTime: 5 * 60_000 })
+  // дата данных меняется только с загрузкой выгрузки — сводку берём один раз за сеанс (её же показывает «Обзор»)
+  const data = useQuery({ queryKey: ['summary'], queryFn: api.summary, staleTime: Infinity })
   const logout = async () => {
     await api.logout().catch(() => undefined)
     window.location.assign('/')

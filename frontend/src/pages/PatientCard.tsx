@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { ArrowLeft, Phone, ShieldCheck, ShieldOff, Stethoscope } from 'lucide-react'
+import { ArrowLeft, Stethoscope } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CommunicationHistory } from '../components/patient/CommunicationHistory'
 import { ContactCard } from '../components/patient/ContactCard'
@@ -45,14 +45,6 @@ export default function PatientCard() {
             </div>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-stone-600">
-            <span className="tabular inline-flex items-center gap-1.5">
-              <Phone className="size-3.5 text-stone-500" aria-hidden="true" /> {p.phone ?? 'телефон не указан'}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              {p.marketing_consent
-                ? <><ShieldCheck className="size-3.5 text-emerald-700" aria-hidden="true" /> согласие на сообщения есть</>
-                : <><ShieldOff className="size-3.5 text-stone-500" aria-hidden="true" /> согласия на сообщения нет</>}
-            </span>
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <Stethoscope className="size-3.5 shrink-0 text-stone-500" aria-hidden="true" /> {p.doctors.join(', ') || 'нет данных о врачах'}
             </span>

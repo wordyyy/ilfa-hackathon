@@ -100,4 +100,5 @@ def update_task(task_id: int, body: TaskPatch, session: Session = Depends(get_se
     t.done_at = utcnow() if body.done else None
     session.commit()
     author = session.get(User, t.user_id).name if t.user_id else None
-    return task_dict(t, session.get(Patient, t.patient_id), author)
+    source = session.scalar(select(Communication).where(Communication.task_id == t.id))
+    return task_dict(t, session.get(Patient, t.patient_id), author, source)

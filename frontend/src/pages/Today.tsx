@@ -37,7 +37,7 @@ export default function Today() {
   return (
     <>
       <PageHeader title={`${greeting()}, ${user.name.split(' ')[0]}`}
-        subtitle={`Сегодня ${date(t.date)}. Готовы к контакту — ${number(t.ready)} ${plural(t.ready, 'пациент', 'пациента', 'пациентов')}, задач на сегодня — ${number(t.tasks_today + t.tasks_overdue)}`} />
+        subtitle={`Сегодня ${date(t.date)}. Готовы к контакту — ${number(t.ready)} ${plural(t.ready, 'пациент', 'пациента', 'пациентов')}, задач на сегодня — ${number(t.tasks_today)}${t.tasks_overdue ? `, просроченных — ${number(t.tasks_overdue)}` : ''}`} />
 
       {t.tasks_overdue > 0 && (
         <Link to="/tasks" className="mb-3 flex items-center gap-2.5 border border-overdue/30 bg-white px-4 py-2.5 text-sm text-overdue hover:bg-rose-50">

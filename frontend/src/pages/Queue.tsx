@@ -63,9 +63,12 @@ export default function Queue() {
   const filtered = !!params.q || ready
   const [lastId] = useState(() => { try { return Number(sessionStorage.getItem(LAST_KEY)) || null } catch { return null } })
   const table = useRef<HTMLTableSectionElement>(null)
+  const scrolled = useRef(false)  // к строке прокручиваем один раз — при возврате, а не при каждом обновлении списка
   const items = queue.data?.items
   useEffect(() => {  // вернулись из карточки — показываем строку, на которой остановились
-    if (items && lastId) table.current?.querySelector(`[data-patient="${lastId}"]`)?.scrollIntoView({ block: 'center' })
+    if (!items || !lastId || scrolled.current) return
+    scrolled.current = true
+    table.current?.querySelector(`[data-patient="${lastId}"]`)?.scrollIntoView({ block: 'center' })
   }, [items, lastId])
   const groups = TYPE_ORDER.map((type) => ({ type, items: (segments.data?.segments ?? []).filter((s) => s.count > 0 && reasonType(s.code) === type) }))
     .filter((g) => g.items.length)

@@ -1,7 +1,7 @@
 /* Типы поводов для возврата: стоматологическая суть очереди. Один код повода — один тип и один цвет
    во всех экранах (очередь, карточка, «Сегодня», «Результаты», «Сегменты»). Цвет всегда вместе с подписью */
 
-export type ReasonType = 'treatment' | 'control' | 'prevention' | 'retention' | 'review'
+export type ReasonType = 'treatment' | 'control' | 'prevention' | 'retention' | 'review' | 'none'
 
 export const REASON_TYPES: Record<ReasonType, { label: string; text: string; bg: string; border: string }> = {
   treatment: { label: 'Лечение', text: 'text-reason-treatment', bg: 'bg-reason-treatment', border: 'border-reason-treatment' },
@@ -9,6 +9,7 @@ export const REASON_TYPES: Record<ReasonType, { label: string; text: string; bg:
   prevention: { label: 'Профилактика', text: 'text-reason-prevention', bg: 'bg-reason-prevention', border: 'border-reason-prevention' },
   retention: { label: 'Удержание', text: 'text-reason-retention', bg: 'bg-reason-retention', border: 'border-reason-retention' },
   review: { label: 'Сверка истории', text: 'text-reason-review', bg: 'bg-reason-review', border: 'border-reason-review' },
+  none: { label: 'Без повода', text: 'text-stone-600', bg: 'bg-stone-400', border: 'border-stone-400' },
 }
 
 const BY_SEGMENT: Record<string, ReasonType> = {
@@ -19,7 +20,7 @@ const BY_SEGMENT: Record<string, ReasonType> = {
   needs_review: 'review',
 }
 
-export const reasonType = (segment: string | null | undefined): ReasonType => BY_SEGMENT[segment ?? ''] ?? 'retention'
+export const reasonType = (segment: string | null | undefined): ReasonType => BY_SEGMENT[segment ?? ''] ?? 'none'
 
 /** Срок по задаче или контролю — словами, а не только цветом: «просрочено на 3 дн.», «сегодня», «через 5 дн.» */
 export function dueLabel(iso: string, today: string): { text: string; overdue: boolean; today: boolean } {
