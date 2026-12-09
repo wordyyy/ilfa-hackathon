@@ -27,7 +27,7 @@ export default function Login() {
         <p className="relative z-10 mt-4 max-w-[34ch] text-sm leading-relaxed text-stone-300 sm:text-base">
           CRM возврата пациентов: очередь по поводам из истории визитов, готовый текст сообщения и отметка результата.
         </p>
-        <ToothMark className="pointer-events-none absolute right-0 bottom-0 h-32 w-auto translate-x-[28%] translate-y-[48%] text-brand-300 sm:h-44 lg:h-[64%] lg:translate-x-[24%] lg:translate-y-[42%]" />
+        <ToothMark className="pointer-events-none absolute right-0 bottom-0 h-32 w-auto translate-x-[28%] translate-y-[48%] text-[#d8c19f] sm:h-44 lg:h-[64%] lg:translate-x-[24%] lg:translate-y-[42%]" />
       </section>
 
       <form onSubmit={(e) => { e.preventDefault(); submit.mutate() }} className="flex flex-col justify-center px-4 py-10 sm:px-10 lg:px-16">

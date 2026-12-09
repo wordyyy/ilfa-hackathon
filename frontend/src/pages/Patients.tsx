@@ -114,7 +114,7 @@ export default function Patients() {
                 <tr
                   key={p.id}
                   {...row(p.id)}
-                  className="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-brand-50/40"
+                  className="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
                 >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">
