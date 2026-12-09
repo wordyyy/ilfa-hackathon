@@ -10,9 +10,20 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .clock import clinic_today
-from .db import CommentSegmentation, Patient, Visit, VisitItem
+from .db import CommentSegmentation, Patient, ReviewResolution, Visit, VisitItem
 from .history_evidence import assess_history
-from .segments import SEGMENTS, Evidence, History, ItemRec, Profile, Review, Trigger, VisitRec, build_profile
+from .segments import (
+    SEGMENTS,
+    Evidence,
+    History,
+    ItemRec,
+    Profile,
+    Review,
+    Trigger,
+    VisitRec,
+    build_profile,
+    review_key,
+)
 
 
 def as_of(session: Session) -> date:
@@ -82,7 +93,20 @@ def begin_read_snapshot(session: Session) -> None:
         connection.exec_driver_sql("BEGIN")
 
 
-def _attach_comment_segments(session: Session, profiles: dict[int, Profile], cutoff: date) -> None:
+def resolved_reviews(session: Session, patient_ids: Collection[int] | None = None) -> dict[int, set[str]]:
+    """Отпечатки сверок, которые сотрудники отметили «Сверено», по пациентам."""
+    q = select(ReviewResolution.patient_id, ReviewResolution.key)
+    if patient_ids is not None:
+        q = q.where(ReviewResolution.patient_id.in_(patient_ids))
+    out: dict[int, set[str]] = {}
+    for patient_id, key in session.execute(q):
+        out.setdefault(patient_id, set()).add(key)
+    return out
+
+
+def _attach_comment_segments(
+    session: Session, profiles: dict[int, Profile], cutoff: date, resolved: dict[int, set[str]],
+) -> None:
     if not profiles:
         return
     q = (select(CommentSegmentation.patient_id, CommentSegmentation.segment, Visit.number, Visit.visit_date)
@@ -99,8 +123,9 @@ def _attach_comment_segments(session: Session, profiles: dict[int, Profile], cut
         evidence = Evidence(number, visit_date)
         reason = "Дополнительный повод по комментарию к визиту. Сверьте исходную запись."
         profile.comment_trigger = Trigger(code, reason, (cutoff - visit_date).days, evidence, ("kev-4b",))
-        if not profile.triggers and profile.review is None:
-            profile.review = Review(reason, evidence)
+        review = Review(reason, evidence)
+        if not profile.triggers and profile.review is None and review_key(review) not in resolved.get(patient_id, ()):
+            profile.review = review
 
 
 def compute_recommendation_profiles(
@@ -109,12 +134,13 @@ def compute_recommendation_profiles(
     """Поводы и необходимость сверки из одного среза истории."""
     begin_read_snapshot(session)
     vip = vip_threshold(session, cutoff=cutoff)
+    resolved = resolved_reviews(session, patient_ids)
     profiles = {}
     for history in load_histories(session, patient_ids, cutoff=cutoff):
         profile = build_profile(history, cutoff, vip, include_triggers=False)
-        assess_history(history, profile, cutoff)
+        assess_history(history, profile, cutoff, resolved.get(history.patient_id, frozenset()))
         profiles[profile.patient_id] = profile
-    _attach_comment_segments(session, profiles, cutoff)
+    _attach_comment_segments(session, profiles, cutoff, resolved)
     return profiles
 
 

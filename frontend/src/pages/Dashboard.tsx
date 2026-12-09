@@ -127,7 +127,7 @@ function TeamWork() {
   const actions = [
     { label: 'Просроченные задачи', value: today.data?.tasks_overdue, to: '/tasks', urgent: (today.data?.tasks_overdue ?? 0) > 0,
       hint: 'пациенты ждут обещанного звонка' },
-    { label: 'Готовы к контакту', value: today.data?.ready, to: '/queue?ready=1', urgent: false, hint: 'есть телефон, согласие и шаблон' },
+    { label: 'Готовы к контакту', value: today.data?.ready, to: '/queue?ready=1', urgent: false, hint: 'есть повод, телефон и согласие' },
     { label: 'Требуют сверки истории', value: review, to: '/queue?seg=needs_review', urgent: false, hint: 'отправка откроется после сверки визитов' },
   ]
   return (

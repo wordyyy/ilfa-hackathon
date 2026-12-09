@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Check, ChevronDown, Copy, ExternalLink, Sparkles, TriangleAlert } from 'lucide-react'
+import { Check, ChevronDown, CircleCheck, Copy, ExternalLink, Sparkles, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, CONTACT_KEYS, type Channel, type PatientCard, type VisitEvidence } from '../../lib/api'
 import { copyNow, copyText, MAX_WEB, phoneLink } from '../../lib/messengers'
 import { useUser } from '../../lib/auth'
-import { date } from '../../lib/format'
+import { date, dateTime } from '../../lib/format'
 
 import { useToast } from '../../lib/toast'
 import { Button, ReasonMark, Segmented, Skeleton } from '../ui'
@@ -79,6 +79,33 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     if (textFor !== undefined || !text.trim()) setText(current?.text ?? '')
   }
 
+  // «Сверено»: визиты проверены в программе клиники — пациент возвращается в работу по остальной истории
+  const resolve = useMutation({
+    mutationFn: async (key: string) => {
+      await api.resolveReview(patient.id, key)
+      return api.recommendations(patient.id)
+    },
+    onSuccess: (next) => {
+      qc.setQueryData(['recommendations', patient.id], next)
+      refresh()
+      toast(next.status === 'needs_review'
+        ? 'Сверка снята. В истории есть ещё одна запись, которую нужно сверить'
+        : next.status === 'no_outreach'
+          ? 'Сверка снята. Других поводов для связи в истории нет — пациент вышел из очереди'
+          : 'Сверка снята — пациент вернулся в очередь')
+    },
+    onError: (e) => {
+      toast(e.message)
+      refresh()  // сверка могла сняться, а не загрузиться только обновлённая карточка
+      qc.invalidateQueries({ queryKey: ['recommendations', patient.id] })
+    },
+  })
+  const confirmResolve = () => {
+    const key = recs.data?.review_key
+    if (!key || resolve.isPending) return
+    if (window.confirm('Визиты проверены в программе клиники и относятся к этому пациенту? Сверка снимется, '
+      + 'и пациент вернётся в работу по остальной истории.')) resolve.mutate(key)
+  }
   const undo = useMutation({
     mutationFn: (id: number) => api.undoCommunication(id),
     onSuccess: () => { send.reset(); refresh(); toast('Отметка отменена') },
@@ -168,10 +195,26 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
               <EvidenceVisits evidence={reviewEvidence} visitIds={visitIds} />
               <p className="mt-2 text-amber-900">
                 Мессенджеры и отметка отправки закрыты: писать пациенту по истории, которая может быть чужой или неполной, нельзя.
-                Проверьте эти визиты в программе клиники и передайте администратору, что нашли.
+                Проверьте эти визиты в программе клиники. Если всё сходится — отметьте «Сверено», и пациент вернётся в работу.
               </p>
+              {recs.data?.review_key && (
+                <Button variant="secondary" size="sm" className="mt-2.5" onClick={confirmResolve} disabled={resolve.isPending}>
+                  <CircleCheck className="size-4" aria-hidden="true" />
+                  {resolve.isPending ? 'Снимаем сверку…' : 'Сверено'}
+                </Button>
+              )}
             </div>
           </div>
+        )}
+        {!needsReview && recs.data?.last_resolution && (
+          <p className="flex gap-1.5 text-[12.5px] text-stone-600">
+            <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-stone-500" aria-hidden="true" />
+            <span className="min-w-0 wrap-anywhere">
+              Сверка снята <span className="tabular">{dateTime(recs.data.last_resolution.created_at)}</span>
+              {recs.data.last_resolution.user_name && <> · {recs.data.last_resolution.user_name}</>}
+              : «{recs.data.last_resolution.reason}»
+            </span>
+          </p>
         )}
         {!needsReview && recs.data?.segments.length === 0 && (
           <p className="text-sm text-stone-600">По доступной истории нет повода для контакта.</p>

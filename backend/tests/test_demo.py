@@ -41,7 +41,7 @@ def test_seed_keeps_real_contacts(session_factory, add_visit, client):
 
 
 def test_seed_prefers_patients_ready_for_contact(session_factory, add_visit, monkeypatch):
-    """На показе писать можно только «готовым»: им контакты достаются первыми, остальным — если не хватило."""
+    """На показе писать можно только «готовым» (с шаблоном или своим текстом): им контакты достаются первыми."""
     ids = [add_visit(f"Пациент{n} Тест", "2026-01-01", [("Осмотр", DOC, 1000)]) for n in range(4)]
     statuses = ["needs_review", "no_template", "ready", "ready"]  # порядок очереди: сначала «не готовые»
     queue = [SimpleNamespace(status=st, profile=SimpleNamespace(patient_id=pid)) for pid, st in zip(ids, statuses)]
@@ -49,5 +49,5 @@ def test_seed_prefers_patients_ready_for_contact(session_factory, add_visit, mon
     with session_factory() as s:
         assert seed_demo(s, count=3) == 3
         phones = {pid: s.get(Patient, pid).phone for pid in ids}
-    assert phones[ids[2]] == "+79000000001" and phones[ids[3]] == "+79000000002"  # готовые — первыми
-    assert phones[ids[0]] == "+79000000003" and phones[ids[1]] is None
+    assert [phones[pid] for pid in ids[1:]] == ["+79000000001", "+79000000002", "+79000000003"]  # готовые — первыми
+    assert phones[ids[0]] is None  # сверка — только если контактов хватило

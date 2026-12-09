@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from calendar import monthrange
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from datetime import date, timedelta
 from itertools import groupby
@@ -22,6 +23,7 @@ from .segments import (
     VisitRec,
     VisitRef,
     orthodontic_cadence,
+    review_key,
 )
 
 _RECOMMENDATION = re.compile(
@@ -310,7 +312,10 @@ def _review_candidates(history: History, source: VisitRec) -> tuple[VisitRec, ..
     return tuple(visit for _, visit in candidates[:3])
 
 
-def _recommendation(history: History, cutoff: date) -> Trigger | Review | None:
+def _recommendation(
+    history: History, cutoff: date, resolved_reviews: Collection[str] = frozenset(),
+) -> Trigger | Review | None:
+    """Первый незакрытый план от новых визитов к старым; снятые сверки пропускаются, поиск идёт дальше."""
     seen = set()
     for visit in reversed(history.visits):
         for plan in _plans(visit):
@@ -326,12 +331,17 @@ def _recommendation(history: History, cutoff: date) -> Trigger | Review | None:
             if resolved:
                 continue
             evidence = _evidence(visit, related=related, due_date=plan.due_date)
+            review = None
             if related:
-                return Review("Сверьте, относится ли последующий чек к этой рекомендации", evidence)
-            if plan.review_reason:
+                review = Review("Сверьте, относится ли последующий чек к этой рекомендации", evidence)
+            elif plan.review_reason:
                 if plan.procedure is None:
                     evidence = _evidence(visit, related=_review_candidates(history, visit), due_date=plan.due_date)
-                return Review(plan.review_reason, evidence)
+                review = Review(plan.review_reason, evidence)
+            if review is not None:
+                if _open(review, resolved_reviews):
+                    return review
+                continue
             if plan.procedure:
                 return _trigger(
                     "unfinished", f"В комментарии дана рекомендация «{plan.procedure.label}». "
@@ -376,17 +386,29 @@ def _implant_control(history: History, installed: tuple[VisitRec, ItemRec], cuto
     return _trigger("implant_control", "Установка имплантата и срок контроля указаны в истории визитов", evidence, cutoff)
 
 
-def _identity_review(history: History) -> Review | None:
+def _identity_reviews(history: History) -> Iterator[Review]:
     for visit in reversed(history.visits):
         if visit.identity_review:
-            return Review("При повторном импорте визита изменились данные пациента. Сверьте принадлежность визита",
-                          _evidence(visit))
-    sexes = {v.sex: v for v in history.visits if v.sex in ("M", "F")}
+            yield Review("При повторном импорте визита изменились данные пациента. Сверьте принадлежность визита",
+                         _evidence(visit))
+    sexes: dict[str, VisitRec] = {}
+    for visit in history.visits:  # первый визит каждого пола: новые визиты не меняют основание и снятую сверку
+        if visit.sex in ("M", "F"):
+            sexes.setdefault(visit.sex, visit)
     if len(sexes) == 2:
         first, second = sorted(sexes.values(), key=lambda visit: visit.visit_date)
-        return Review("В визитах указан разный пол. Сверьте принадлежность истории пациенту",
-                      _evidence(first, related=(second,)))
-    return None
+        yield Review("В визитах указан разный пол. Сверьте принадлежность истории пациенту",
+                     _evidence(first, related=(second,)))
+
+
+def identity_review(history: History, resolved: Collection[str] = frozenset()) -> Review | None:
+    """Несверённое сомнение в принадлежности истории пациенту."""
+    return next((review for review in _identity_reviews(history) if _open(review, resolved)), None)
+
+
+def _open(review: Review | None, resolved: Collection[str]) -> Review | None:
+    """Сверка, которую сотрудник уже отметил «Сверено», больше не останавливает работу с пациентом."""
+    return review if review is not None and review_key(review) not in resolved else None
 
 
 def _hygiene_review(history: History, performed: VisitRec) -> Review | None:
@@ -404,9 +426,10 @@ def _hygiene_review(history: History, performed: VisitRec) -> Review | None:
     return None
 
 
-def assess_history(history: History, profile: Profile, cutoff: date) -> None:
+def assess_history(history: History, profile: Profile, cutoff: date, resolved: Collection[str] = frozenset()) -> None:
+    """resolved — отпечатки сверок, снятых сотрудником: расчёт идёт так, будто этих сверок нет."""
     profile.triggers = []
-    profile.review = _identity_review(history)
+    profile.review = identity_review(history, resolved)
     if profile.review:
         return
     last = history.visits[-1]
@@ -415,8 +438,10 @@ def assess_history(history: History, profile: Profile, cutoff: date) -> None:
         ((visit, item) for visit in reversed(history.visits) for item in visit.items
          if item.qty > 0 and is_implant_install(item.service)), None,
     )
-    unfinished = _recommendation(history, cutoff)
+    unfinished = _recommendation(history, cutoff, resolved)
     implant = _implant_control(history, installed, cutoff) if installed else None
+    if isinstance(implant, Review) and not _open(implant, resolved):
+        implant = None
     if isinstance(unfinished, Review):
         profile.review = unfinished
     elif unfinished is None and isinstance(implant, Review):
@@ -470,4 +495,4 @@ def assess_history(history: History, profile: Profile, cutoff: date) -> None:
         triggers.append(_trigger("lapsed", f"С последнего визита в истории прошло {days} дн.", last_evidence, cutoff))
     profile.triggers = sorted(triggers, key=lambda trigger: -SEGMENTS[trigger.code].weight)
     if profile.review is None and hygiene and profile.segment in {"hygiene_due", "hygiene_only"}:
-        profile.review = _hygiene_review(history, hygiene[0])
+        profile.review = _open(_hygiene_review(history, hygiene[0]), resolved)

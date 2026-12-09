@@ -4,6 +4,9 @@ from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
+from sqlalchemy import delete
+
+from app.db import Template
 
 DOC = "Миловзорова Арина Романовна"
 
@@ -30,6 +33,21 @@ def test_ready_only_patients_with_phone_and_consent(client, three):
     assert everyone["total"] == 3 and everyone["ready_total"] == 1
     r = client.get("/api/queue", params={"ready": "true"})
     assert names(r) == ["Иванов"] and r.json()["total"] == 1
+
+
+def test_patient_without_template_is_ready_for_own_message(client, three, session_factory):
+    """Повод подтверждён, телефон и согласие есть, шаблона нет — менеджер пишет сам, пациент готов к контакту."""
+    pid = three["Иванов"]
+    segment = client.get(f"/api/patients/{pid}/recommendations").json()["primary_segment"]
+    with session_factory() as s:
+        s.execute(delete(Template).where(Template.segment == segment))
+        s.commit()
+    assert client.get(f"/api/patients/{pid}/recommendations").json()["status"] == "no_template"
+    ready = client.get("/api/queue", params={"ready": "true"}).json()
+    assert [(i["patient_id"], i["status"]) for i in ready["items"]] == [(pid, "no_template")]
+    today = client.get("/api/today").json()
+    assert today["ready"] == 1 and [p["patient_id"] for p in today["top"]] == [pid]
+    assert client.get("/api/queue/next", params={"after": 0, "ready": "true"}).json()["patient_id"] == pid
 
 
 def test_search_in_queue(client, three):

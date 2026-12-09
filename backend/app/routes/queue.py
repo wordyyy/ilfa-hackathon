@@ -89,11 +89,15 @@ def _filtered_queue(session: Session, segment: str | None, q: str | None, cutoff
     return items
 
 
+# Готов к контакту: повод подтверждён, есть телефон и согласие. Без шаблона менеджер пишет своё сообщение
+READY_STATUSES = {"ready", "no_template"}
+
+
 def _ready_choices(session: Session, choices: list[OutreachChoice], segment: str | None) -> list[OutreachChoice]:
     reachable = _reachable_ids(session)
     return [
         choice for choice in choices
-        if choice.status == "ready" and choice.profile.patient_id in reachable
+        if choice.status in READY_STATUSES and choice.profile.patient_id in reachable
         and (segment is None or choice.primary_segment == segment)
     ]
 

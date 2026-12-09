@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass, field, replace
@@ -84,6 +85,13 @@ class Evidence(VisitRef):
 class Review:
     reason: str
     evidence: Evidence
+
+
+def review_key(review: Review) -> str:
+    """Отпечаток сверки: та же причина по тем же визитам. Другая причина или другие визиты — новая сверка."""
+    visits = (review.evidence, *review.evidence.related_visits)
+    refs = ";".join(f"{v.visit_number or ''}@{v.visit_date.isoformat()}" for v in visits)
+    return hashlib.sha256(f"{review.reason}|{refs}".encode()).hexdigest()[:32]
 
 
 @dataclass

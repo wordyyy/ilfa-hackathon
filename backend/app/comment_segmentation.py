@@ -14,8 +14,8 @@ from sqlalchemy import select, update
 from .catalog import classify
 from .db import CommentSegmentation, SessionLocal
 from .decision import DECISION_URL
-from .history_evidence import assess_history
-from .profiles import begin_read_snapshot, load_histories, recommendation_date, vip_threshold
+from .history_evidence import assess_history, identity_review
+from .profiles import begin_read_snapshot, load_histories, recommendation_date, resolved_reviews, vip_threshold
 from .segments import History, Profile, VisitRec, build_profile
 
 _LOG = logging.getLogger("uvicorn.error.ilfa.comment_segmentation")
@@ -141,14 +141,14 @@ async def process_one(session_factory=SessionLocal) -> bool:
             values = {"checked_through": date.min, "segment": None}
         else:
             cutoff = max(recommendation_date(), history.visits[-1].visit_date)
-            identity_conflict = (any(visit.identity_review for visit in history.visits)
-                                 or len({visit.sex for visit in history.visits if visit.sex in {"M", "F"}}) > 1)
+            resolved = resolved_reviews(session, [patient_id]).get(patient_id, set())
+            identity_conflict = identity_review(history, resolved) is not None
             values = {
                 "checked_through": cutoff, "visit_number": focus.number if focus else None, "segment": None,
             }
             if focus and not identity_conflict:
                 profile = build_profile(history, cutoff, vip_threshold(session, cutoff=cutoff), include_triggers=False)
-                assess_history(history, profile, cutoff)
+                assess_history(history, profile, cutoff, resolved)
                 payload = _payload(history, focus, profile)
     if payload is not None:
         with session_factory() as session:

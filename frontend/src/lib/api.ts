@@ -106,6 +106,8 @@ export interface Recommendations {
   primary_segment: string | null
   review_reason: string | null
   review_evidence?: VisitEvidence[]
+  review_key: string | null  // отпечаток сверки: «Сверено» снимает ровно её
+  last_resolution: { reason: string; created_at: string; user_name: string | null } | null
   segments: {
     code: string
     title: string
@@ -234,6 +236,7 @@ export const api = {
   queue: (params: Params) => request<QueuePage>('/api/queue?' + qs(params)),
   queueExportUrl: (params: Params) => '/api/queue/export?' + qs(params),
   recommendations: (id: number) => request<Recommendations>(`/api/patients/${id}/recommendations`),
+  resolveReview: (id: number, key: string) => send<{ ok: boolean }>(`/api/patients/${id}/review/resolve`, 'POST', { key }),
   patientCommunications: (id: number) => request<Communication[]>(`/api/patients/${id}/communications`),
   sendCommunication: (id: number, body: { template_id: number | null; segment: string | null; channel: Channel; text: string }) =>
     send<Communication>(`/api/patients/${id}/communications`, 'POST', body),

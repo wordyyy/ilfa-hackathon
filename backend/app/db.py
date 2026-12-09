@@ -92,6 +92,19 @@ class CommentSegmentation(Base):
     segment: Mapped[str | None] = mapped_column(String(32))
 
 
+class ReviewResolution(Base):
+    """Сверка, снятая сотрудником: визиты проверены в программе клиники, работа с пациентом продолжается."""
+    __tablename__ = "review_resolutions"
+    __table_args__ = (UniqueConstraint("patient_id", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(64))  # отпечаток сверки: причина и визиты (segments.review_key)
+    reason: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class User(Base):
     """Сотрудник клиники: admin — шаблоны и загрузка данных, manager — работа с пациентами."""
     __tablename__ = "users"

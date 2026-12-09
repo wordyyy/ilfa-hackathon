@@ -132,7 +132,7 @@ function NextPatient({ p, ready }: { p: TodayData['top'][number]; ready: number 
 
 function Metrics({ t }: { t: TodayData }) {
   const cells = [
-    { label: 'Готовы к контакту', value: t.ready, hint: 'есть телефон, согласие и шаблон' },
+    { label: 'Готовы к контакту', value: t.ready, hint: 'есть повод, телефон и согласие' },
     { label: 'Задачи на сегодня', value: t.tasks_today, hint: 'звонки и напоминания команды' },
     { label: 'Ваши отметки', value: t.sent_today, hint: 'отправлено сегодня' },
     { label: 'Записались', value: t.booked_today, hint: 'итоги «записался» сегодня, ваши' },

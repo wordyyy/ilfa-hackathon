@@ -1,19 +1,21 @@
 import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import current_user
 from ..clock import clinic_today, local_date
-from ..db import Communication, Patient, Task, Template, User, Visit, get_session
+from ..db import CommentSegmentation, Communication, Patient, ReviewResolution, Task, Template, User, Visit, get_session
 from ..messages import context_for, render
 from ..profiles import begin_read_snapshot, compute_recommendation_profile, recommendation_date
 from ..recommender import select_outreach
-from ..segments import SEGMENTS, Evidence
+from ..segments import SEGMENTS, Evidence, review_key
 from .templates import outreach_catalog
 
 router = APIRouter()
@@ -64,6 +66,17 @@ def _visit_evidence(evidence: Evidence | None) -> list[dict]:
     )]
 
 
+def _last_resolution(session: Session, patient_id: int) -> dict | None:
+    """Кто и когда последним снял сверку у пациента — видно в карточке."""
+    row = session.execute(
+        select(ReviewResolution.reason, ReviewResolution.created_at, User.name)
+        .outerjoin(User, User.id == ReviewResolution.user_id)
+        .where(ReviewResolution.patient_id == patient_id)
+        .order_by(ReviewResolution.created_at.desc(), ReviewResolution.id.desc()).limit(1)
+    ).first()
+    return None if row is None else {"reason": row.reason, "created_at": row.created_at, "user_name": row.name}
+
+
 @router.get("/api/patients/{patient_id}/recommendations")
 def recommendations(
     patient_id: int, response: Response, as_of: date | None = None, session: Session = Depends(get_session),
@@ -75,7 +88,8 @@ def recommendations(
     response.headers["Cache-Control"] = "no-store"
     result = {
         "status": "no_outreach", "primary_segment": None, "review_reason": None, "review_evidence": [],
-        "segments": [], "recommendations": [],
+        "segments": [], "recommendations": [], "review_key": None,
+        "last_resolution": _last_resolution(session, patient_id),
         "as_of": cutoff, "decision_source": "rules", "decision_duration_ms": 0,
     }
     if profile is None:
@@ -94,6 +108,7 @@ def recommendations(
         return result | {
             "review_reason": profile.review.reason,
             "review_evidence": _visit_evidence(profile.review.evidence),
+            "review_key": review_key(profile.review),
         }
 
     by_id = {t["id"]: t for t in templates}
@@ -109,6 +124,31 @@ def recommendations(
         })
     _LOG.info("recommendation_view status=%s source=rules templates=%d", choice.status, len(choice.recommendations))
     return result
+
+
+class ReviewResolveIn(BaseModel):
+    key: str = Field(min_length=1, max_length=64)  # отпечаток сверки из карточки — снимается ровно то, что видел сотрудник
+
+
+@router.post("/api/patients/{patient_id}/review/resolve")
+def resolve_review(patient_id: int, body: ReviewResolveIn, session: Session = Depends(get_session),
+                   user: User = Depends(current_user)):
+    """«Сверено»: визиты проверены в программе клиники, пациент возвращается в работу по остальной истории."""
+    _patient(session, patient_id)
+    profile = compute_recommendation_profile(session, patient_id, recommendation_date())
+    review = profile.review if profile else None
+    if review is None or review_key(review) != body.key:
+        raise HTTPException(409, "Сверка в карточке уже изменилась. Обновите страницу и проверьте визиты ещё раз")
+    session.add(ReviewResolution(patient_id=patient_id, key=body.key, reason=review.reason, user_id=user.id))
+    job = session.get(CommentSegmentation, patient_id)
+    if job is not None:  # Kev‑4B пропускал историю с сомнением — после сверки разбирает комментарий заново
+        job.revision, job.checked_through, job.segment, job.next_attempt_at = uuid4().hex, None, None, _utcnow()
+    try:
+        session.commit()
+    except IntegrityError:  # двойное нажатие: эту сверку уже сняли
+        session.rollback()
+    _LOG.info("review_resolved")
+    return {"ok": True}
 
 
 class CommunicationIn(BaseModel):
