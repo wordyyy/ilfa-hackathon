@@ -247,7 +247,7 @@ function ReasonBoard({ groups, segment, total, onPick }: {
           <div className="space-y-px">
             {g.items.map((s) => (
               <button key={s.code} type="button" onClick={() => onPick(s.code)} aria-pressed={segment === s.code} className={item(segment === s.code)}>
-                <span className="min-w-0">{s.title}</span>
+                <span className="min-w-0 hyphens-auto wrap-anywhere">{s.title}</span>
                 <span className={count(segment === s.code)}>{number(s.count)}</span>
               </button>
             ))}
