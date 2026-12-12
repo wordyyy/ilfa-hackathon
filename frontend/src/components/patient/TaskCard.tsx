@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import clsx from 'clsx'
+import { ChevronDown } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { api, TASK_KEYS, type Task } from '../../lib/api'
-import { date, inDays } from '../../lib/format'
+import { date, inDays, number } from '../../lib/format'
 import { useToast } from '../../lib/toast'
 import { TaskRow } from '../TaskRow'
-import { Button, inputClass, PanelSection } from '../ui'
+import { Button, Skeleton } from '../ui'
 
 const DEFAULT_TITLE = 'Перезвонить пациенту'
 const PRESETS: [string, number][] = [['Завтра', 1], ['Через неделю', 7], ['Через месяц', 30]]
@@ -15,50 +15,60 @@ export function TaskCard({ patientId }: { patientId: number }) {
   const toast = useToast()
   const tasks = useQuery({ queryKey: ['patient-tasks', patientId], queryFn: () => api.patientTasks(patientId) })
   const [title, setTitle] = useState('')
-  const [due, setDue] = useState(inDays(1))
-  const refresh = () => TASK_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
-  const inFlight = useRef(false)  // двойной клик или Enter до ответа сервера не создаёт вторую задачу
+  const [due, setDue] = useState(() => inDays(1))
+  const creating = useRef(false)
+  const refresh = () => Promise.all(TASK_KEYS.map((key) => qc.invalidateQueries({ queryKey: [key] })))
   const create = useMutation({
     mutationFn: () => api.createTask(patientId, { title: title.trim() || DEFAULT_TITLE, due_date: due }),
-    onSettled: () => { inFlight.current = false },
-    onSuccess: (t) => {
-      setTitle(''); refresh()
-      toast(t.duplicate ? 'Такая задача уже есть' : `Задача на ${date(t.due_date)} добавлена`)
+    onSuccess: (task) => {
+      setTitle('')
+      void refresh()
+      toast(task.duplicate ? 'Такая задача уже есть' : `Задача на ${date(task.due_date)} добавлена`)
     },
+    onSettled: () => { creating.current = false },
   })
-  const submit = () => {
-    if (inFlight.current) return
-    inFlight.current = true
-    create.mutate()
-  }
-  const toggle = useMutation({ mutationFn: (t: Task) => api.updateTask(t.id, !t.done), onSuccess: refresh })
+  const toggle = useMutation({ mutationFn: (task: Task) => api.updateTask(task.id, !task.done), onSuccess: refresh })
 
   return (
-    <PanelSection title="Задачи по пациенту" hint="Пока срок задачи не наступил, пациента нет в очереди возврата">
-      <div className="space-y-3">
-        {tasks.data?.map((t) => <TaskRow key={t.id} task={t} onToggle={() => toggle.mutate(t)} />)}
-        <form onSubmit={(e) => { e.preventDefault(); submit() }} className="space-y-2 border border-context-line bg-white/60 p-3">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${DEFAULT_TITLE} (или своё: «после отпуска»)`} aria-label="Что сделать" className={inputClass} />
-          <div className="flex flex-wrap items-center gap-1.5">
-            {PRESETS.map(([label, n]) => (
-              <button key={label} type="button" onClick={() => setDue(inDays(n))} aria-pressed={due === inDays(n)}
-                className={clsx('press min-h-8 cursor-pointer border px-2 text-[12.5px] font-medium',
-                  due === inDays(n) ? 'border-graphite bg-graphite text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-400')}>
-                {label}
-              </button>
-            ))}
-            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Срок задачи" className="h-8 border border-stone-300 bg-white px-2 text-[12.5px]" />
+    <section className="recall-record" aria-labelledby="recall-tasks-heading">
+      <details className="recall-record-disclosure">
+        <summary>
+          <h2 id="recall-tasks-heading">Задачи</h2>
+          {tasks.data && <span className="recall-record-count tabular">{number(tasks.data.filter((task) => !task.done).length)} в работе</span>}
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        {tasks.isLoading && <div className="recall-record-message"><Skeleton className="h-16" /></div>}
+        {tasks.isError && !tasks.data && <p role="alert" className="recall-record-message recall-error">
+          Задачи не загрузились. <button className="recall-text-button" onClick={() => void tasks.refetch()}>Повторить</button>
+        </p>}
+        <p className="recall-record-message recall-subtle">Пока срок задачи не наступил, пациента нет в очереди возврата.</p>
+        {tasks.data?.map((task) => <TaskRow key={task.id} task={task} showContact onToggle={() => toggle.mutateAsync(task)} />)}
+        <form className="recall-task-form" onSubmit={(event) => {
+          event.preventDefault()
+          if (!due || creating.current) return
+          creating.current = true
+          create.mutate()
+        }}>
+          <label className="recall-field">
+            <span>Что сделать</span>
+            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={DEFAULT_TITLE}
+              className="ui-input" disabled={create.isPending} />
+          </label>
+          <div className="recall-presets">
+            {PRESETS.map(([label, days]) => {
+              const preset = inDays(days)
+              return <Button key={label} type="button" disabled={create.isPending} aria-pressed={due === preset}
+                variant={due === preset ? 'primary' : 'secondary'} onClick={() => setDue(preset)}>{label}</Button>
+            })}
           </div>
-          {create.error && (
-            <p role="alert" className="border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-900">
-              Задача не добавилась: {create.error.message}. Введённое на месте — нажмите ещё раз.
-            </p>
-          )}
-          <Button type="submit" variant="secondary" className="w-full" disabled={!due || create.isPending}>
-            {create.isPending ? 'Добавляем…' : 'Добавить задачу'}
-          </Button>
+          <label className="recall-field">
+            <span>Срок задачи</span>
+            <input type="date" value={due} onChange={(event) => setDue(event.target.value)} className="ui-input" required disabled={create.isPending} />
+          </label>
+          {create.error && <p role="alert" className="recall-error">{create.error.message}</p>}
+          <Button type="submit" variant="secondary" disabled={!due || create.isPending}>{create.isPending ? 'Добавляем…' : 'Добавить задачу'}</Button>
         </form>
-      </div>
-    </PanelSection>
+      </details>
+    </section>
   )
 }

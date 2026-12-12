@@ -14,10 +14,15 @@ from sqlalchemy.orm import Session
 from .db import Patient
 
 PHONE_CHARS = re.compile(r"^[\d\s()+\-]+$")
+NAME_HYPHENS = re.compile(r"[-‐‑–—]")
 
 
 def fold(text: str | None) -> str:
     return (text or "").casefold().replace("ё", "е")
+
+
+def _name_words(text: str) -> list[str]:
+    return NAME_HYPHENS.sub(" ", fold(text)).split()
 
 
 def phone_digits(text: str | None) -> str:
@@ -27,7 +32,7 @@ def phone_digits(text: str | None) -> str:
 
 
 def matching_ids(session: Session, q: str) -> list[int]:
-    words = fold(q).split()
+    words = _name_words(q)
     if not words:
         return []
     query_digits = phone_digits(q)
@@ -41,7 +46,7 @@ def matching_ids(session: Session, q: str) -> list[int]:
             if own and any(query_digits in form for form in (own, "7" + own, "8" + own)):
                 found.append(pid)
         else:
-            tokens = f"{fold(last)} {fold(first)}".replace("-", " ").split()
+            tokens = _name_words(f"{last} {first}")
             if all(any(t.startswith(w) for t in tokens) for w in words):  # каждое слово — начало фамилии или имени
                 found.append(pid)
     return found

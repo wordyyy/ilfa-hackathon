@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowDown, Award, ChevronDown, Repeat, Wallet } from 'lucide-react'
+import { ArrowDown, ChevronDown } from 'lucide-react'
 import { Fragment, useState } from 'react'
-import { Badge, Card, ErrorBox, PageHeader, Skeleton, Stat } from '../components/ui'
-import { api, type DoctorRow } from '../lib/api'
-import { date, money, number, percent } from '../lib/format'
+import { ReportBar, ReportHeader, ReportLoading } from '../components/report/Report'
+import { reportMoney, reportPercent } from '../components/report/reportFormat'
+import { Badge, ErrorBox, PageHeader } from '../components/ui'
+import { api, type DoctorRow, type DoctorStats } from '../lib/api'
+import { date, number } from '../lib/format'
 import { useListParams } from '../lib/useListParams'
+import '../overview.css'
 
 type Sort = 'rate' | 'avg_check' | 'patients'
 const SORTS: Sort[] = ['rate', 'avg_check', 'patients']
 const DEFAULTS = { group: 'all', sort: 'rate' }
-const pct = (v: number | null) => (v === null ? '—' : percent(v, 1))
 
 /** «Иванова Мария Петровна» → «Иванова М. П.» */
 const short = (name: string) => {
@@ -20,63 +22,86 @@ const short = (name: string) => {
 
 /** Контроль за врачами: к кому пациенты возвращаются и какой у врача средний чек — в целом и по группам услуг. */
 export default function Doctors() {
+  const { data, error, refetch } = useQuery({ queryKey: ['doctors'], queryFn: api.doctors })
+
+  return (
+    <div className="clinic-report">
+      <PageHeader title="Врачи" subtitle={data
+        ? `Возврат пациентов к врачу за ${data.window} дней и средний чек · данные на ${date(data.as_of)}`
+        : 'Возврат пациентов и средний чек по группам услуг'} />
+      {error ? <ErrorBox error={error} retry={() => void refetch()} />
+        : !data ? <ReportLoading label="Загрузка показателей врачей" /> : <DoctorReport data={data} />}
+    </div>
+  )
+}
+
+function DoctorReport({ data }: { data: DoctorStats }) {
   const [params, setParams] = useListParams(DEFAULTS)
-  const { data, error } = useQuery({ queryKey: ['doctors'], queryFn: api.doctors })
   const [open, setOpen] = useState<string | null>(null)
-  if (error) return <ErrorBox error={error} />
-  if (!data) return <Skeleton className="h-96" />
 
   const group = data.groups.find((g) => g.code === params.group) ?? data.groups[0]
   const sort: Sort = SORTS.includes(params.sort as Sort) ? (params.sort as Sort) : 'rate'
-  if (!group) return <Card className="p-8 text-center text-sm text-stone-500">В выгрузках пока нет услуг с указанным врачом.</Card>
+  if (!group) return (
+    <section className="report-panel" aria-labelledby="doctors-empty-title">
+      <ReportHeader id="doctors-empty-title" title="Пока нет данных по врачам">В выгрузках нет услуг с указанным врачом.</ReportHeader>
+    </section>
+  )
 
   const value = (r: DoctorRow) => (sort === 'rate' ? r.rate ?? -1 : r[sort])
   // врачи с маленькой базой — внизу: их процент возврата случаен
   const rows = data.rows.filter((r) => r.group === group.code)
     .sort((a, b) => Number(b.reliable) - Number(a.reliable) || value(b) - value(a) || a.doctor.localeCompare(b.doctor))
   const rated = rows.filter((r) => r.reliable)
-  const maxRate = Math.max(0.0001, ...rated.map((r) => r.rate ?? 0))
+  const maxRate = Math.max(0, ...rated.map((r) => r.rate ?? 0))
   const topCheck = rated.length ? rated.reduce((a, b) => (b.avg_check > a.avg_check ? b : a)) : null
   const best = rated.find((r) => r.doctor === group.best)
 
   return (
     <>
-      <PageHeader title="Врачи"
-        subtitle={`Возврат пациентов к врачу за ${data.window} дней и средний чек · данные на ${date(data.as_of)}`} />
+      <section className="report-panel" aria-labelledby="doctor-filters-title">
+        <ReportHeader id="doctor-filters-title" title="Группы услуг" />
+        <div className="doctor-groups" role="group" aria-labelledby="doctor-filters-title">
+          {data.groups.map((g) => (
+            <button key={g.code} type="button" aria-pressed={g.code === group.code}
+              onClick={() => { setParams({ group: g.code }); setOpen(null) }}>
+              <span>{g.parent && <span aria-hidden="true">↳ </span>}{g.title}</span>
+              <small title="Врачей в группе">{number(g.doctors)}</small>
+            </button>
+          ))}
+        </div>
+      </section>
 
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="Группа услуг">
-        {data.groups.map((g) => (
-          <button key={g.code} type="button" aria-pressed={g.code === group.code}
-            onClick={() => { setParams({ group: g.code }); setOpen(null) }}
-            className={clsx('flex items-center justify-between gap-2 border px-3.5 py-2 text-left text-sm leading-tight font-medium transition-colors',
-              g.code === group.code ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300')}>
-            <span className="min-w-0 [overflow-wrap:anywhere]">{g.parent && <span className="opacity-60">↳ </span>}{g.title}</span>
-            <span className={clsx('tabular shrink-0 px-1.5 py-0.5 text-xs', g.code === group.code ? 'bg-white/20' : 'bg-stone-100 text-stone-500')}
-              title="Врачей в группе">{g.doctors}</span>
-          </button>
-        ))}
-      </div>
+      <section className="report-panel" aria-labelledby="doctors-group-title">
+        <ReportHeader id="doctors-group-title" title={group.title} />
+        <dl className="report-metrics doctor-metrics">
+          <div>
+            <dt>Возврат в группе</dt><dd>{reportPercent(group.rate)}</dd>
+            <dd className="report-metric-note">{group.rated ? `В среднем по ${number(group.rated)} врачам с базой от ${data.min_base} пациентов` : 'Пока мало пациентов для сравнения'}</dd>
+          </div>
+          <div>
+            <dt>Лучший возврат</dt><dd>{reportPercent(best?.rate ?? null)}</dd>
+            <dd className="report-metric-note">{best ? short(best.doctor) : 'Нужны два врача с достаточной базой'}</dd>
+          </div>
+          <div>
+            <dt>Самый высокий средний чек</dt><dd>{topCheck ? reportMoney(topCheck.avg_check) : '—'}</dd>
+            <dd className="report-metric-note">{topCheck ? short(topCheck.doctor) : 'Нет врачей с достаточной базой'}</dd>
+          </div>
+        </dl>
+      </section>
 
-      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Stat label="Возврат в группе" value={pct(group.rate)} icon={<Repeat className="size-4" />}
-          hint={group.rated ? `в среднем по ${number(group.rated)} врачам с базой от ${data.min_base} пациентов` : 'пока мало пациентов для сравнения'} />
-        <Stat label="Лучший возврат" value={best ? pct(best.rate) : '—'} icon={<Award className="size-4" />}
-          hint={best ? `${short(best.doctor)} — к нему стоит направлять чаще` : 'нужно хотя бы два врача с достаточной базой'} />
-        <Stat label="Самый высокий средний чек" value={topCheck ? money(Math.round(topCheck.avg_check)) : '—'} icon={<Wallet className="size-4" />}
-          hint={topCheck ? short(topCheck.doctor) : 'нет врачей с достаточной базой'} />
-      </div>
-
-      <Card className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+      <section className="report-panel" aria-labelledby="doctors-report-title">
+        <ReportHeader id="doctors-report-title" title="Показатели по врачам">{group.title}</ReportHeader>
+        <div className="report-table-scroll" role="region" aria-labelledby="doctors-report-title" tabIndex={0}>
+        <table className="report-table doctors-table">
           <thead>
-            <tr className="border-b border-stone-100 bg-stone-50/60 text-left text-xs font-medium text-stone-500">
-              <th className="px-5 py-3 font-medium">Врач</th>
+            <tr>
+              <th scope="col">Врач</th>
               <Th label="Пациентов" active={sort === 'patients'} onClick={() => setParams({ sort: 'patients' })} />
-              <th className="px-3 py-3 text-right font-medium" title={`Пациенты, у которых после первого визита к врачу прошло ${data.window} дней`}>База {data.window} дн.</th>
-              <th className="px-3 py-3 text-right font-medium">Вернулись</th>
-              <Th label="% возврата" active={sort === 'rate'} onClick={() => setParams({ sort: 'rate' })} className="text-left" />
+              <th scope="col" className="report-numeric" title={`Пациенты, у которых после первого визита к врачу прошло ${data.window} дней`}>База {data.window} дн.</th>
+              <th scope="col" className="report-numeric">Вернулись</th>
+              <Th label="% возврата" active={sort === 'rate'} onClick={() => setParams({ sort: 'rate' })} />
               <Th label="Средний чек" active={sort === 'avg_check'} onClick={() => setParams({ sort: 'avg_check' })} />
-              <th className="w-10 px-2 py-3" />
+              <th scope="col"><span className="sr-only">Другие группы</span></th>
             </tr>
           </thead>
           <tbody>
@@ -85,50 +110,50 @@ export default function Doctors() {
               const others = data.rows.filter((x) => x.doctor === r.doctor && x.group !== group.code)
               return (
                 <Fragment key={r.doctor}>
-                  <tr className={clsx('cursor-pointer border-b border-stone-100 hover:bg-stone-50', !r.reliable && 'text-stone-500')}
+                  <tr className={clsx('doctor-row', !r.reliable && 'doctor-row-unrated')}
                     onClick={() => setOpen(expanded ? null : r.doctor)}>
-                    <td className="px-5 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={clsx('font-medium', r.reliable ? 'text-stone-900' : 'text-stone-500')}>{r.doctor}</span>
-                        {r.doctor === group.best && <Badge tone="green">лучший возврат</Badge>}
-                        {!r.reliable && <Badge>мало данных</Badge>}
-                      </div>
+                    <th scope="row">
+                      {r.doctor}
+                      {r.doctor === group.best && <span className="report-table-note"><Badge tone="green">лучший возврат</Badge></span>}
+                      {!r.reliable && <span className="report-table-note"><Badge>мало данных</Badge></span>}
+                    </th>
+                    <td className="report-numeric">{number(r.patients)}</td>
+                    <td className="report-numeric">{number(r.base)}</td>
+                    <td className="report-numeric">{number(r.returned)}</td>
+                    <td className="report-numeric doctor-rate">
+                      {r.rate === null ? '—' : (
+                        <>
+                          <div className="doctor-rate-value">
+                            <strong>{reportPercent(r.rate)}</strong>
+                            {r.reliable && group.rate !== null && <Delta value={r.rate - group.rate} />}
+                          </div>
+                          <ReportBar value={r.rate} max={maxRate} color={r.reliable ? 'var(--series-positive)' : 'var(--series-neutral)'} />
+                        </>
+                      )}
                     </td>
-                    <td className="tabular px-3 py-3 text-right">{number(r.patients)}</td>
-                    <td className="tabular px-3 py-3 text-right">{number(r.base)}</td>
-                    <td className="tabular px-3 py-3 text-right">{number(r.returned)}</td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-28 shrink-0 overflow-hidden bg-stone-100">
-                          <div className={clsx('h-full', r.reliable ? 'bg-brand-500' : 'bg-stone-300')}
-                            style={{ width: `${Math.min(100, Math.round(((r.rate ?? 0) / maxRate) * 100))}%` }} />
-                        </div>
-                        <span className={clsx('tabular font-medium', r.reliable && 'text-stone-900')}>{pct(r.rate)}</span>
-                        {r.reliable && group.rate !== null && r.rate !== null && <Delta value={r.rate - group.rate} />}
-                      </div>
-                    </td>
-                    <td className={clsx('tabular px-3 py-3 text-right font-medium whitespace-nowrap', r.reliable && 'text-stone-900')}>{money(Math.round(r.avg_check))}</td>
-                    <td className="px-2 py-3 text-stone-500">
+                    <td className="report-numeric">{reportMoney(r.avg_check)}</td>
+                    <td>
                       <button type="button" aria-expanded={expanded} aria-label={`${expanded ? 'Скрыть' : 'Показать'} группы услуг врача ${r.doctor}`}
-                        onClick={(e) => { e.stopPropagation(); setOpen(expanded ? null : r.doctor) }} className="grid size-7 place-items-center hover:bg-stone-100">
-                        <ChevronDown className={clsx('size-4 transition-transform', expanded && 'rotate-180')} />
+                        onClick={(e) => { e.stopPropagation(); setOpen(expanded ? null : r.doctor) }} className="doctor-expand">
+                        <ChevronDown size={16} aria-hidden="true" />
                       </button>
                     </td>
                   </tr>
                   {expanded && (
-                    <tr className="border-b border-stone-100 bg-stone-50/60">
-                      <td colSpan={7} className="px-5 py-3">
-                        <div className="mb-2 text-xs font-medium text-stone-500">{short(r.doctor)} по группам услуг — в скобках возврат в среднем по группе</div>
-                        <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
+                    <tr className="doctor-details">
+                      <td colSpan={7}>
+                        <p className="report-note">{short(r.doctor)} по группам услуг. В скобках указан средний возврат по группе.</p>
+                        {others.length === 0 && <p className="report-note">В других группах услуг данных нет.</p>}
+                        <div className="doctor-other-groups">
                           {others.map((x) => {
                             const g = data.groups.find((y) => y.code === x.group)
                             return (
                               <button key={x.group} type="button" onClick={() => { setParams({ group: x.group }); setOpen(x.doctor) }}
-                                className="flex items-baseline justify-between gap-3 px-2 py-1 text-left text-[13px] hover:bg-white">
-                                <span className="text-stone-700">{g?.title ?? x.group} <span className="text-xs text-stone-500">· {number(x.patients)} пац.</span></span>
-                                <span className="tabular shrink-0 text-stone-900">
-                                  {x.reliable ? pct(x.rate) : <span className="text-stone-500">мало данных</span>}
-                                  {x.reliable && g?.rate != null && <span className="text-xs text-stone-500"> ({pct(g.rate)})</span>}
+                                >
+                                <span>{g?.title ?? x.group} <small>· {number(x.patients)} пац.</small></span>
+                                <span>
+                                  {x.reliable ? reportPercent(x.rate) : <small>мало данных</small>}
+                                  {x.reliable && g?.rate != null && <small> ({reportPercent(g.rate)})</small>}
                                 </span>
                               </button>
                             )
@@ -142,9 +167,10 @@ export default function Doctors() {
             })}
           </tbody>
         </table>
-      </Card>
+        </div>
+      </section>
 
-      <p className="mt-4 max-w-4xl text-xs leading-relaxed text-stone-500">
+      <p className="report-note max-w-4xl">
         Пациент врача — был хотя бы на одной его услуге выбранной группы. База — пациенты, у которых после первого визита к врачу уже прошло {data.window} дней.
         Вернулся — пришёл к тому же врачу по той же группе услуг ещё раз в течение {data.window} дней; после первичной консультации ортодонта считается любой повторный визит к нему.
         Средний чек — сумма услуг врача за один визит. Врачи с базой меньше {data.min_base} пациентов в рейтинг не входят: их процент случаен.
@@ -154,11 +180,11 @@ export default function Doctors() {
   )
 }
 
-function Th({ label, active, onClick, className }: { label: string; active: boolean; onClick: () => void; className?: string }) {
+function Th({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
-    <th className={clsx('px-3 py-3 text-right font-medium', className)} aria-sort={active ? 'descending' : undefined}>
-      <button type="button" onClick={onClick} className={clsx('inline-flex items-center gap-1 hover:text-stone-900', active && 'text-stone-900')}>
-        {label}{active && <ArrowDown className="size-3" />}
+    <th scope="col" className="report-numeric" aria-sort={active ? 'descending' : undefined}>
+      <button type="button" onClick={onClick} className="doctor-sort">
+        {label}{active && <ArrowDown size={13} aria-hidden="true" />}
       </button>
     </th>
   )
@@ -169,7 +195,7 @@ function Delta({ value }: { value: number }) {
   const points = Math.round(value * 1000) / 10
   if (Math.abs(points) < 0.1) return null
   return (
-    <span className={clsx('tabular text-xs whitespace-nowrap', points > 0 ? 'text-emerald-700' : 'text-rose-700')} title="Разница со средним по группе, процентные пункты">
+    <span className={clsx('doctor-delta', points > 0 ? 'doctor-delta-positive' : 'doctor-delta-negative')} title="Разница со средним по группе, процентные пункты">
       {points > 0 ? '+' : '−'}{Math.abs(points).toFixed(1).replace('.', ',')} п. п.
     </span>
   )

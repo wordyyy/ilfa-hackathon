@@ -1,208 +1,257 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Repeat, TrendingUp, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Card, CardHeader, ErrorBox, PageHeader, Skeleton, Stat } from '../components/ui'
-import { api, type Analytics as Data } from '../lib/api'
-import { CHART, heat } from '../lib/chart'
-import { date, moneyCompact, monthLabel, number, percent, plural } from '../lib/format'
+import { ReportBar, ReportHeader, ReportLink, ReportLoading } from '../components/report/Report'
+import { behaviorColor, reportMoney, reportPercent } from '../components/report/reportFormat'
+import { ErrorBox, PageHeader } from '../components/ui'
+import { api, type Analytics as AnalyticsData } from '../lib/api'
+import { cohortHeat } from '../lib/chart'
+import { date, monthLabel, number } from '../lib/format'
+import '../overview.css'
 
-const pct = (v: number | null) => (v === null ? '—' : percent(v))
-const TICK = CHART.tick
-const TOOLTIP = CHART.tooltip
-
-/** Аналитика пациентов: где деньги, где теряем, с какой услуги приходят самые верные. */
 export default function Analytics() {
-  const { data, error } = useQuery({ queryKey: ['analytics'], queryFn: api.analytics })
-  const catalog = useQuery({ queryKey: ['segment-catalog'], queryFn: api.segmentCatalog })
-  const maxLinkRate = Math.max(0.0001, ...(catalog.data?.links ?? []).map((l) => l.rate ?? 0))
-  if (error) return <ErrorBox error={error} />
-  if (!data) return <Skeleton className="h-96" />
-  const k = data.kpi
+  const query = useQuery({ queryKey: ['analytics'], queryFn: api.analytics })
+  const data = query.data
+  const kpi = data?.kpi
 
   return (
-    <>
-      <PageHeader title="Аналитика пациентов"
-        subtitle={`По выгрузкам с ${date(data.first_date)} по ${date(data.as_of)} · ${number(k.patients)} ${plural(k.patients, 'пациент', 'пациента', 'пациентов')}`} />
+    <div className="clinic-report">
+      <PageHeader title="Аналитика пациентов" subtitle={data?.first_date
+        ? `Визиты из выгрузок · ${date(data.first_date)} — ${date(data.as_of)}`
+        : 'Повторные визиты и удержание'} />
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="Выручка от повторных визитов" value={pct(k.repeat_revenue_share)} icon={<TrendingUp className="size-4" />} hint="всё, кроме первого визита" />
-        <Stat label="Приходят повторно" value={pct(k.repeat_share)} icon={<Repeat className="size-4" />} hint={`пациентов с 2+ визитами; ${pct(k.one_visit_share)} пришли один раз`} />
-        <Stat label="Вернулись за 90 дней" value={pct(k.returned_90)} icon={<Undo2 className="size-4" />}
-          hint={`с оплатой — ${pct(k.returned_paid_90)}; из ${number(k.returned_90_judged)} новых пациентов`} />
-        <Stat label="Второй визит" value={k.median_days_to_second === null ? '—' : `${number(k.median_days_to_second)} дн.`}
-          icon={<CalendarClock className="size-4" />} hint="медиана после первого, у новых пациентов" />
-      </div>
+      {query.error ? <ErrorBox error={query.error} retry={() => void query.refetch()} />
+        : !data || !kpi ? <ReportLoading label="Загрузка аналитики пациентов" />
+          : kpi.patients === 0 ? (
+            <section className="report-panel" aria-labelledby="analytics-empty-title">
+              <ReportHeader id="analytics-empty-title" title="Пока нет визитов">Показатели удержания появятся после загрузки истории визитов.</ReportHeader>
+            </section>
+          ) : (
+            <>
+              <dl className="report-metrics analytics-metrics" aria-label="Основные показатели удержания">
+                <div>
+                  <dt>Пациенты с повторным визитом</dt>
+                  <dd>{reportPercent(kpi.repeat_share)}</dd>
+                  <dd className="report-metric-note">С одним визитом — {reportPercent(kpi.one_visit_share)} · всего {number(kpi.patients)} пациентов</dd>
+                </div>
+                <div>
+                  <dt>Вернулись за 90 дней</dt>
+                  <dd>{reportPercent(kpi.returned_90)}</dd>
+                  <dd className="report-metric-note">{kpi.returned_90_judged > 0
+                    ? `С оплатой — ${reportPercent(kpi.returned_paid_90)} · оценено ${number(kpi.returned_90_judged)}`
+                    : 'Окно наблюдения ещё не закрылось ни для одного нового пациента'}</dd>
+                </div>
+                <div>
+                  <dt>Медиана до второго визита</dt>
+                  <dd>{kpi.median_days_to_second === null ? '—' : `${number(kpi.median_days_to_second)} дн.`}</dd>
+                  <dd className="report-metric-note">{kpi.median_days_to_second === null
+                    ? 'Среди новых пациентов ещё не было повторных визитов'
+                    : 'Среди новых пациентов с повторным визитом'}</dd>
+                </div>
+                <div>
+                  <dt>Доля выручки повторных визитов</dt>
+                  <dd>{reportPercent(kpi.repeat_revenue_share)}</dd>
+                  <dd className="report-metric-note">{kpi.repeat_revenue_share === null ? 'Выручка за период равна нулю' : 'От всей выручки периода'}</dd>
+                </div>
+              </dl>
 
-      <Card className="mt-4 overflow-x-auto">
-        <CardHeader title="Удержание по месяцу первого визита"
-          hint={`Доля пациентов когорты, пришедших снова через 1–6 месяцев; считаются только закончившиеся месяцы.${data.start_month ? ` Когорта «${monthLabel(data.start_month)}» — начало выгрузок: в ней и давние пациенты, поэтому она выше.` : ''}`} />
-        <Cohorts data={data} />
-      </Card>
+              <section className="report-panel analytics-cohorts" aria-labelledby="cohort-title">
+                <ReportHeader id="cohort-title" title="Удержание по месяцу первого визита">
+                  Доля пациентов из каждой группы, которые пришли снова через 1–6 месяцев
+                </ReportHeader>
+                <Cohorts data={data} />
+                <div className="analytics-cohort-notes">
+                  <div className="analytics-legend" aria-label="Шкала долей и обозначение неполных месяцев">
+                    <span><i className="analytics-heat-zero" />0%</span>
+                    <span><i className="analytics-heat-low" />25%</span>
+                    <span><i className="analytics-heat-mid" />50%</span>
+                    <span><i className="analytics-heat-high" />100%</span>
+                    <span><i className="analytics-cohort-pending" />— Месяц ещё не закрыт</span>
+                  </div>
+                  {data.start_month && (
+                    <p className="report-note">В группу «{monthLabel(data.start_month)}» могут входить пациенты, которые посещали клинику до начала выгрузок.</p>
+                  )}
+                </div>
+              </section>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <Card className="overflow-x-auto xl:col-span-3">
-          <CardHeader title="RFM-сегменты" hint="Давность последнего визита × частота визитов: кто приносит деньги и что с ним делать" />
-          <Rfm data={data} />
-        </Card>
-        <Card className="xl:col-span-2">
-          <CardHeader title="С какой услуги приходят самые верные"
-            hint="Новые пациенты: направление первого визита → доля вернувшихся за 90 дней и средний LTV. «Другие услуги» — анестезия, седация и всё без отдельного направления" />
-          <Entry data={data} />
-        </Card>
-      </div>
+              <div className="analytics-comparisons">
+                <section className="report-panel" aria-labelledby="entry-title">
+                  <ReportHeader id="entry-title" title="Возврат по услуге первого визита">Новые пациенты, чей первый визит попал в выгрузки после первого месяца</ReportHeader>
+                  <Entry data={data} />
+                </section>
+                <section className="report-panel" aria-labelledby="weekday-title">
+                  <ReportHeader id="weekday-title" title="Визиты по дням недели">Количество и выручка за весь период</ReportHeader>
+                  <Weekdays data={data} />
+                </section>
+              </div>
 
-      {catalog.data && catalog.data.links.length > 0 && (
-        <Card className="mt-4 overflow-x-auto">
-          <CardHeader title="Что идёт следом за первым визитом"
-            hint="Связки услуг: пациент впервые пришёл на первую услугу, а следующий визит за 90 дней был на вторую. Тем, кто на вторую не пришёл, стоит напомнить" />
-          <table className="w-full min-w-[560px] text-sm">
-            <thead>
-              <tr className="border-y border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
-                <th className="px-5 py-2.5 font-medium">Первый визит → следующий</th>
-                <th className="px-3 py-2.5 text-right font-medium">База с первой услугой</th>
-                <th className="px-3 py-2.5 text-right font-medium">Пришли на вторую</th>
-                <th className="px-3 py-2.5 font-medium">% от базы</th>
-                <th className="px-5 py-2.5 text-right font-medium">Напомнить</th>
-              </tr>
-            </thead>
-            <tbody>
-              {catalog.data.links.map((l) => (
-                <tr key={l.code} className="border-b border-stone-100 last:border-0">
-                  <td className="px-5 py-2.5">
-                    <Link to={`/segments?kind=link&code=${l.code}`} className="font-medium text-stone-900 hover:text-brand-700 focus-visible:underline">{l.title}</Link>
-                  </td>
-                  <td className="tabular px-3 py-2.5 text-right text-stone-700">{number(l.base ?? 0)}</td>
-                  <td className="tabular px-3 py-2.5 text-right text-stone-700">{number(l.happened ?? 0)}</td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="h-2 w-24 shrink-0 overflow-hidden bg-stone-100">
-                        <div className="h-full bg-brand-500" style={{ width: `${Math.round(((l.rate ?? 0) / maxLinkRate) * 100)}%` }} />
-                      </div>
-                      <span className="tabular text-stone-900">{l.rate == null ? '—' : percent(l.rate, 1)}</span>
-                    </div>
-                  </td>
-                  <td className="tabular px-5 py-2.5 text-right text-stone-700">{number(l.patients)}</td>
-                </tr>
+              <ServiceLinks />
+
+              <section className="report-panel" aria-labelledby="rfm-title">
+                <ReportHeader id="rfm-title" title="Пациенты по давности и частоте визитов">
+                  Число пациентов, доля выручки и средняя выручка на пациента в сегменте
+                </ReportHeader>
+                <Rfm data={data} />
+                <div className="report-panel-footer"><ReportLink to="/segments">Открыть сегменты пациентов</ReportLink></div>
+              </section>
+            </>
+          )}
+    </div>
+  )
+}
+
+function Cohorts({ data }: { data: AnalyticsData }) {
+  return (
+    <div className="report-table-scroll" role="region" aria-label="Удержание по месяцам" tabIndex={0}>
+      <table className="report-table analytics-cohort-table">
+        <thead>
+          <tr>
+            <th scope="col">Первый визит</th>
+            <th scope="col" className="report-numeric">Пациенты</th>
+            {[1, 2, 3, 4, 5, 6].map((month) => <th scope="col" key={month}>+{month} мес.</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {data.cohorts.map((cohort) => (
+            <tr key={cohort.month}>
+              <th scope="row">{monthLabel(cohort.month)}</th>
+              <td className="report-numeric">{number(cohort.patients)}</td>
+              {cohort.retention.map((value, i) => (
+                <td key={i}>
+                  {value === null ? <span className="analytics-cohort-cell analytics-cohort-pending" aria-label="Месяц ещё не закрыт">—</span>
+                    : <span className="analytics-cohort-cell" style={{ background: cohortHeat(value) }}>{reportPercent(value)}</span>}
+                </td>
               ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
-
-      <Card className="mt-4">
-        <CardHeader title="Визиты по дням недели" hint="Когда клиника загружена — и когда удобнее звонить пациентам" />
-        <div className="h-64 px-3 pb-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data.weekdays} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke={CHART.grid} vertical={false} />
-              <XAxis dataKey="weekday" tickLine={false} axisLine={false} tick={TICK} />
-              <YAxis tickLine={false} axisLine={false} tick={TICK} width={48} />
-              <Tooltip contentStyle={TOOLTIP} cursor={{ fill: '#f6f5f9' }}
-                formatter={(v, _name, item) => [`${number(Number(v))} · ${moneyCompact(Number(item.payload.revenue))}`, 'Визитов · выручка']} />
-              <Bar dataKey="visits" fill={CHART.series} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
-    </>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
-function Cohorts({ data }: { data: Data }) {
-  const max = Math.max(0, ...data.cohorts.flatMap((c) => c.retention.filter((v): v is number => v !== null)))
-  return (
-    <table className="w-full min-w-[560px] text-sm">
-      <thead>
-        <tr className="border-y border-stone-100 bg-stone-50/60 text-xs text-stone-500">
-          <th className="px-5 py-2.5 text-left font-medium">Первый визит</th>
-          <th className="px-3 py-2.5 text-right font-medium">Пациентов</th>
-          {[1, 2, 3, 4, 5, 6].map((m) => <th key={m} className="px-1 py-2.5 text-center font-medium">+{m} мес.</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {data.cohorts.map((c) => (
-          <tr key={c.month} className="border-b border-stone-100 last:border-0">
-            <td className="px-5 py-1.5 text-stone-700">{monthLabel(c.month)}</td>
-            <td className="tabular px-3 py-1.5 text-right text-stone-500">{number(c.patients)}</td>
-            {c.retention.map((v, i) => (
-              <td key={i} className="px-1 py-1">
-                <div className="tabular py-1.5 text-center text-xs font-medium" style={heat(v, max)}
-                  title={v === null ? 'Месяц ещё не наступил в выгрузках' : `${percent(v)} из ${number(c.patients)}`}>
-                  {v === null ? '·' : percent(v)}
-                </div>
+function Entry({ data }: { data: AnalyticsData }) {
+  const rows = data.entry.filter((group) => group.judged >= 10)
+  return rows.length ? (
+    <>
+      <div className="report-table-scroll" role="region" aria-label="Возврат по направлению первого визита" tabIndex={0}>
+        <table className="report-table analytics-entry-table">
+          <thead>
+            <tr>
+              <th scope="col">Направление</th><th scope="col" className="report-numeric">Оценено</th>
+              <th scope="col" className="report-numeric">Возврат за 90 дн.</th><th scope="col" className="report-numeric">Средний LTV</th>
+            </tr>
+          </thead>
+          <tbody>{rows.map(({ category, title, patients, returned, judged, avg_ltv }) => (
+            <tr key={category}>
+              <th scope="row">{title}</th>
+              <td className="report-numeric">{number(judged)}<span className="report-table-note">из {number(patients)}</span></td>
+              <td className="report-numeric">
+                <span className="analytics-bar-value">{reportPercent(returned)}</span>
+                {returned !== null && <ReportBar value={returned} color="var(--series-positive)" />}
               </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-function Rfm({ data }: { data: Data }) {
-  return (
-    <table className="w-full min-w-[560px] text-sm">
-      <thead>
-        <tr className="border-y border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
-          <th className="px-5 py-2.5 font-medium">Сегмент</th>
-          <th className="px-3 py-2.5 text-right font-medium">Пациентов</th>
-          <th className="px-3 py-2.5 font-medium">Доля выручки</th>
-          <th className="px-5 py-2.5 text-right font-medium">Средний LTV</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.rfm.map((s) => (
-          <tr key={s.code} className="border-b border-stone-100 align-top last:border-0">
-            <td className="px-5 py-3">
-              <Link to={`/segments?code=${s.code}`} className="font-semibold text-stone-900 hover:text-brand-700 focus-visible:underline"
-                title="Пациенты сегмента">{s.title}</Link>
-              <div className="mt-0.5 text-xs text-stone-500">{s.description}</div>
-              {/* действие — плашкой: его не спутать с описанием сегмента */}
-              <div className="mt-1.5 inline-flex items-baseline gap-1.5 bg-brand-50 px-2 py-1 text-xs font-medium text-brand-800">
-                <span aria-hidden="true">→</span>{s.action}
-              </div>
-            </td>
-            <td className="tabular px-3 py-3 text-right whitespace-nowrap text-stone-700">
-              {number(s.patients)} <span className="text-xs text-stone-500">· {pct(s.share)}</span>
-            </td>
-            <td className="px-3 py-3">
-              <div className="flex items-center gap-2">
-                <div className="h-2 w-24 shrink-0 overflow-hidden bg-stone-100">
-                  <div className="h-full bg-brand-500" style={{ width: `${Math.round((s.revenue_share ?? 0) * 100)}%` }} />
-                </div>
-                <span className="tabular text-stone-700">{pct(s.revenue_share)}</span>
-              </div>
-            </td>
-            <td className="tabular px-5 py-3 text-right whitespace-nowrap text-stone-900">{s.patients ? moneyCompact(s.avg_ltv) : '—'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-function Entry({ data }: { data: Data }) {
-  const rows = data.entry.filter((e) => e.judged >= 10)  // по паре пациентов процент ничего не значит
-  return (
-    <ul className="space-y-3 px-6 pb-5">
-      {rows.map((e) => (
-        <li key={e.category}>
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-stone-800">{e.title} <span className="text-xs text-stone-500">· {number(e.patients)}</span></span>
-            <span className="tabular shrink-0 text-xs text-stone-500">LTV {moneyCompact(e.avg_ltv)}</span>
-          </div>
-          <div className="mt-1 flex items-center gap-2">
-            <div className="h-2 flex-1 overflow-hidden bg-stone-100">
-              <div className="h-full bg-brand-500" style={{ width: `${Math.round((e.returned ?? 0) * 100)}%` }} />
-            </div>
-            <span className="tabular w-10 text-right text-sm font-medium text-stone-900">{pct(e.returned)}</span>
-          </div>
-        </li>
-      ))}
+              <td className="report-numeric">{reportMoney(avg_ltv)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
       {data.entry.length > rows.length && (
-        <li className="text-xs text-stone-500">Направления, где судить можно меньше чем по 10 пациентам, скрыты.</li>
+        <p className="report-panel-footer report-note">Показаны направления с 10 и более пациентами, для которых прошло 90 дней.</p>
       )}
-    </ul>
+    </>
+  ) : (
+    <p className="report-empty">Пока нет направлений с 10 пациентами, для которых прошло 90 дней после первого визита.</p>
+  )
+}
+
+function Weekdays({ data }: { data: AnalyticsData }) {
+  const max = Math.max(0, ...data.weekdays.map((day) => day.visits))
+  return (
+    <table className="report-table analytics-weekdays">
+      <thead><tr><th scope="col">День</th><th scope="col" className="report-numeric">Визиты</th><th scope="col" className="report-numeric">Выручка</th></tr></thead>
+      <tbody>{data.weekdays.map(({ weekday, visits, revenue }) => (
+        <tr key={weekday}>
+          <th scope="row">{weekday}</th>
+          <td className="report-numeric">
+            <div className="analytics-weekday-bar"><ReportBar value={visits} max={max} color="var(--series-blue)" />{number(visits)}</div>
+          </td>
+          <td className="report-numeric">{reportMoney(revenue)}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  )
+}
+
+function ServiceLinks() {
+  const catalog = useQuery({ queryKey: ['segment-catalog'], queryFn: api.segmentCatalog })
+  const links = catalog.data?.links
+  if (links?.length === 0) return null
+  const maxRate = Math.max(0, ...(links ?? []).map(({ rate }) => rate ?? 0))
+
+  return (
+    <section className="report-panel" aria-labelledby="service-links-title">
+      <ReportHeader id="service-links-title" title="Что идёт следом за первым визитом">
+        Какие услуги пациенты получили на следующем визите в течение 90 дней. По ссылке можно открыть список пациентов для напоминания.
+      </ReportHeader>
+      {catalog.error ? <div className="report-panel-footer"><ErrorBox error={catalog.error} retry={() => void catalog.refetch()} /></div>
+        : !links ? <p className="report-empty" role="status">Загружаем связки услуг…</p> : (
+          <div className="report-table-scroll" role="region" aria-label="Связки услуг" tabIndex={0}>
+            <table className="report-table analytics-links-table">
+              <thead>
+                <tr>
+                  <th scope="col">Первый визит → следующий</th>
+                  <th scope="col" className="report-numeric">База с первой услугой</th>
+                  <th scope="col" className="report-numeric">Пришли на вторую</th>
+                  <th scope="col" className="report-numeric">Доля базы</th>
+                  <th scope="col" className="report-numeric">Напомнить</th>
+                </tr>
+              </thead>
+              <tbody>{links.map(({ code, title, base, happened, rate, patients }) => (
+                <tr key={code}>
+                  <th scope="row"><Link to={`/segments?kind=link&code=${code}`} className="report-text-link">{title}</Link></th>
+                  <td className="report-numeric">{number(base ?? 0)}</td>
+                  <td className="report-numeric">{number(happened ?? 0)}</td>
+                  <td className="report-numeric">
+                    <span className="analytics-bar-value">{reportPercent(rate ?? null)}</span>
+                    {rate != null && <ReportBar value={rate} max={maxRate} color="var(--series-blue)" />}
+                  </td>
+                  <td className="report-numeric">{number(patients)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+    </section>
+  )
+}
+
+function Rfm({ data }: { data: AnalyticsData }) {
+  const signed = data.rfm.some((segment) => (segment.revenue_share ?? 0) < 0)
+  const max = Math.max(1, ...data.rfm.map((segment) => Math.abs(segment.revenue_share ?? 0)))
+  return (
+    <div className="report-table-scroll" role="region" aria-label="Распределение пациентов по сегментам" tabIndex={0}>
+      <table className="report-table analytics-rfm-table">
+        <thead>
+          <tr>
+            <th scope="col">Сегмент</th><th scope="col" className="report-numeric">Пациенты</th><th scope="col" className="report-numeric">Доля выручки</th>
+            <th scope="col" className="report-numeric">Средний LTV</th>
+          </tr>
+        </thead>
+        <tbody>{data.rfm.map((segment) => (
+          <tr key={segment.code}>
+            <th scope="row">
+              <Link to={`/segments?code=${segment.code}`} className="report-text-link">{segment.title}</Link>
+              <span className="report-table-note">{segment.description}</span>
+              {segment.action && <span className="analytics-segment-action">{segment.action}</span>}
+            </th>
+            <td className="report-numeric">{number(segment.patients)}<span className="report-table-note">{reportPercent(segment.share)} базы</span></td>
+            <td className="report-numeric">
+              <span className="analytics-bar-value">{reportPercent(segment.revenue_share)}</span>
+              {segment.revenue_share !== null && <ReportBar value={segment.revenue_share} max={max} signed={signed} color={behaviorColor(segment.code)} />}
+            </td>
+            <td className="report-numeric">{segment.patients ? reportMoney(segment.avg_ltv) : '—'}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
   )
 }

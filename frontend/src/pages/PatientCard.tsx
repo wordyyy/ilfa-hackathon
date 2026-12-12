@@ -1,154 +1,163 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
-import { ArrowLeft, Stethoscope } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ChevronDown, Stethoscope } from 'lucide-react'
+import { useLayoutEffect, useRef } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { CommunicationHistory } from '../components/patient/CommunicationHistory'
-import { ContactCard } from '../components/patient/ContactCard'
-import { ContactSummary } from '../components/patient/ContactSummary'
 import { NextPatient } from '../components/patient/NextPatient'
 import { OutreachPanel } from '../components/patient/OutreachPanel'
 import { TaskCard } from '../components/patient/TaskCard'
-import { Badge, Card, CardHeader, ContactBadge, ErrorBox, ReasonSquare, RecencyBadge, Skeleton } from '../components/ui'
-import { api, type Visit } from '../lib/api'
-import { ago, date, fullName, money, number, plural } from '../lib/format'
+import { Badge, ErrorBox, ReasonSquare, RecencyBadge, Skeleton } from '../components/ui'
+import { api, type PatientCard as PatientData, type Visit } from '../lib/api'
+import { ago, date, fullName, money, number } from '../lib/format'
 import { REASON_TYPES, reasonType } from '../lib/reasons'
 import { backLink } from '../lib/rowLink'
+import '../workflows.css'
 
 export default function PatientCard() {
   const { id = '' } = useParams()
   const [search] = useSearchParams()
+  const { hash } = useLocation()
   const back = backLink(search.get('from'))
-  const { data: p, error, isLoading, refetch } = useQuery({ queryKey: ['patient', id], queryFn: () => api.patient(id) })
-  // тот же запрос, что у панели «Повод и сообщение» (общий кэш): какие визиты стали основанием повода
-  const recs = useQuery({ queryKey: ['recommendations', Number(id)], queryFn: () => api.recommendations(Number(id)), enabled: /^\d+$/.test(id) })
-  const basis = new Map<string, { code: string; title: string }[]>()
-  for (const s of recs.data?.segments ?? []) {
-    for (const e of s.evidence ?? []) {
-      if (!e.visit_number) continue
-      const list = basis.get(e.visit_number) ?? []
-      if (!list.some((x) => x.code === s.code)) list.push({ code: s.code, title: s.title })
-      basis.set(e.visit_number, list)
+  const patient = useQuery({ queryKey: ['patient', id], queryFn: () => api.patient(id) })
+  const data = patient.data
+  const patientId = data?.id
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  useLayoutEffect(() => {
+    if (patientId === undefined) return
+    const target = hash ? document.getElementById(hash.slice(1)) : null
+    if (target) {
+      if (target instanceof HTMLDetailsElement) target.open = true
+      const section = target.closest('details')
+      if (section) section.open = true
+      target.scrollIntoView({ block: 'start' })
+      if (target.hasAttribute('tabindex')) target.focus({ preventScroll: true })
+    } else if (!hash) {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      heading.current?.focus({ preventScroll: true })
     }
-  }
-  useEffect(() => {  // очередь подсветит эту строку, когда менеджер вернётся к списку
-    try { sessionStorage.setItem('last-patient', id) } catch { /* приватный режим — без подсветки */ }
-  }, [id])
+  }, [patientId, hash])
 
-  if (error) return <ErrorBox error={error} onRetry={() => refetch()} />
-  if (isLoading || !p) return <Skeleton className="h-96" />
+  if (patient.error && !data) return <ErrorBox error={patient.error} retry={() => void patient.refetch()} />
+  if (!data) return <Skeleton className="h-96" />
 
   return (
-    <>
-      <div className="mb-4 flex min-h-9 flex-wrap items-center justify-between gap-3">
-        <Link to={back.to} className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-stone-600 hover:text-stone-900">
-          <ArrowLeft className="size-4" /> {back.label}
+    <div className="recall-page recall-patient" key={data.id}>
+      <nav className="recall-navigation" aria-label="Навигация по пациентам">
+        <Link to={back.to} className="recall-nav-link">
+          <ArrowLeft size={17} aria-hidden="true" /> {back.label}
         </Link>
-        <NextPatient patientId={p.id} />
-      </div>
+        <NextPatient patientId={data.id} />
+      </nav>
 
-      <Card>
-        <div className="px-5 pt-4 pb-4 sm:px-6">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.02em] text-stone-900 sm:text-2xl">{fullName(p)}</h1>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <ContactBadge p={p} />
-              {p.days_since_last !== null && <RecencyBadge days={p.days_since_last} />}
-              {p.sex && <Badge>{p.sex === 'F' ? 'жен.' : 'муж.'}</Badge>}
-            </div>
+      <header className="recall-patient-heading">
+        <div>
+          <div className="recall-patient-name">
+            <h1 className="ui-page-title" ref={heading} tabIndex={-1}>{fullName(data)}</h1>
+            {data.days_since_last !== null && <RecencyBadge days={data.days_since_last} />}
+            {data.sex && <Badge>{data.sex === 'F' ? 'жен.' : 'муж.'}</Badge>}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-stone-600">
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <Stethoscope className="size-3.5 shrink-0 text-stone-500" aria-hidden="true" /> {p.doctors.join(', ') || 'нет данных о врачах'}
-            </span>
-          </div>
+          <p className="recall-patient-doctors">
+            <Stethoscope size={16} aria-hidden="true" /> {data.doctors.join(', ') || 'Нет данных о врачах'}
+          </p>
         </div>
-        <dl className="grid grid-cols-2 border-t border-stone-200 md:grid-cols-4">
-          <Metric label="Сумма визитов" value={money(p.ltv)} />
-          <Metric label="Визитов" value={number(p.visits_count)} />
-          <Metric label="Первый визит" value={date(p.first_visit)} />
-          <Metric label="Последний визит" value={date(p.last_visit)} hint={ago(p.days_since_last)} />
+        <dl className="recall-patient-facts">
+          <div>
+            <dt>Последний визит</dt>
+            <dd>{data.last_visit ? <time dateTime={data.last_visit}>{date(data.last_visit)}</time> : '—'}
+              {data.days_since_last !== null && <small className="recall-subtle"> · {ago(data.days_since_last)}</small>}
+            </dd>
+          </div>
+          <div>
+            <dt>Визитов</dt>
+            <dd>{number(data.visits_count)}</dd>
+          </div>
         </dl>
-      </Card>
+      </header>
 
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
-        <Card>
-          <CardHeader
-            title="История лечения"
-            hint={`${p.visits_count} ${plural(p.visits_count, 'визит', 'визита', 'визитов')}, новые сверху${basis.size ? ' · цветом отмечены визиты — основания повода' : ''}`}
-          />
-          <ol className="relative px-5 pb-5 sm:px-6">
-            {p.visits.map((v) => <VisitEntry key={v.id} v={v} basis={basis.get(String(v.number))} />)}
-          </ol>
-        </Card>
+      <OutreachPanel key={data.id} patient={data} />
 
-        {/* контекстная панель: связь, повод, действие и задачи рядом; на большом экране остаётся на виду,
-            пока менеджер листает историю. На телефоне — сразу под шапкой, история лечения ниже */}
-        <aside data-context aria-label="Работа с пациентом"
-          className="order-first border border-context-line bg-context lg:sticky lg:top-4 lg:order-none lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
-          <ContactSummary key={`summary-${p.id}`} patient={p} />
-          <OutreachPanel key={`outreach-${p.id}`} patient={p} />
-          <TaskCard patientId={p.id} />
-          <ContactCard key={`${p.id}-${p.phone}-${p.marketing_consent}`} patient={p} />
-          <CommunicationHistory patientId={p.id} />
-        </aside>
+      <div className="recall-patient-records">
+        <VisitHistory patient={data} />
+        <CommunicationHistory patientId={data.id} />
+        <TaskCard patientId={data.id} />
       </div>
-    </>
-  )
-}
-
-function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="border-stone-200 px-5 py-2.5 not-first:border-l max-md:nth-3:border-l-0 max-md:nth-[n+3]:border-t sm:px-6 sm:py-3">
-      <dt className="text-[12px] font-medium tracking-[0.01em] text-stone-500">{label}</dt>
-      <dd className="tabular mt-0.5 text-[15px] font-semibold text-stone-900">
-        {value}{hint && <span className="block text-[12px] font-normal text-stone-500 sm:ml-1.5 sm:inline">{hint}</span>}
-      </dd>
     </div>
   )
 }
 
-function VisitEntry({ v, basis }: { v: Visit; basis?: { code: string; title: string }[] }) {
-  const main = basis?.[0]
+function VisitHistory({ patient }: { patient: PatientData }) {
+  const { data: recommendations } = useQuery({
+    queryKey: ['recommendations', patient.id], queryFn: () => api.recommendations(patient.id),
+  })
+  const basis = new Map<string, { code: string; title: string }[]>()
+  for (const reason of recommendations?.segments ?? []) {
+    for (const entry of reason.evidence ?? []) {
+      if (!entry.visit_number) continue
+      const current = basis.get(entry.visit_number) ?? []
+      if (!current.some(({ code }) => code === reason.code)) current.push({ code: reason.code, title: reason.title })
+      basis.set(entry.visit_number, current)
+    }
+  }
   return (
-    <li id={`visit-${v.id}`} tabIndex={-1} className="relative scroll-mt-20 border-l border-stone-200 pb-5 pl-5 last:pb-0 focus-visible:outline-2 focus-visible:outline-brand-500">
-      <span aria-hidden="true" className={`absolute top-1.5 -left-[4px] size-[7px] ring-4 ring-white ${main ? REASON_TYPES[reasonType(main.code)].bg : v.items.length ? 'bg-stone-700' : 'bg-stone-300'}`} />
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="text-sm font-medium text-stone-900">
-          <span className="tabular">{date(v.date)}</span> <span className="font-normal text-stone-500">· визит № {v.number}</span>
+    <section className="recall-record" aria-labelledby="recall-visits-heading">
+      <details className="recall-record-disclosure" id="patient-visits">
+        <summary>
+          <h2 id="recall-visits-heading">История лечения</h2>
+          <span className="recall-record-count tabular">{number(patient.visits_count)}</span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        <dl className="recall-record-facts">
+          <div><dt>Первый визит</dt><dd>{date(patient.first_visit)}</dd></div>
+          <div><dt>Сумма визитов</dt><dd>{money(patient.ltv)}</dd></div>
+        </dl>
+        {patient.visits.length > 0 ? (
+          <ol className="recall-visit-list">
+            {patient.visits.map((visit) => <VisitEntry key={visit.id} visit={visit} basis={basis.get(String(visit.number))} />)}
+          </ol>
+        ) : <p className="recall-subtle recall-record-message">Визитов в карточке пока нет.</p>}
+      </details>
+    </section>
+  )
+}
+
+function VisitEntry({ visit, basis }: { visit: Visit; basis?: { code: string; title: string }[] }) {
+  return (
+    <li id={`visit-${visit.id}`} tabIndex={-1} className="recall-visit">
+      <div className="recall-visit-title">
+        <div>
+          <time dateTime={visit.date}>{date(visit.date)}</time>{' '}
+          <span className="recall-subtle">· визит № {visit.number}</span>
         </div>
-        {v.total > 0 && <div className="tabular text-sm font-semibold text-stone-900">{money(v.total)}</div>}
+        {visit.total > 0 && <strong>{money(visit.total)}</strong>}
       </div>
       {basis && (
-        <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-          {basis.map((b) => (
-            <li key={b.code} className={`inline-flex items-center gap-1.5 text-[12px] font-semibold ${REASON_TYPES[reasonType(b.code)].text}`}>
-              <ReasonSquare segment={b.code} /> основание повода «{b.title}»
+        <ul className="recall-visit-basis">
+          {basis.map(({ code, title }) => (
+            <li key={code} className={REASON_TYPES[reasonType(code)].text}>
+              <ReasonSquare segment={code} /> основание повода «{title}»
             </li>
           ))}
         </ul>
       )}
-      {v.comment && (
-        <p className="mt-1.5 bg-[#f6f4ea] px-3 py-2 text-[13px] whitespace-pre-line text-stone-900 ring-1 ring-[#e3dfc9] ring-inset"><span className="sr-only">Комментарий врача: </span>{v.comment}</p>
-      )}
-      {v.items.length > 0 ? (
-        <ul className="mt-2 space-y-1">
-          {v.items.map((i, k) => (
-            <li key={k} className="flex justify-between gap-4 text-[13px]">
-              <span className="text-stone-700">
-                {i.service}
-                {i.qty > 1 && <span className="text-stone-500"> × {i.qty}</span>}
-                {i.doctor && <span className="block text-[12px] text-stone-500">{i.doctor}</span>}
-              </span>
-              <span className="tabular shrink-0 text-stone-500">
-                {i.amount < i.price * i.qty && <s className="mr-1.5 text-stone-500">{money(i.price * i.qty)}</s>}
-                {money(i.amount)}
-              </span>
+      {visit.comment && <p className="recall-visit-comment"><span className="sr-only">Комментарий врача: </span>{visit.comment}</p>}
+      {visit.items.length > 0 ? (
+        <ul className="recall-visit-items">
+          {visit.items.map((item, index) => (
+            <li key={index}>
+              <div>
+                {item.service}
+                {item.qty > 1 && <span className="recall-subtle"> × {item.qty}</span>}
+                {item.doctor && <small>{item.doctor}</small>}
+              </div>
+              <div className="tabular">
+                {item.amount < item.price * item.qty && <s>{money(item.price * item.qty)}</s>}
+                {money(item.amount)}
+              </div>
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="mt-1 text-[13px] text-stone-500">Без оплачиваемых услуг</p>
-      )}
+      ) : <p className="recall-subtle">Без оплачиваемых услуг</p>}
     </li>
   )
 }

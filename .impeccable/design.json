@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T13:19:58Z",
+  "title": "Дизайн-система Ильфа CRM",
+  "extensions": {
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.2, .75, .3, 1)",
+        "purpose": "Нажатие и смена состояния контроля."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sidebar",
+        "value": "1024px"
+      },
+      {
+        "name": "shift-split",
+        "value": "790px"
+      }
+    ],
+    "shadows": [
+      {
+        "name": "toast",
+        "value": "0 8px 24px #1927372d",
+        "purpose": "Читаемость уведомления поверх регистра."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Основная кнопка",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Главное действие на светлой поверхности.",
+      "html": "<button class=\"ui-button ui-button--primary\">Сохранить</button>",
+      "css": ".ui-button--primary { min-height:44px; padding:8px 15px; border-radius:0; background:#284e74; color:#fcfaf6; } .ui-button--primary:focus-visible { outline:2px solid #285b8f; outline-offset:3px; }"
+    },
+    {
+      "name": "Поле поиска",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Ввод данных и поиск.",
+      "html": "<label>Пациент<input class=\"ui-input\" placeholder=\"Имя или телефон\"></label>",
+      "css": ".ui-input { min-height:44px; width:100%; border:1px solid #687e91; border-radius:0; padding:8px 11px; background:#fcfaf6; color:#182533; }"
+    },
+    {
+      "name": "Навигация",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Янтарный текст и фон показывают активный раздел.",
+      "html": "<nav class=\"crm-sidebar\"><a class=\"crm-nav-link\" aria-current=\"page\" href=\"#today\">Сегодня</a></nav>",
+      "css": ".crm-sidebar { background:#192737; border-radius:0; } .crm-nav-link { display:block; padding:7px 10px; } .crm-nav-link[aria-current=page] { background:#293b4e; color:#e9c797; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Чернильный регистр",
+    "overview": "Приоритет, причина возврата и условия контакта читаются вместе.",
+    "keyCharacteristics": [
+      "Серо-голубой фон",
+      "Янтарный текст выбранного раздела",
+      "Точные значения по периодам"
+    ],
+    "rules": [
+      {
+        "name": "Геометрия",
+        "body": "Радиус слоёв интерфейса равен 0 px.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Показывать основание для следующего действия."
+    ]
+  }
+}

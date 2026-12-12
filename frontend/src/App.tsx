@@ -68,9 +68,9 @@ function NotFound() {
 
 function AuthGate() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
-  if (me.isPending) return <div className="grid min-h-screen place-items-center text-sm text-stone-500">Загрузка…</div>
+  if (me.isPending) return <main className="grid min-h-dvh place-items-center text-sm text-stone-600"><p role="status">Загрузка…</p></main>
   if (me.error instanceof AuthError) return <Login />
-  if (me.error || !me.data) return <div className="p-10"><ErrorBox error={me.error} /></div>
+  if (me.error || !me.data) return <main className="mx-auto max-w-lg p-5"><ErrorBox error={me.error} retry={() => void me.refetch()} /></main>
   return (
     <UserContext.Provider value={me.data}>
       <BrowserRouter>

@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Badge, Button, Card, CardHeader, ErrorBox, Field, inputClass, PageHeader, Skeleton } from '../components/ui'
+import { KeyRound, UserPlus } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Badge, Button, Card, ErrorBox, Field, inputClass, PageHeader, Skeleton } from '../components/ui'
 import { api, type StaffPatch, type StaffUser } from '../lib/api'
 import { useUser } from '../lib/auth'
+import { number } from '../lib/format'
 import { useToast } from '../lib/toast'
+import './secondary.css'
 
-const EMPTY = { login: '', name: '', role: 'manager' as 'admin' | 'manager', password: '' }
+const EMPTY = { login: '', name: '', role: 'manager' as StaffUser['role'], password: '' }
 
-/** Сотрудники: добавить, сменить пароль, отключить — без терминала. */
 export default function Staff() {
   const qc = useQueryClient()
   const toast = useToast()
@@ -16,98 +18,133 @@ export default function Staff() {
   const [form, setForm] = useState(EMPTY)
   const create = useMutation({
     mutationFn: () => api.createUser(form),
-    onSuccess: (u) => { setForm(EMPTY); qc.invalidateQueries({ queryKey: ['users'] }); toast(`Сотрудник «${u.name}» добавлен, логин для входа — ${u.login}`) },
+    onSuccess: async (u) => {
+      setForm(EMPTY)
+      await qc.invalidateQueries({ queryKey: ['users'] })
+      toast(`Сотрудник «${u.name}» добавлен, логин для входа — ${u.login}`)
+    },
   })
 
   return (
-    <>
-      <PageHeader title="Сотрудники" subtitle="Кто может входить в CRM. Пароль сотрудник получает от вас лично." />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="overflow-x-auto xl:col-span-2">
-          {users.error ? <div className="p-5"><ErrorBox error={users.error} /></div> : !users.data ? <Skeleton className="m-5 h-40" /> : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-stone-100 bg-stone-50/60 text-left text-xs text-stone-500">
-                  {['Сотрудник', 'Роль', 'Статус', ''].map((h) => <th key={h} className="px-5 py-3 font-medium">{h}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {users.data.map((u) => <StaffRow key={u.id} u={u} self={u.id === me.id} />)}
-              </tbody>
-            </table>
+    <div className="secondary-page">
+      <PageHeader title="Сотрудники" subtitle="Учётные записи и доступ к CRM." />
+      <div className="staff-workspace">
+        <section aria-labelledby="staff-access">
+          <div className="secondary-section-header">
+            <h2 id="staff-access">Доступ к CRM</h2>
+            {users.data && <p role="status">{number(users.data.filter((u) => u.active).length)} из {number(users.data.length)} с доступом</p>}
+          </div>
+          {users.error ? <ErrorBox error={users.error} retry={() => users.refetch()} /> : !users.data ? (
+            <div role="status"><span className="sr-only">Загружаем сотрудников</span><Skeleton className="h-40" /></div>
+          ) : (
+            <Card className="secondary-ledger">
+              {users.data.length
+                ? <ul aria-label="Сотрудники">{users.data.map((u) => <StaffRow key={u.id} u={u} self={u.id === me.id} />)}</ul>
+                : <div className="secondary-empty"><p>Список сотрудников пуст</p></div>}
+            </Card>
           )}
-        </Card>
-        <Card>
-          <CardHeader title="Добавить сотрудника" />
-          <form className="space-y-3 px-6 pb-5" onSubmit={(e) => { e.preventDefault(); create.mutate() }}>
-            <Field label="Имя"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} placeholder="Анна Петрова" /></Field>
-            <Field label="Логин"><input value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} className={inputClass} placeholder="anna" autoCapitalize="none" autoComplete="off" /></Field>
-            <Field label="Роль">
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'admin' | 'manager' })} className={inputClass}>
-                <option value="manager">Менеджер — очередь, карточки, задачи</option>
-                <option value="admin">Администратор — ещё шаблоны, загрузка данных, сотрудники</option>
-              </select>
-            </Field>
-            <Field label="Пароль (не короче 8 символов)">
-              <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputClass} autoComplete="new-password" />
-            </Field>
-            {create.error && <p className="text-xs text-rose-600">{create.error.message}</p>}
-            <Button type="submit" className="w-full" disabled={!form.name.trim() || !form.login.trim() || form.password.length < 8 || create.isPending}>
-              Добавить
-            </Button>
-          </form>
-        </Card>
+        </section>
+
+        <section className="staff-create" aria-labelledby="staff-create">
+          <div className="secondary-section-header"><h2 id="staff-create">Добавить сотрудника</h2></div>
+          <Card className="staff-create-card">
+            <form onSubmit={(e) => {
+              e.preventDefault()
+              if (form.name.trim() && form.login.trim().length >= 2 && form.password.length >= 8 && !create.isPending) create.mutate()
+            }}>
+              <fieldset disabled={create.isPending} className="staff-form">
+                <Field label="Имя"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} placeholder="Анна Петрова" maxLength={200} required /></Field>
+                <Field label="Логин"><input value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} className={inputClass} placeholder="anna" autoCapitalize="none" autoComplete="off" minLength={2} maxLength={64} required /></Field>
+                <Field label="Роль" htmlFor="staff-role">
+                  <select id="staff-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as StaffUser['role'] })} className={inputClass} aria-describedby="staff-role-details">
+                    <option value="manager">Менеджер</option>
+                    <option value="admin">Администратор</option>
+                  </select>
+                </Field>
+                <p id="staff-role-details" className="secondary-detail">
+                  {form.role === 'manager' ? 'Работает с пациентами, очередью и задачами.' : 'Управляет шаблонами, загрузкой данных и доступом сотрудников.'}
+                </p>
+                <Field label="Пароль">
+                  <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputClass}
+                    autoComplete="new-password" minLength={8} maxLength={200} required aria-describedby="staff-password-details" />
+                </Field>
+                <p id="staff-password-details" className="secondary-detail">От 8 символов. Передайте пароль сотруднику лично.</p>
+              </fieldset>
+              {create.error && <p className="secondary-error-text" role="alert">{create.error.message}</p>}
+              <Button type="submit" className="staff-create-button" disabled={!form.name.trim() || form.login.trim().length < 2 || form.password.length < 8 || create.isPending}>
+                <UserPlus aria-hidden="true" size={17} /> {create.isPending ? 'Добавляем…' : 'Добавить сотрудника'}
+              </Button>
+            </form>
+          </Card>
+        </section>
       </div>
-    </>
+    </div>
   )
 }
 
 function StaffRow({ u, self }: { u: StaffUser; self: boolean }) {
   const qc = useQueryClient()
   const toast = useToast()
+  const passwordButton = useRef<HTMLButtonElement>(null)
   const [password, setPassword] = useState<string | null>(null)
+  const cancelPassword = () => {
+    setPassword(null)
+    requestAnimationFrame(() => passwordButton.current?.focus())
+  }
   const update = useMutation({
     mutationFn: (body: StaffPatch) => api.updateUser(u.id, body),
-    onSuccess: (_, body) => {
-      qc.invalidateQueries({ queryKey: ['users'] })
-      if (body.password) { setPassword(null); toast(`Пароль для «${u.name}» изменён, прежние входы завершены`) }
-      else if (body.active === false) toast(`Доступ для «${u.name}» отключён`)
+    onSuccess: async (user, body) => {
+      qc.setQueryData<StaffUser[]>(['users'], (previous) => previous?.map((row) => row.id === user.id ? user : row))
+      await qc.invalidateQueries({ queryKey: ['users'] })
+      if (body.password) {
+        cancelPassword()
+        toast(`Пароль для «${u.name}» изменён, прежние входы завершены`)
+      } else if (body.active === false) toast(`Доступ для «${u.name}» отключён`)
       else if (body.active) toast(`Вход для «${u.name}» снова открыт`)
     },
   })
   const toggleActive = () => {
+    if (update.isPending) return
     if (u.active && !window.confirm(`Отключить доступ для «${u.name}»? Вход завершится на всех устройствах, войти снова можно будет только после включения.`)) return
     update.mutate({ active: !u.active })
   }
 
   return (
-    <tr className="border-b border-stone-100 align-top last:border-0">
-      <td className="px-5 py-3">
-        <div className="font-medium text-stone-900">{u.name}{self && <span className="font-normal text-stone-500"> · это вы</span>}</div>
-        <div className="text-xs text-stone-500">{u.login}</div>
-      </td>
-      <td className="px-5 py-3 text-stone-700">{u.role_title}</td>
-      <td className="px-5 py-3">{u.active ? <Badge tone="green">активен</Badge> : <Badge>отключён</Badge>}</td>
-      <td className="px-5 py-3">
-        {password === null ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setPassword('')}>Сменить пароль</Button>
-            {!self && (
-              <Button variant="secondary" size="sm" disabled={update.isPending} onClick={toggleActive}>
-                {u.active ? 'Отключить' : 'Включить'}
-              </Button>
-            )}
+    <li className="staff-entry">
+      <div className="staff-entry-name">
+        <h3>{u.name}{self && <span> · это вы</span>}</h3>
+        <p className="secondary-detail">{u.login} · {u.role_title}</p>
+      </div>
+      <div className="staff-entry-status">
+        {u.active ? <Badge tone="green">Доступ открыт</Badge> : <span className="staff-restricted">Отключён</span>}
+      </div>
+      {password === null ? (
+        <div className="staff-entry-actions">
+          <button ref={passwordButton} type="button" className="ui-button ui-button--secondary" disabled={update.isPending} onClick={() => { update.reset(); setPassword('') }}>
+            <KeyRound aria-hidden="true" size={15} /> Сменить пароль
+          </button>
+          {!self && (
+            <Button variant="secondary" disabled={update.isPending} onClick={toggleActive}>
+              {update.isPending ? 'Сохраняем…' : u.active ? 'Отключить' : 'Включить'}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <form className="staff-password-form" onSubmit={(e) => {
+          e.preventDefault()
+          if (password.length >= 8 && !update.isPending) update.mutate({ password })
+        }}>
+          <Field label={`Новый пароль для ${u.name}`}>
+            <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)}
+              placeholder="От 8 символов" autoComplete="new-password" className={inputClass} minLength={8} maxLength={200} required />
+          </Field>
+          <div className="staff-entry-actions">
+            <Button type="submit" disabled={password.length < 8 || update.isPending}>{update.isPending ? 'Сохраняем…' : 'Сохранить'}</Button>
+            <Button type="button" variant="secondary" disabled={update.isPending} onClick={() => { update.reset(); cancelPassword() }}>Отмена</Button>
           </div>
-        ) : (
-          <form className="flex flex-wrap justify-end gap-2" onSubmit={(e) => { e.preventDefault(); update.mutate({ password }) }}>
-            <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Новый пароль, от 8 символов"
-              aria-label={`Новый пароль для ${u.name}`} autoComplete="new-password" className={`${inputClass} max-w-56 py-1.5 text-xs`} />
-            <Button type="submit" size="sm" disabled={password.length < 8 || update.isPending}>Сохранить</Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setPassword(null)}>Отмена</Button>
-          </form>
-        )}
-        {update.error && <p className="mt-1 text-right text-xs text-rose-600">{update.error.message}</p>}
-      </td>
-    </tr>
+        </form>
+      )}
+      {update.error && <p className="secondary-error-text" role="alert">{update.error.message}</p>}
+    </li>
   )
 }

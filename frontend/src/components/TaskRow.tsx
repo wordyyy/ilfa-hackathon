@@ -1,48 +1,71 @@
 import clsx from 'clsx'
-import { Check, Clock, TriangleAlert } from 'lucide-react'
+import { Check, History, MoreHorizontal } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CHANNEL_TITLES, OUTCOMES, type Task } from '../lib/api'
-import { date, dateTime, inDays } from '../lib/format'
-import { dueLabel } from '../lib/reasons'
+import { date, dateTime } from '../lib/format'
 import { cardUrl, useFrom } from '../lib/rowLink'
+import { useToast } from '../lib/toast'
 
-/** Задача: срок словами (просрочка — значком и текстом), пациент и контакт, после которого её поставили. */
-export function TaskRow({ task, onToggle, showPatient = false, today }: { task: Task; onToggle: () => void; showPatient?: boolean; today?: string }) {
+export function TaskRow({ task, onToggle, showPatient = false, showContact = false }: {
+  task: Task
+  onToggle: () => Promise<unknown>
+  showPatient?: boolean
+  showContact?: boolean
+}) {
+  const titleId = useId()
   const from = useFrom()
-  const due = dueLabel(task.due_date, today ?? inDays(0))
+  const toast = useToast()
+  const locked = useRef(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(false)
+  const patientPath = `/patients/${task.patient_id}`
+  const patient = from.split('?')[0] === patientPath ? from : cardUrl(task.patient_id, from)
+  const contact = task.contact ?? task.source
+  const contactDate = task.contact?.created_at ?? task.source?.date
+  const contactText = contact && contactDate
+    ? `Контакт ${dateTime(contactDate)} · ${CHANNEL_TITLES[contact.channel] ?? contact.channel}${contact.outcome ? ` · ${OUTCOMES[contact.outcome]}` : ''}`
+    : null
+  const toggle = async () => {
+    if (locked.current) return
+    locked.current = true
+    setPending(true)
+    setError(false)
+    try {
+      await onToggle()
+      toast(task.done ? 'Задача снова в работе' : 'Задача отмечена выполненной')
+    } catch {
+      setError(true)
+    } finally {
+      locked.current = false
+      setPending(false)
+    }
+  }
+
   return (
-    <div className="flex items-start gap-3">
-      <button onClick={onToggle} aria-label={task.done ? `Вернуть в работу: ${task.title}` : `Отметить выполненной: ${task.title}`}
-        className="-m-2 grid shrink-0 cursor-pointer place-items-center p-2 group">
-        <span className={clsx('grid size-[18px] place-items-center border-[1.5px] transition-colors duration-100',
-          task.done ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-400 bg-white group-hover:border-brand-600')}>
-          {task.done && <Check className="size-3" strokeWidth={3} />}
+    <div className="task-row">
+      <button type="button" onClick={() => void toggle()} aria-label={task.done ? 'Вернуть в работу' : 'Отметить выполненной'}
+        aria-describedby={titleId} aria-disabled={pending} className="task-toggle">
+        <span className={clsx('task-checkbox', task.done && 'task-checkbox--checked')}>
+          {pending ? <MoreHorizontal aria-hidden="true" /> : task.done && <Check aria-hidden="true" />}
         </span>
       </button>
-      <div className="min-w-0 flex-1 text-sm">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <span className={clsx('min-w-0', task.done ? 'text-stone-500 line-through' : 'font-medium text-stone-900')}>{task.title}</span>
-          {!task.done && (
-            <span className={clsx('inline-flex shrink-0 items-center gap-1 text-[12px] font-medium whitespace-nowrap',
-              due.overdue ? 'text-overdue' : due.today ? 'text-stone-900' : 'text-stone-600')}>
-              {due.overdue ? <TriangleAlert className="size-3.5" aria-hidden="true" /> : <Clock className="size-3.5" aria-hidden="true" />}
-              {due.text}
-            </span>
-          )}
+      <div className="task-row-content">
+        <div className="task-row-heading" id={titleId}>{task.done ? <del>{task.title}</del> : task.title}</div>
+        <div className="task-row-meta">
+          {showPatient && <Link to={patient}>{task.patient_name}</Link>}
+          <time className="tabular" dateTime={task.due_date} data-overdue={task.overdue || undefined}>
+            {task.overdue ? 'Просрочено · ' : task.due_today ? 'Сегодня · ' : ''}{date(task.due_date)}
+          </time>
+          {task.author && <span>{task.author}</span>}
         </div>
-        <div className="mt-0.5 text-[12px] text-stone-600">
-          {showPatient && (
-            <><Link to={cardUrl(task.patient_id, from)} className="font-medium text-stone-800 underline-offset-4 hover:text-brand-700 hover:underline">{task.patient_name}</Link> · </>
-          )}
-          <span className="tabular">до {date(task.due_date)}</span>
-          {task.author && <> · {task.author}</>}
-        </div>
-        {task.source && (
-          <div className="mt-0.5 text-[12px] text-stone-500">
-            после контакта {dateTime(task.source.date)} · {CHANNEL_TITLES[task.source.channel] ?? task.source.channel}
-            {task.source.outcome && <> · {OUTCOMES[task.source.outcome].toLowerCase()}</>}
-          </div>
-        )}
+        {showContact && contactText && (task.contact ? (
+          <Link className="task-row-contact" to={patient + `#contact-${task.contact.id}`}>
+            <History aria-hidden="true" /> {contactText}
+          </Link>
+        ) : <p className="task-row-meta">{contactText}</p>)}
+        {pending && <span className="sr-only" role="status">Сохраняем задачу…</span>}
+        {error && <p className="mt-1 text-xs text-rose-700" role="alert">Не удалось сохранить задачу. Повторите попытку.</p>}
       </div>
     </div>
   )

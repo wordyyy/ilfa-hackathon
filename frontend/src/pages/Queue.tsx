@@ -1,284 +1,322 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import clsx from 'clsx'
-import { Baby, Clock, Download, Search, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Button, Card, ContactBadge, ErrorBox, inputClass, OutcomeStamp, PageHeader, Pager, ReasonMark, ReasonSquare, Segmented, Skeleton } from '../components/ui'
-import { buttonClass } from '../lib/ui'
+import { ArrowDownToLine, ArrowUpRight, ChevronDown, LockKeyhole, Search, SearchCheck, ShieldCheck, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Button, ErrorBox, OutcomeStamp, Pager, ReasonMark, Skeleton } from '../components/ui'
 import { api, CHANNEL_TITLES, type QueueItem, type SegmentInfo } from '../lib/api'
 import { ago, date, dateTime, fullName, inDays, money, number, plural } from '../lib/format'
+import { contactRestriction, QUEUE_ORDERS, queueCardUrl, queueOrder } from '../lib/recall'
 import { REASON_TYPES, reasonType, type ReasonType } from '../lib/reasons'
-import { cardUrl, useRowLink } from '../lib/rowLink'
 import { useListParams } from '../lib/useListParams'
+import '../workflows.css'
 
 const PAGE = 25
-const TYPE_ORDER: ReasonType[] = ['treatment', 'control', 'prevention', 'retention', 'review']
-const LAST_KEY = 'last-patient'  // карточка запоминает себя — очередь подсвечивает строку при возврате
-const DEFAULTS = { seg: '', q: '', ready: false, page: 1 }
+const DEFAULTS = { seg: '', q: '', ready: false, restricted: false, sort: 'priority', page: 1 }
+const REASON_ORDER: ReasonType[] = ['treatment', 'control', 'prevention', 'retention', 'review', 'none']
+
+// Сохраняем место только в памяти вкладки, пока менеджер работает с карточками из этой очереди.
+let lastPosition: { from: string; patientId: number; index: number; viewportTop: number } | null = null
 
 export default function Queue() {
   const [params, setParams] = useListParams(DEFAULTS)
-  const { seg, ready } = params
-  const segment = seg || null
-  const page = Math.max(0, params.page - 1)
+  const { seg: segment, ready } = params
+  const restricted = params.restricted && !ready
+  const sort = queueOrder(params.sort)
+  const page = Math.max(0, Math.floor(params.page) - 1)
   const [text, setText] = useState(params.q)
   const [syncedQ, setSyncedQ] = useState(params.q)
-  if (params.q !== syncedQ) {  // адрес поменялся снаружи (меню, «назад», сброс) — показываем его в поле поиска
+  if (params.q !== syncedQ) {
     setSyncedQ(params.q)
     if (text.trim() !== params.q) setText(params.q)
   }
-  const { row, from } = useRowLink()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const from = location.pathname + location.search
+  const position = lastPosition?.from === from ? lastPosition : null
+  const restored = useRef<string | null>(null)
 
-  useEffect(() => {  // поиск уходит в адрес с небольшой задержкой, чтобы не дёргать сервер на каждую букву
-    const t = setTimeout(() => { if (text.trim() !== params.q) setParams({ q: text.trim() }) }, 250)
-    return () => clearTimeout(t)
+  useEffect(() => {
+    const timer = setTimeout(() => { if (text.trim() !== params.q) setParams({ q: text.trim() }) }, 250)
+    return () => clearTimeout(timer)
   }, [text, params.q, setParams])
 
   const segments = useQuery({ queryKey: ['segments'], queryFn: api.segments })
   const known = !segment || !!segments.data?.segments.some((s) => s.code === segment)
+  const filters = { segment, q: params.q, ready, restricted, sort }
   const queue = useQuery({
-    queryKey: ['queue', segment, params.q, ready, page],
-    queryFn: () => api.queue({ segment, q: params.q, ready, limit: PAGE, offset: page * PAGE }),
+    queryKey: ['queue', filters, page],
+    queryFn: () => api.queue({ ...filters, limit: PAGE, offset: page * PAGE }),
     placeholderData: keepPreviousData,
-    enabled: !segment || (!!segments.data && known),
+    enabled: known,
   })
+  const total = queue.data?.total ?? 0
+  const pages = Math.ceil(total / PAGE)
+  const items = queue.data?.items
+  const settled = !queue.isPlaceholderData && !queue.isFetching
 
-  useEffect(() => {  // повод из старой закладки, которого больше нет, — показываем всю очередь вместо ошибки
+  useEffect(() => {
     if (segments.data && !known) setParams({ seg: '' })
   }, [segments.data, known, setParams])
 
-  const total = queue.data?.total ?? 0
-  const empty = queue.data?.items.length === 0
-  useEffect(() => {  // список сократился (пациентам написали) — со страницы за концом переходим на последнюю
-    if (empty && total > 0 && page > 0) setParams({ page: Math.ceil(total / PAGE) })
-  }, [empty, total, page, setParams])
+  useEffect(() => {
+    const lastPage = Math.max(1, pages)
+    if (settled && items && page >= lastPage) setParams({ page: lastPage })
+  }, [settled, items, page, pages, setParams])
 
-  const pick = (code: string | null) => setParams({ seg: code ?? '' })
-  const chips = useRef<HTMLDivElement>(null)
-  useEffect(() => {  // на телефоне выбранный повод из конца строки должен быть виден, а не за краем экрана
-    chips.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
-  }, [segment, segments.data])
-  const current = segments.data?.segments.find((s) => s.code === segment)
+  useLayoutEffect(() => {
+    if (!position || !settled || !items?.length || restored.current === location.key) return
+    restored.current = location.key
+    const patientId = items.find((item) => item.patient_id === position.patientId)?.patient_id
+      ?? items[Math.min(position.index, items.length - 1)].patient_id
+    const anchor = document.getElementById(`recall-patient-${patientId}`)
+    if (!anchor) return
+    window.scrollBy({ top: anchor.getBoundingClientRect().top - position.viewportTop, behavior: 'instant' })
+    if (document.activeElement === document.body) anchor.focus({ preventScroll: true })
+  }, [items, location.key, position, settled])
+
+  const options = segments.data?.segments ?? []
+  const reasonNames = new Map(options.map((option) => [option.code, option.title]))
+  const currentReason = options.find((option) => option.code === segment)
+  const reasonGroups = REASON_ORDER.map((type) => ({
+    type,
+    reasons: options.filter((option) => (option.count > 0 || option.code === segment) && reasonType(option.code) === type),
+  })).filter((group) => group.reasons.length > 0)
+  const active = !!params.q || !!segment || ready || restricted
+  const reset = () => { setText(''); setParams({ q: '', seg: '', ready: false, restricted: false }) }
+  const selectedStatus = ready ? 'ready' : restricted ? 'restricted' : 'all'
+  const today = inDays(0)
   const error = segments.error ?? queue.error
-  const filtered = !!params.q || ready
-  const [lastId] = useState(() => { try { return Number(sessionStorage.getItem(LAST_KEY)) || null } catch { return null } })
-  const table = useRef<HTMLTableSectionElement>(null)
-  const scrolled = useRef(false)  // к строке прокручиваем один раз — при возврате, а не при каждом обновлении списка
-  const items = queue.data?.items
-  useEffect(() => {  // вернулись из карточки — показываем строку, на которой остановились
-    if (!items || !lastId || scrolled.current) return
-    scrolled.current = true
-    table.current?.querySelector(`[data-patient="${lastId}"]`)?.scrollIntoView({ block: 'center' })
-  }, [items, lastId])
-  const groups = TYPE_ORDER.map((type) => ({ type, items: (segments.data?.segments ?? []).filter((s) => s.count > 0 && reasonType(s.code) === type) }))
-    .filter((g) => g.items.length)
-  const reset = () => { setText(''); setParams({ seg: '', q: '', ready: false }) }
 
   return (
-    <>
-      <PageHeader
-        title="Возврат пациентов"
-        subtitle={segments.data
-          ? `${number(segments.data.total)} ${plural(segments.data.total, 'пациент', 'пациента', 'пациентов')} в очереди · поводы рассчитаны на ${date(segments.data.as_of)} — последнюю дату визитов в данных`
-          : ' '}
-        action={
-          <a href={api.queueExportUrl({ segment, q: params.q, ready })} download className={buttonClass('secondary')}>
-            <Download className="size-4" /> Скачать Excel
-          </a>
-        }
-      />
-      {error ? <ErrorBox error={error} onRetry={() => { segments.refetch(); queue.refetch() }} /> : (
-        <>
-          {/* Поиск и «кого показывать» — над доской поводов: сначала сужаем список, потом выбираем повод */}
-          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <label className="relative block w-full sm:max-w-sm">
-              <span className="sr-only">Поиск в очереди</span>
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-500" />
-              <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Фамилия, имя или телефон"
-                className={clsx(inputClass, 'h-9 py-0 pl-9')} />
-            </label>
-            <Segmented label="Кого показывать" value={ready ? 'ready' : 'all'} onChange={(v) => setParams({ ready: v === 'ready' })}
-              options={[
-                { value: 'all', label: 'Все' },
-                { value: 'ready', label: <>Готовы к контакту{queue.data ? <span className="tabular"> · {number(ready ? queue.data.total : queue.data.ready_total)}</span> : null}</> },
-              ]} />
-          </div>
-          {/* Поводы по стоматологической сути: на большом экране — доска по типам (она же легенда цветов),
-              на телефоне — строка кнопок с прокруткой */}
-          <div ref={chips} role="group" aria-label="Повод для связи" className="mb-3">
-            <div className="-mx-4 flex items-center gap-x-4 gap-y-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 lg:hidden">
-              <Chip active={segment === null} onClick={() => pick(null)} label="Все поводы" count={segments.data?.total} />
-              {groups.map((g) => (
-                <div key={g.type} role="group" aria-label={REASON_TYPES[g.type].label} className="flex shrink-0 items-center gap-1.5">
-                  <ReasonMark segment={g.items[0].code} className="mr-0.5" />
-                  <div className="flex gap-1">
-                    {g.items.map((s) => <Chip key={s.code} active={segment === s.code} onClick={() => pick(s.code)} label={s.title} count={s.count} />)}
-                  </div>
-                </div>
+    <div className="recall-page">
+      <header className="recall-page-heading">
+        <div>
+          <h1 className="ui-page-title">Возврат пациентов</h1>
+          {segments.data && (
+            <p className="recall-queue-summary">
+              <strong className="tabular">{number(segments.data.total)}</strong>{' '}
+              {plural(segments.data.total, 'пациент в очереди', 'пациента в очереди', 'пациентов в очереди')}
+              {' · Поводы рассчитаны на '}<time dateTime={segments.data.as_of}>{date(segments.data.as_of)}</time>
+              {' — последнюю дату визитов в данных'}
+            </p>
+          )}
+        </div>
+        <a href={api.queueExportUrl(filters)} download className="ui-button ui-button--secondary recall-export">
+          <ArrowDownToLine size={17} aria-hidden="true" /> Скачать Excel
+        </a>
+      </header>
+
+      <section className="recall-register" aria-label="Очередь пациентов">
+        <div className="recall-controls" role="group" aria-label="Настройки очереди">
+          <label className="recall-field recall-search">
+            <span>Поиск</span>
+            <span className="recall-search-input">
+              <Search size={16} aria-hidden="true" />
+              <input className="ui-input" type="search" value={text} placeholder="Фамилия, имя или телефон"
+                onChange={(event) => setText(event.target.value)} />
+            </span>
+          </label>
+          <label className="recall-field">
+            <span>Повод</span>
+            <select className="ui-input" value={segment} onChange={(event) => setParams({ seg: event.target.value })}>
+              <option value="">Все поводы</option>
+              {reasonGroups.map(({ type, reasons }) => (
+                <optgroup key={type} label={REASON_TYPES[type].label}>
+                  {reasons.map((item) => <option key={item.code} value={item.code}>{item.title} · {number(item.count)}</option>)}
+                </optgroup>
               ))}
+            </select>
+          </label>
+          <label className="recall-field">
+            <span>Контакт</span>
+            <select className="ui-input" value={selectedStatus}
+              onChange={(event) => setParams({ ready: event.target.value === 'ready', restricted: event.target.value === 'restricted' })}>
+              <option value="all">Все статусы</option>
+              <option value="ready">Готовы к контакту{settled && queue.data ? ` · ${number(queue.data.ready_total)}` : ''}</option>
+              <option value="restricted">Нет телефона или согласия{settled && queue.data?.restricted_total != null ? ` · ${number(queue.data.restricted_total)}` : ''}</option>
+            </select>
+          </label>
+          <label className="recall-field recall-sort">
+            <span>Сортировка</span>
+            <select className="ui-input" value={sort} onChange={(event) => setParams({ sort: event.target.value })}>
+              {QUEUE_ORDERS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </label>
+        </div>
+
+        {reasonGroups.length > 0 && (
+          <ReasonBoard groups={reasonGroups} selected={segment} onSelect={(code) => setParams({ seg: code })} />
+        )}
+        {error ? <ErrorBox error={error} retry={() => void (segments.error ? segments.refetch() : queue.refetch())} /> : !items ? (
+          <div className="recall-queue-loading" aria-busy="true"><Skeleton className="h-72" /></div>
+        ) : (
+          <>
+            <div className="recall-results-bar">
+              <p role="status" className="tabular">
+                {!settled ? 'Обновляем список…' : total > 0 && items.length > 0
+                  ? `${number(page * PAGE + 1)}–${number(page * PAGE + items.length)} из ${number(total)}`
+                  : 'Нет пациентов'}
+              </p>
+              {active && (
+                <div className="recall-active-filters">
+                  {currentReason && <FilterTag label={currentReason.title} onRemove={() => setParams({ seg: '' })} />}
+                  {ready && <FilterTag label="Готовы к контакту" onRemove={() => setParams({ ready: false })} />}
+                  {restricted && <FilterTag label="Нет телефона или согласия" onRemove={() => setParams({ restricted: false })} />}
+                  {params.q && <FilterTag label={`«${params.q}»`} onRemove={() => { setText(''); setParams({ q: '' }) }} />}
+                  <button type="button" className="recall-text-button" onClick={reset}>Сбросить всё</button>
+                </div>
+              )}
             </div>
-            <ReasonBoard groups={groups} segment={segment} total={segments.data?.total} onPick={pick} />
-          </div>
-          {/* активные фильтры и порядок — словами, каждый снимается отдельно */}
-          <div className="mb-3 flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-stone-600" role="status">
-            {queue.data && <span className="tabular font-medium text-stone-900">Показано {number(queue.data.total)}</span>}
-            {current && <FilterTag label={`Повод: ${current.title}`} onRemove={() => pick(null)} />}
-            {ready && <FilterTag label="Готовы к контакту" onRemove={() => setParams({ ready: false })} />}
-            {params.q && <FilterTag label={`Поиск: «${params.q}»`} onRemove={() => { setText(''); setParams({ q: '' }) }} />}
-            <span className="text-stone-500">· сначала важные поводы, затем ценные пациенты</span>
-            {(current || filtered) && <button type="button" onClick={reset} className="ml-1 font-medium text-brand-700 underline underline-offset-4 hover:text-brand-900">Сбросить всё</button>}
-          </div>
-          {current && <p className="mb-3 text-[13px] text-stone-600">{current.description}. Средняя сумма визитов в группе — {money(current.avg_ltv)}.</p>}
-          {!queue.data ? <Skeleton className="h-[36rem]" /> : (
-            <Card className={clsx('overflow-x-auto transition-opacity duration-150', queue.isFetching && 'opacity-60')}>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="hidden border-b border-stone-200 bg-stone-50 text-left text-[12px] text-stone-600 sm:table-row">
-                    <th className="px-4 py-2.5 font-medium sm:pl-5">Повод</th>
-                    <th className="px-3 py-2.5 font-medium">Пациент</th>
-                    <th className="hidden px-3 py-2.5 font-medium lg:table-cell">Основание и срок</th>
-                    <th className="hidden px-3 py-2.5 font-medium whitespace-nowrap xl:table-cell">Последний контакт</th>
-                    <th className="hidden px-3 py-2.5 font-medium md:table-cell">Связь</th>
-                    <th className="hidden px-4 py-2.5 text-right font-medium whitespace-nowrap sm:pr-5 2xl:table-cell">Сумма визитов</th>
+            {currentReason && (
+              <p className="recall-queue-note">{currentReason.description}. Средняя сумма визитов в группе — {money(currentReason.avg_ltv)}.</p>
+            )}
+            {items.length > 0 ? (
+              <table className="recall-table" aria-label="Пациенты, которым пора вернуться" aria-busy={!settled} role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Пациент</th>
+                    <th scope="col" role="columnheader">Повод для связи</th>
+                    <th scope="col" role="columnheader" aria-sort={sort === 'deadline' ? 'ascending' : undefined}>Срок задачи</th>
+                    <th scope="col" role="columnheader" aria-sort={sort === 'last_contact' ? 'descending' : undefined}>Последний контакт</th>
+                    <th scope="col" role="columnheader">Статус контакта</th>
                   </tr>
                 </thead>
-                <tbody ref={table}>
-                  {queue.data.items.map((q) => <Row key={q.patient_id} q={q} from={from} row={row(q.patient_id)} selected={q.patient_id === lastId} today={inDays(0)} />)}
+                <tbody role="rowgroup">
+                  {items.map((item, index) => {
+                    const anchor = sort === 'deadline' ? item.task_due_date : item.last_contact_at ?? item.last_contact?.date
+                    const to = queueCardUrl(item.patient_id, from, sort, anchor)
+                    return (
+                      <QueueRow key={item.patient_id} item={item} to={to} today={today} selected={position?.patientId === item.patient_id}
+                        otherReasons={item.other_segments.map((code) => reasonNames.get(code) ?? code)}
+                        onOpen={(event) => {
+                          const link = (event.target as Element).closest('a')
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                            if (!link && (event.metaKey || event.ctrlKey)) window.open(to, '_blank', 'noopener')
+                            return
+                          }
+                          if (event.defaultPrevented && !link) return
+                          lastPosition = {
+                            from, patientId: item.patient_id, index,
+                            viewportTop: (event.currentTarget.querySelector('a') ?? event.currentTarget).getBoundingClientRect().top,
+                          }
+                          if (!link) navigate(to)
+                        }} />
+                    )
+                  })}
                 </tbody>
               </table>
-              {queue.data.items.length === 0 && (filtered ? (
-                <div className="flex flex-col items-center gap-3 px-6 py-12 text-center text-sm text-stone-600">
-                  {params.q ? `В очереди никого не нашли по запросу «${params.q}».` : 'В этой выборке пока нет пациентов, готовых к контакту.'}
-                  <Button variant="secondary" onClick={reset}>Сбросить фильтры</Button>
-                </div>
-              ) : (
-                <div className="px-6 py-12 text-center text-sm text-stone-600">В очереди нет пациентов по выбранному поводу.</div>
-              ))}
-              <Pager page={page} pages={Math.ceil(queue.data.total / PAGE)} onChange={(p) => setParams({ page: p + 1 })} />
-            </Card>
-          )}
-        </>
-      )}
-    </>
+            ) : (
+              <div className="recall-empty">
+                <p>{params.q ? `В очереди никого не нашли по запросу «${params.q}».`
+                  : ready ? 'В этой выборке пока нет пациентов, готовых к контакту.'
+                    : active ? 'По этим условиям пациентов не найдено.' : 'Сейчас в очереди нет пациентов.'}</p>
+                {active && <Button variant="secondary" onClick={reset}>Сбросить фильтры</Button>}
+              </div>
+            )}
+            <Pager page={page} pages={pages} onChange={(nextPage) => setParams({ page: nextPage + 1 })} />
+          </>
+        )}
+      </section>
+    </div>
   )
 }
 
-/** Строка очереди читается как решение: какой повод → кто → насколько срочно → когда трогали → можно ли писать. */
-function Row({ q, from, row, selected, today }: { q: QueueItem; from: string; row: ReturnType<ReturnType<typeof useRowLink>['row']>; selected: boolean; today: string }) {
-  const type = REASON_TYPES[reasonType(q.segment)]
-  const controlOverdue = !!q.due_date && q.due_date < today  // как в «Задачах»: срок прошёл относительно сегодняшнего дня
+function QueueRow({ item, to, today, selected, otherReasons, onOpen }: {
+  item: QueueItem; to: string; today: string; selected: boolean; otherReasons: string[]
+  onOpen: MouseEventHandler<HTMLTableRowElement>
+}) {
+  const restricted = contactRestriction(item)
+  const review = item.status === 'needs_review'
+  const StatusIcon = review ? SearchCheck : restricted ? LockKeyhole : ShieldCheck
+  const lastContact = item.last_contact_at ?? item.last_contact?.date
+  const taskOverdue = item.overdue ?? (!!item.task_due_date && item.task_due_date < today)
   return (
-    <tr data-patient={q.patient_id} aria-current={selected ? 'true' : undefined} {...row}
-      className={clsx('cursor-pointer border-b border-stone-100 align-top transition-colors duration-100 last:border-0',
-        selected ? 'animate-row-flash bg-row-selected shadow-[inset_3px_0_0_var(--color-brand-600)] hover:bg-row-selected' : 'hover:bg-stone-50')}>
-      <td className="hidden max-w-[19rem] px-4 py-2.5 sm:table-cell sm:pl-5">
-        <div className={clsx('flex items-baseline gap-2', type.text)}>
-          <ReasonSquare segment={q.segment} className="translate-y-[-1px]" />
-          <span className="min-w-0 truncate font-semibold text-stone-900"><span className="sr-only">{type.label}: </span>{q.segment_title}</span>
-          {q.other_segments.length > 0 && <span className="shrink-0 text-[12px] text-stone-500">+{q.other_segments.length}</span>}
-        </div>
-        <div className="mt-0.5 truncate pl-4 text-[12.5px] text-stone-600" title={q.reason}>
-          {q.status === 'no_template' && <span className="font-medium text-stone-700">свой текст · </span>}
-          {selected && <span className="font-semibold text-brand-800">открывали последним · </span>}{q.reason}
-        </div>
+    <tr role="row" className={selected ? 'recall-row is-selected' : 'recall-row'} onClick={onOpen}
+      onAuxClick={(event) => { if (event.button === 1 && !(event.target as Element).closest('a')) window.open(to, '_blank', 'noopener') }}>
+      <td className="recall-person-cell" role="cell">
+        <Link id={`recall-patient-${item.patient_id}`} to={to} className="recall-person-link"
+          aria-current={selected ? 'true' : undefined}>
+          {fullName(item)} <ArrowUpRight size={14} aria-hidden="true" />
+        </Link>
+        <span className="recall-cell-detail">
+          {item.last_visit ? <>Визит <time dateTime={item.last_visit}>{date(item.last_visit)}</time></> : `Визит ${ago(item.days_since_last)}`}
+          {item.is_child && ' · ребёнок'}
+          {' · '}{money(item.ltv)}
+        </span>
       </td>
-      <td className="px-4 py-3 sm:px-3 sm:py-2.5">
-        <div className="flex items-center gap-1.5 font-semibold text-stone-900">
-          <Link to={cardUrl(q.patient_id, from)} className="underline-offset-4 hover:text-brand-700 hover:underline sm:whitespace-nowrap">{fullName(q)}</Link>
-          {q.is_child && <Baby className="size-3.5 shrink-0 text-sky-700" aria-label="ребёнок"><title>Ребёнок</title></Baby>}
-        </div>
-        <div className="tabular mt-0.5 text-[12px] text-stone-600">был {ago(q.days_since_last)}<span className="2xl:hidden"> · {money(q.ltv)}</span></div>
-        <div className="mt-1.5 sm:hidden">  {/* на телефоне строка — карточка: повод, связь, основание */}
-          <div className="flex items-baseline gap-2 text-[13px]">
-            <ReasonSquare segment={q.segment} className={type.text} />
-            <span className="font-semibold text-stone-900"><span className="sr-only">{type.label}: </span>{q.segment_title}</span>
+      <td className="recall-reason-cell" role="cell">
+        <ReasonMark segment={item.segment} />
+        <strong className="recall-row-reason">{item.segment_title}</strong>
+        <span className="recall-cell-detail">
+          {item.reason}
+          {otherReasons.length > 0 && <span className="recall-other-reasons" title={otherReasons.join(', ')}>
+            {' · +'}{otherReasons.length} {plural(otherReasons.length, 'повод', 'повода', 'поводов')}
+          </span>}
+        </span>
+        {(item.service || item.event_date) && <span className="recall-cell-detail">
+          {item.service}{item.service && item.event_date && ' · '}
+          {item.event_date && <>визит <time dateTime={item.event_date}>{date(item.event_date)}</time></>}
+          {item.event_days != null && item.event_date && ` · ${number(item.event_days)} дн. назад`}
+        </span>}
+      </td>
+      <td className="recall-due-cell" role="cell">
+        <span className="recall-mobile-label" aria-hidden="true">Срок задачи</span>
+        {item.task_due_date ? (
+          <div className={taskOverdue ? 'recall-date is-overdue' : 'recall-date'}>
+            <time dateTime={item.task_due_date}>{date(item.task_due_date)}</time>
+            {taskOverdue && <span>Просрочено</span>}
           </div>
-          <div className="mt-0.5 line-clamp-2 pl-4 text-[12.5px] text-stone-600">{q.status === 'no_template' && <span className="font-medium text-stone-700">свой текст · </span>}{q.reason}</div>
-        </div>
-        <div className="mt-1.5 md:hidden"><ContactBadge p={q} /></div>
-        {q.service && <div className="mt-1 line-clamp-1 text-[12px] text-stone-600 lg:hidden">{q.service}</div>}
+        ) : <span className="recall-cell-detail">Без задачи</span>}
+        {item.due_date && <span className={item.due_date < today ? 'recall-cell-detail recall-overdue-text' : 'recall-cell-detail'}>
+          {item.due_date < today ? 'Контроль просрочен с ' : 'Контроль до '}
+          <time dateTime={item.due_date}>{date(item.due_date)}</time>
+        </span>}
       </td>
-      <td className="hidden max-w-[15rem] px-3 py-2.5 lg:table-cell">
-        <div className="truncate text-[13px] text-stone-800" title={q.service ?? undefined}>{q.service ?? 'услуга не указана'}</div>
-        <div className="tabular mt-0.5 text-[12px] text-stone-600">
-          {q.event_date ? <>визит {date(q.event_date)}{q.event_days != null && <> · {q.event_days} дн. назад</>}</> : 'дата не указана'}
-          {q.due_date && (controlOverdue
-            ? <span className="font-semibold text-overdue"> · <Clock className="inline size-3 -translate-y-px" aria-hidden="true" /> контроль просрочен с {date(q.due_date)}</span>
-            : <span className="font-medium text-reason-control"> · контроль до {date(q.due_date)}</span>)}
-        </div>
+      <td className="recall-touch-cell" role="cell">
+        <span className="recall-mobile-label" aria-hidden="true">Последний контакт</span>
+        {lastContact ? <>
+          {item.last_contact && <OutcomeStamp outcome={item.last_contact.outcome} />}
+          <time className="recall-date mt-1" dateTime={lastContact}>{dateTime(lastContact)}</time>
+          {item.last_contact && <span className="recall-cell-detail">{CHANNEL_TITLES[item.last_contact.channel] ?? item.last_contact.channel}</span>}
+        </>
+          : <span className="recall-cell-detail">Не отмечен</span>}
       </td>
-      <td className="hidden px-3 py-2.5 text-[12.5px] xl:table-cell">
-        {q.last_contact ? (
-          <>
-            <OutcomeStamp outcome={q.last_contact.outcome} />
-            <div className="tabular mt-1 text-stone-600">{dateTime(q.last_contact.date)} · {CHANNEL_TITLES[q.last_contact.channel] ?? q.last_contact.channel}</div>
-          </>
-        ) : <span className="text-stone-500">не было</span>}
+      <td className="recall-status-cell" role="cell">
+        <span className="recall-contact-status" data-restricted={!!restricted} data-review={review || undefined}>
+          <StatusIcon size={16} aria-hidden="true" />{review ? 'Требуется сверка' : restricted ? 'Ограничен' : 'Можно связаться'}
+        </span>
+        <span className="recall-cell-detail">{restricted ?? item.phone}</span>
+        {item.status === 'no_template' && <span className="recall-cell-detail">Свой текст</span>}
       </td>
-      <td className="hidden px-3 py-2.5 md:table-cell"><ContactBadge p={q} /></td>
-      <td className="tabular hidden px-4 py-2.5 text-right font-medium whitespace-nowrap text-stone-900 sm:pr-5 2xl:table-cell">{money(q.ltv)}</td>
     </tr>
   )
 }
 
-/** Доска поводов: колонка на тип (лечение, контроль, профилактика, удержание, сверка), цветной рейтер сверху,
-    поводы с числами столбиком — читается как легенда и работает как фильтр. */
-function ReasonBoard({ groups, segment, total, onPick }: {
-  groups: { type: ReasonType; items: SegmentInfo[] }[]; segment: string | null; total?: number; onPick: (code: string | null) => void
+function ReasonBoard({ groups, selected, onSelect }: {
+  groups: { type: ReasonType; reasons: SegmentInfo[] }[]; selected: string; onSelect: (code: string) => void
 }) {
-  const item = (active: boolean) => clsx('press flex min-h-8 w-full cursor-pointer items-baseline justify-between gap-3 px-2 py-1.5 text-left text-[13px] leading-[1.3] font-medium',
-    active ? 'bg-graphite text-white' : 'text-stone-800 hover:bg-stone-100')
-  const count = (active: boolean) => clsx('tabular shrink-0 text-[12px]', active ? 'text-white/75' : 'text-stone-500')
   return (
-    <div className="hidden lg:block">
-      <div className="mb-1.5 flex items-center gap-3">
-        <button type="button" onClick={() => onPick(null)} aria-pressed={segment === null}
-          className={clsx('press inline-flex h-8 cursor-pointer items-center gap-2 border px-2.5 text-[13px] font-medium',
-            segment === null ? 'border-graphite bg-graphite text-white' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-400')}>
-          Все поводы {total !== undefined && <span className={count(segment === null)}>{number(total)}</span>}
-        </button>
-        <span className="text-[12.5px] text-stone-600">или выберите повод — колонки сгруппированы по стоматологической сути</span>
-      </div>
-    <div className="grid border border-stone-200 bg-white" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0,1fr))` }}>
-      {groups.map((g) => (
-        <div key={g.type} role="group" aria-label={REASON_TYPES[g.type].label}
-          className={clsx('border-t-[3px] p-2 not-first:border-l not-first:border-l-stone-200', g.type === 'review' ? 'border-t-reason-review [border-top-style:dashed]' : REASON_TYPES[g.type].border)}>
-          <ReasonMark segment={g.items[0].code} className="mb-1.5 px-2" />
-          <div className="space-y-px">
-            {g.items.map((s) => (
-              <button key={s.code} type="button" onClick={() => onPick(s.code)} aria-pressed={segment === s.code} className={item(segment === s.code)}>
-                <span className="min-w-0 hyphens-auto wrap-anywhere">{s.title}</span>
-                <span className={count(segment === s.code)}>{number(s.count)}</span>
+    <details className="recall-reason-board">
+      <summary>Поводы и количество пациентов <ChevronDown size={16} aria-hidden="true" /></summary>
+      <div className="recall-reason-groups">
+        {groups.map(({ type, reasons }) => (
+          <div key={type} role="group" aria-label={REASON_TYPES[type].label}>
+            <ReasonMark segment={reasons[0].code} />
+            {reasons.map(({ code, title, count }) => (
+              <button type="button" key={code} aria-pressed={selected === code}
+                onClick={() => onSelect(selected === code ? '' : code)}>
+                <span>{title}</span><span className="tabular">{number(count)}</span>
               </button>
             ))}
           </div>
-        </div>
-      ))}
-    </div>
-    </div>
+        ))}
+      </div>
+    </details>
   )
 }
 
 function FilterTag({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <span className="inline-flex h-7 items-center gap-1 border border-stone-300 bg-white pr-0.5 pl-2 text-[12.5px] font-medium text-stone-800">
-      {label}
-      <button type="button" onClick={onRemove} aria-label={`Снять фильтр: ${label}`} className="grid size-6 cursor-pointer place-items-center text-stone-500 hover:bg-stone-100 hover:text-stone-900">
-        <X className="size-3.5" />
-      </button>
-    </span>
-  )
-}
-
-function Chip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count?: number }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active}
-      className={clsx('press inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 border px-2.5 text-[13px] font-medium whitespace-nowrap',
-        active ? 'border-graphite bg-graphite text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-400 hover:text-stone-900')}>
-      {label}
-      {count !== undefined && (
-        <span className={clsx('tabular text-[12px]', active ? 'text-stone-300' : 'text-stone-500')}>{number(count)}</span>
-      )}
-    </button>
-  )
+  return <button type="button" className="recall-filter-tag" onClick={onRemove} aria-label={`Снять фильтр «${label}»`}>
+    <span>{label}</span><X size={14} aria-hidden="true" />
+  </button>
 }

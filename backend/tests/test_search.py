@@ -40,3 +40,13 @@ def test_short_query_with_many_matches(client, add_visit):
     for i in range(1200):  # больше старого лимита SQLite в 999 параметров
         add_visit(f"Анна{i} Аннова", "2026-08-01")
     assert client.get("/api/patients", params={"q": "а"}).json()["total"] == 1200
+
+
+@pytest.mark.parametrize("query", [
+    "Салтыкова-Щедрина", "салтыкова‑щедрина", "щедрина салтыкова", "Салтыкова—Щедрина Анна-Мария",
+])
+def test_hyphenated_names(client, add_visit, query):
+    wanted = add_visit("Салтыкова‑Щедрина Анна-Мария", "2026-08-01")
+    add_visit("Салтыкова Анна", "2026-08-02")
+    found = client.get("/api/patients", params={"q": query}).json()["items"]
+    assert [row["id"] for row in found] == [wanted]

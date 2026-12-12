@@ -1,12 +1,14 @@
-"""Фильтры очереди: поиск и «только с контактом», те же — в выгрузке Excel."""
+"""Фильтры, сроки и порядок очереди в интерфейсе, навигации и выгрузке."""
 
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
 from sqlalchemy import delete
 
-from app.db import Template
+from app.clock import clinic_today
+from app.db import Communication, Patient, Task, Template
 
 DOC = "Миловзорова Арина Романовна"
 
@@ -33,6 +35,24 @@ def test_ready_only_patients_with_phone_and_consent(client, three):
     assert everyone["total"] == 3 and everyone["ready_total"] == 1
     r = client.get("/api/queue", params={"ready": "true"})
     assert names(r) == ["Иванов"] and r.json()["total"] == 1
+
+
+def test_restricted_only_patients_with_missing_phone_or_consent(client, three, session_factory):
+    with session_factory() as session:
+        # В старой базе пустой номер может храниться строкой. Он не даёт отправить сообщение.
+        patient = session.get(Patient, three["Иванов"])
+        patient.phone = ""
+        session.commit()
+
+    params = {"restricted": True}
+    filtered = client.get("/api/queue", params=params)
+    assert names(filtered) == ["Иванов", "Петров"]
+    assert filtered.json()["ready_total"] == 0
+    assert filtered.json()["restricted_total"] == 2  # сверка с телефоном и согласием — отдельный случай
+    first, second = [row["patient_id"] for row in filtered.json()["items"]]
+    assert client.get("/api/queue/next", params=params | {"after": 0}).json()["patient_id"] == first
+    assert client.get("/api/queue/next", params=params | {"after": first}).json()["patient_id"] == second
+    assert client.get("/api/queue/next", params=params | {"after": second}).json()["patient_id"] is None
 
 
 def test_patient_without_template_is_ready_for_own_message(client, three, session_factory):
@@ -104,3 +124,85 @@ def test_card_offers_only_primary_topic_even_when_other_topic_has_template(clien
     assert row["status"] == card["status"] == "no_template"
     assert row["primary_segment"] == card["primary_segment"] == "one_time"
     assert card["recommendations"] == []
+
+
+def test_deadline_order_applies_before_pagination_and_excludes_closed_tasks(client, three, session_factory):
+    ivanov, petrov, sidorov = three.values()
+    today = clinic_today()
+    overdue = today - timedelta(days=2)
+    with session_factory() as session:
+        overdue_task = Task(patient_id=petrov, title="Перезвонить", due_date=overdue)
+        session.add_all([
+            Task(patient_id=ivanov, title="Сегодня", due_date=today),
+            overdue_task,
+            Task(patient_id=petrov, title="Позвонить позже", due_date=today),
+            Task(patient_id=sidorov, title="Выполнено", due_date=overdue - timedelta(days=5), done=True),
+        ])
+        session.commit()
+
+    params = {"sort": "deadline"}
+    page = client.get("/api/queue", params=params | {"limit": 1}).json()
+    assert page["total"] == 3 and page["ready_total"] == 1 and page["restricted_total"] == 1
+    [item] = page["items"]
+    assert item["patient_id"] == petrov and item["task_due_date"] == overdue.isoformat() and item["overdue"] is True
+    assert item["last_visit"] == "2026-08-01"
+    queue = client.get("/api/queue", params=params | {"offset": 1}).json()
+    assert [(item["patient_id"], item["task_due_date"], item["overdue"]) for item in queue["items"]] == [
+        (ivanov, today.isoformat(), False), (sidorov, None, False),
+    ]
+
+    exported = client.get("/api/queue/export", params=params)
+    rows = list(load_workbook(BytesIO(exported.content)).active.iter_rows(values_only=True))
+    assert [row[0] for row in rows[1:]] == ["Петров Пациент", "Иванов Пациент", "Сидоров Пациент"]
+    restricted = client.get("/api/queue/export", params=params | {"restricted": True})
+    rows = list(load_workbook(BytesIO(restricted.content)).active.iter_rows(values_only=True))
+    assert [row[0] for row in rows[1:]] == ["Петров Пациент"]
+
+    # После закрытия самой ранней задачи Петров переместился бы за Иванова.
+    assert client.patch(f"/api/tasks/{overdue_task.id}", json={"done": True}).status_code == 200
+    following = client.get("/api/queue/next", params=params | {
+        "after": petrov, "anchor_set": True, "after_due_date": overdue.isoformat(),
+    }).json()
+    assert following == {"patient_id": ivanov, "order_anchor": today.isoformat()}
+
+
+def test_deadline_navigation_keeps_empty_anchor_after_task_created(client, three):
+    ivanov, petrov, sidorov = three.values()
+    today = clinic_today()
+    assert client.post(f"/api/patients/{petrov}/tasks",
+                       json={"title": "Позвонить", "due_date": today.isoformat()}).status_code == 201
+    assert client.post(f"/api/patients/{ivanov}/tasks",
+                       json={"title": "Позвонить", "due_date": (today - timedelta(days=1)).isoformat()}).status_code == 201
+    following = client.get("/api/queue/next", params={
+        "after": ivanov, "sort": "deadline", "anchor_set": True,
+    }).json()
+    assert following == {"patient_id": sidorov, "order_anchor": None}
+
+
+def test_contact_order_uses_successful_records_and_keeps_original_position(client, three, session_factory):
+    ivanov, petrov, sidorov = three.values()
+    now = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+    older, newer = now - timedelta(days=60), now - timedelta(days=40)
+    with session_factory() as session:
+        session.add_all([
+            Communication(patient_id=ivanov, channel="manual", text="Отправлено", status="sent", created_at=older),
+            Communication(patient_id=petrov, channel="max_link", text="Отправлено", status="sent", created_at=newer),
+            Communication(patient_id=ivanov, channel="telegram_link", text="Не отправлено", status="failed", created_at=now),
+        ])
+        session.commit()
+
+    params = {"sort": "last_contact"}
+    items = client.get("/api/queue", params=params).json()["items"]
+    assert [(item["patient_id"], item["last_contact_at"]) for item in items] == [
+        (petrov, newer.isoformat()), (ivanov, older.isoformat()), (sidorov, None),
+    ]
+    assert items[0]["last_contact"] == {"date": newer.isoformat(), "channel": "max_link", "outcome": None}
+    assert client.get("/api/queue/next", params=params | {"after": petrov}).json() == {
+        "patient_id": ivanov, "order_anchor": older.isoformat(),
+    }
+
+    assert client.post(f"/api/patients/{ivanov}/communications", json={"text": "Повторный контакт"}).status_code == 201
+    following = client.get("/api/queue/next", params=params | {
+        "after": ivanov, "anchor_set": True, "after_last_contact_at": (older + timedelta(hours=3)).isoformat() + "+03:00",
+    })
+    assert following.json() == {"patient_id": sidorov, "order_anchor": None}

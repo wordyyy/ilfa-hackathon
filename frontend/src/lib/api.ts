@@ -80,6 +80,8 @@ export interface ImportReport {
 export interface SegmentInfo { code: string; title: string; description: string; count: number; avg_ltv: number }
 export interface Segments { total: number; as_of: string; segments: SegmentInfo[] }
 
+export type QueueSort = 'priority' | 'deadline' | 'last_contact'
+
 export interface QueueItem {
   patient_id: number; last_name: string; first_name: string; sex: Sex; phone: string | null
   marketing_consent: boolean; segment: string; segment_title: string; reason: string; other_segments: string[]
@@ -88,8 +90,9 @@ export interface QueueItem {
   priority: number; days_since_last: number; ltv: number; visits: number; is_child: boolean
   service: string | null; event_date: string | null; event_days: number | null; due_date: string | null
   last_contact: { date: string; channel: Channel; outcome: Outcome | null } | null
+  last_visit?: string | null; last_contact_at?: string | null; task_due_date?: string | null; overdue?: boolean
 }
-export interface QueuePage { total: number; ready_total: number; as_of: string; items: QueueItem[] }
+export interface QueuePage { total: number; ready_total: number; restricted_total: number; as_of: string; items: QueueItem[] }
 
 export interface Recommendation {
   template_id: number; title: string; segment: string; segment_title: string; score: number; reason: string; text: string
@@ -190,6 +193,8 @@ export interface Meta {
 export interface Task {
   id: number; patient_id: number; patient_name: string; title: string; due_date: string
   done: boolean; done_at: string | null; created_at: string; author: string | null; overdue: boolean
+  due_today?: boolean
+  contact?: { id: number; channel: Channel; outcome: Outcome | null; created_at: string } | null
   duplicate?: boolean  // такая же задача уже была поставлена только что — вернули её
   source: { date: string; outcome: Outcome | null; channel: Channel } | null  // контакт, итог которого поставил задачу
 }
@@ -243,7 +248,7 @@ export const api = {
   undoCommunication: (id: number) => send<void>(`/api/communications/${id}`, 'DELETE'),
   setOutcome: (id: number, outcome: Outcome, callback_date?: string) =>
     send<Communication>(`/api/communications/${id}/outcome`, 'PUT', { outcome, callback_date }),
-  nextPatient: (params: Params) => request<{ patient_id: number | null }>('/api/queue/next?' + qs(params)),
+  nextPatient: (params: Params) => request<{ patient_id: number | null; order_anchor: string | null }>('/api/queue/next?' + qs(params)),
   today: () => request<Today>('/api/today'),
   analytics: () => request<Analytics>('/api/analytics'),
   segmentCatalog: () => request<SegmentCatalog>('/api/segments/catalog'),

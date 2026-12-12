@@ -1,259 +1,435 @@
 @import "tailwindcss";
 
-/* Montserrat (SIL Open Font License 1.1, src/assets/fonts/OFL.txt) — вариативный шрифт, начертания 400–700.
-   Файлы шрифта собираются вместе с приложением (попадают в /assets), поэтому не зависят от того, как сервер отдаёт корень сайта;
+/* Golos Text (SIL Open Font License 1.1, src/assets/fonts/Golos-OFL.txt), вариативный шрифт 400–900;
    наборы символов как у Google Fonts: браузер грузит только нужные (₽ — в latin-ext) */
 @font-face {
-  font-family: "Montserrat";
+  font-family: "Golos Text";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 900;
   font-display: swap;
-  src: url("./assets/fonts/montserrat-cyrillic-ext.woff2") format("woff2");
+  src: url("./assets/fonts/golos-cyrillic-ext.woff2") format("woff2");
   unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
 }
 @font-face {
-  font-family: "Montserrat";
+  font-family: "Golos Text";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 900;
   font-display: swap;
-  src: url("./assets/fonts/montserrat-cyrillic.woff2") format("woff2");
+  src: url("./assets/fonts/golos-cyrillic.woff2") format("woff2");
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 @font-face {
-  font-family: "Montserrat";
+  font-family: "Golos Text";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 900;
   font-display: swap;
-  src: url("./assets/fonts/montserrat-latin-ext.woff2") format("woff2");
+  src: url("./assets/fonts/golos-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Montserrat";
+  font-family: "Golos Text";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 900;
   font-display: swap;
-  src: url("./assets/fonts/montserrat-latin.woff2") format("woff2");
+  src: url("./assets/fonts/golos-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @theme {
-  --font-sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Golos Text", ui-sans-serif, system-ui, sans-serif;
+  --radius-*: initial;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+  --color-brand-50: #e5edf5;
+  --color-brand-100: #dce7f3;
+  --color-brand-200: #c5d6e8;
+  --color-brand-300: #adc4db;
+  --color-brand-400: #728fad;
+  --color-brand-500: #46719a;
+  --color-brand-600: #284e74;
+  --color-brand-700: #234261;
+  --color-brand-800: #20384f;
+  --color-brand-900: #192737;
+  --color-cream: #fcfaf6;
+  --color-graphite: #192737;
+  --color-stone-50: #f2f5f7;
+  --color-stone-100: #e8edf2;
+  --color-stone-200: #d5dfe8;
+  --color-stone-300: #afbfce;
+  --color-stone-400: #576879;
+  --color-stone-500: #4e6071;
+  --color-stone-600: #415568;
+  --color-stone-700: #344759;
+  --color-stone-800: #263a4d;
+  --color-stone-900: #182533;
+  --color-emerald-50: #e2eee9;
+  --color-emerald-700: #196356;
+  --color-emerald-800: #104b42;
+  --color-amber-50: #f4e8d4;
+  --color-amber-700: #81521e;
+  --color-amber-800: #6d4316;
+  --color-rose-50: #f3e4e6;
+  --color-rose-600: #914055;
+  --color-rose-700: #813649;
+  --color-rose-800: #6d2a3c;
+  --color-shell: #192737;
+  --color-shell-hover: #293b4e;
+  --color-shell-text: #f2f4f4;
+  --color-shell-muted: #bbc8d4;
+  --color-canvas: #e8edf2;
+  --color-canvas-line: #bbcad7;
+  --color-context: #dce5ed;
+  --color-context-line: #bbcad7;
+  --color-row-selected: #dce8f4;
+  --color-overdue: #813649;
+  --color-ok: #196356;
+  --color-restricted: #394a59;
+  --color-series: #284e74;
+  --color-bronze: #81521e;
+  --color-reason-treatment: #284e74;
+  --color-reason-control: #624a75;
+  --color-reason-prevention: #196356;
+  --color-reason-retention: #78491b;
+  --color-reason-review: #394a59;
+  --shadow-layer: 0 8px 24px #1927372d;
+}
 
-  /* Направление «Талон и штамп»: тонированный картон талона к врачу и фиолетовая штемпельная краска регистратуры.
-     Нейтральная шкала — фиолетово-серые чернила: перекрывает stone-* Tailwind, поэтому весь текст, линии и подложки
-     переходят в одну гамму без правки каждой страницы. stone-500 даёт ≥ 4,7:1 на белом, картоне и сирени */
-  --color-stone-50: #f6f5f9;
-  --color-stone-100: #eeecf2;
-  --color-stone-200: #e1dee8;
-  --color-stone-300: #cdc9d6;
-  --color-stone-400: #8d879c;  /* значки и рамки полей: ≥ 3:1 на белом */
-  --color-stone-500: #6a6479;
-  --color-stone-600: #57516a;
-  --color-stone-700: #433e54;
-  --color-stone-800: #2f2a3e;
-  --color-stone-900: #1c1826;
-  --color-stone-950: #120f19;
-
-  /* Штемпельный фиолетовый — только «где я» и «что дальше»: активный пункт, главное действие, ссылки к цели,
-     выбранная строка, фокус, оттиск итога. Белый текст на 600 — 7,1:1 */
-  --color-brand-50: #f4f1fd;
-  --color-brand-100: #e9e3fb;
-  --color-brand-200: #d5cbf6;
-  --color-brand-300: #b7a6ee;
-  --color-brand-400: #9479e2;
-  --color-brand-500: #7653d6;
-  --color-brand-600: #5f3dc4;
-  --color-brand-700: #4d30a3;
-  --color-brand-800: #3d2683;
-  --color-brand-900: #2a1a5c;
-  --color-cream: #f1eefa;      /* надпись «ИЛЬФА» на чернильной навигации */
-  --color-graphite: #1f1a2e;   /* выбранный фильтр и переключатель — чернилами, не акцентом */
-  --color-bronze: #82592f;     /* бронза знака клиники — живёт в данных: повод «удержание» */
-
-  /* Уровни интерфейса различаются оттенком, а не полутоном: чернила → зеленоватый картон → белые данные → сирень */
-  --color-shell: #1f1a2e;        /* навигация и одна тёмная плашка на экран — следующее действие */
-  --color-shell-hover: #2d2642;
-  --color-shell-text: #d9d5e4;   /* обычный текст на чернилах: 11,6:1 */
-  --color-shell-muted: #a39db5;  /* подписи групп и вторичный текст на чернилах: 6,5:1 */
-  --color-canvas: #e9eee6;       /* рабочая область: картон талона */
-  --color-canvas-line: #d3d9cf;  /* линии на картоне */
-  --color-context: #ece8f5;      /* контекстная панель: повод, касание, связь */
-  --color-context-line: #d6cfe6; /* разделители внутри контекстной панели */
-  --color-row-selected: #f4f1fd; /* выбранная (последняя открытая) строка — вместе с чертой слева */
-
-  /* Смысловые цвета — одинаковы в очереди, карточке, задачах и отчётах. Всегда вместе с текстом или знаком */
-  --color-overdue: #c42b1c;   /* просрочено: текст + значок, 5,7:1 на белом */
-  --color-ok: #12704a;        /* можно писать, записался */
-  --color-restricted: #6b6478;/* ограничение контакта: штриховка + замок + подпись */
-  --color-series: #2b2540;    /* то же значение — в lib/chart.ts */    /* одна величина в графиках (выручка, визиты) — чернила; выделение — фиолетовым */
-
-  /* Типы поводов: насыщенные, ≥ 4,5:1 на белом, картоне, сирени и выбранной строке.
-     Сверка — не пятый цвет, а форма: пунктирный маркер «не подтверждено» */
-  --color-reason-treatment: #a3294a;  /* лечение: начато и не закончено — гранат */
-  --color-reason-control: #1f5ea8;    /* контроль после лечения: имплантация, ортодонтия — синий */
-  --color-reason-prevention: #11735a; /* профилактика: гигиена, детский профосмотр — зелёный */
-  --color-reason-retention: #82592f;  /* удержание: давно не был, пришёл один раз, ценный пациент — бронза */
-  --color-reason-review: #4f4a5c;     /* требуется сверка истории — чернила, пунктир */
-
-  /* Геометрия CRM — прямые углы 90°. Все скругления Tailwind (rounded-sm … rounded-4xl) равны нулю,
-     поэтому ни кнопка, ни поле, ни меню, ни уведомление не получат радиус даже из сторонней разметки */
-  --radius-control: 0;
-  --radius-xs: 0;
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
-  --radius-2xl: 0;
-  --radius-3xl: 0;
-  --radius-4xl: 0;
-
-  /* Тень — только у слоя над страницей (меню, уведомление, выпадающий список): смещение и мягкое размытие */
-  --shadow-layer: 0 12px 32px -8px rgb(28 25 23 / 0.22), 0 2px 6px rgb(28 25 23 / 0.08);
-
-  /* Движение: короткое, с замедлением в конце — состояние меняется сразу, без хореографии */
-  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-layer-in: layer-in 180ms var(--ease-out-quint);
-  --animate-row-flash: row-flash 1.6s var(--ease-out-quint);
-  --animate-panel-in: panel-in 220ms var(--ease-out-quint);
-
-  @keyframes layer-in {
-    from { opacity: 0; transform: translateY(6px); }
+@layer base {
+  :root {
+    --background: #e8edf2;
+    --card: #fcfaf6;
+    --context-surface: #dce5ed;
+    --foreground: #182533;
+    --muted-foreground: #4e6071;
+    --border: #bbcad7;
+    --control-border: #687e91;
+    --primary: #284e74;
+    --primary-hover: #204163;
+    --primary-foreground: #fcfaf6;
+    --focus: #285b8f;
+    --selected: #dce8f4;
+    --nav: #192737;
+    --nav-hover: #293b4e;
+    --nav-text: #f2f4f4;
+    --nav-dim: #bbc8d4;
+    --nav-line: #425669;
+    --signal: #e9c797;
+    --signal-hover: #f3d7ae;
+    --shift-surface: #233b58;
+    --positive: #196356;
+    --positive-bg: #e2eee9;
+    --warning-ink: #78491b;
+    --warning-bg: #f4e8d4;
+    --danger-ink: #813649;
+    --danger-bg: #f3e4e6;
+    --restricted-ink: #394a59;
+    --restricted-bg: #e1e8ed;
+    --series-volume: #284e74;
+    --series-return: #196356;
+    --series-warning: #8e541f;
+    --series-risk: #813649;
+    --series-secondary: #624a75;
+    --radius: 0px;
+    --radius-panel: var(--radius);
+    --paper: var(--background);
+    --surface: var(--card);
+    --ink: var(--foreground);
+    --muted: var(--muted-foreground);
+    --line: var(--border);
+    --pine: var(--nav);
+    --pine-soft: var(--nav-hover);
+    --sage: var(--positive-bg);
+    --accent: var(--primary);
+    --ease-out: cubic-bezier(.2, .75, .3, 1);
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+    --space-8: 64px;
   }
-  @keyframes panel-in {
-    from { transform: translateX(-100%); }
+
+  html {
+    min-width: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-optical-sizing: auto;
+    scrollbar-color: var(--control-border) transparent;
+    scroll-padding-block-start: 120px;
+    -webkit-font-smoothing: antialiased;
   }
-  @keyframes row-flash {
-    from { background-color: var(--color-brand-200); }
+
+  *, ::before, ::after, ::backdrop, ::file-selector-button { border-radius: var(--radius, 0px) !important; }
+  ::-webkit-scrollbar-thumb { border-radius: var(--radius, 0px) !important; }
+  ::selection { background: var(--signal); color: var(--nav); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  [tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+  :where(input, textarea, select) { accent-color: var(--primary); caret-color: var(--primary); }
+  :where(button, input[type="checkbox"], input[type="radio"], select):not(:disabled) { cursor: pointer; }
+  :where(svg.lucide) { stroke-width: 1.65; }
+  :where(table th) { letter-spacing: .01em; }
+  :where(main a) { text-underline-offset: .2em; }
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+@layer components {
+  .ui-panel { min-width: 0; border: 1px solid var(--border); background: var(--card); }
+  .ui-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-block-end: 22px;
+    padding-block-end: 20px;
+    border-block-end: 1px solid var(--control-border);
   }
-  /* Оттиск итога: штамп «ложится» на бумагу — чуть крупнее и прозрачнее, затем на место */
-  --animate-stamp-in: stamp-in 260ms var(--ease-out-quint);
-  @keyframes stamp-in {
-    from { opacity: 0; transform: scale(1.18); }
+  .ui-page-title {
+    font-size: clamp(2rem, 3.25vw, 3rem);
+    font-weight: 630;
+    line-height: 1.04;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
   }
-}
+  .ui-page-subtitle { max-width: 65ch; margin-block-start: 9px; color: var(--muted-foreground); font-size: .9375rem; line-height: 1.5; }
+  .ui-section-title { font-size: clamp(1.125rem, 1.4vw, 1.35rem); font-weight: 640; line-height: 1.18; letter-spacing: -.024em; }
+  .ui-section-hint { margin-block-start: 5px; max-width: 67ch; color: var(--muted-foreground); font-size: .84375rem; line-height: 1.5; }
+  .ui-label { display: block; margin-block-end: 6px; color: var(--foreground); font-size: .8125rem; font-weight: 570; }
+  .ui-inline-link { color: var(--primary); text-decoration: underline; text-underline-offset: .2em; }
 
-html {
-  background: var(--color-canvas);
-  color: var(--color-stone-900);
-  letter-spacing: -0.01em; /* Montserrat шире Inter — чуть плотнее, чтобы таблицы и меню не переносились */
-  -webkit-font-smoothing: antialiased;
-  caret-color: var(--color-brand-600);
-  accent-color: var(--color-brand-600);
-  scrollbar-color: #b3aec0 transparent;
-}
-
-::selection {
-  background: var(--color-brand-200);
-  color: var(--color-brand-900);
-}
-
-/* Прямые углы и у того, что рисует браузер: поля, списки, кнопки выбора файла */
-input, select, textarea, button, ::file-selector-button {
-  border-radius: 0;
-}
-
-/* Флажок — квадрат в фирменном цвете вместо системного скруглённого */
-input[type="checkbox"] {
-  appearance: none;
-  display: inline-grid;
-  place-content: center;
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  border: 1.5px solid var(--color-stone-400);
-  background: #fff;
-  cursor: pointer;
-  transition: background-color 120ms, border-color 120ms;
-}
-input[type="checkbox"]::after {
-  content: "";
-  width: 0.55rem;
-  height: 0.3rem;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
-  transform: translateY(-1px) rotate(-45deg);
-  opacity: 0;
-}
-input[type="checkbox"]:checked {
-  background: var(--color-brand-600);
-  border-color: var(--color-brand-600);
-}
-input[type="checkbox"]:checked::after { opacity: 1; }
-input[type="checkbox"]:hover:not(:checked) { border-color: var(--color-brand-500); }
-
-.tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Оттиск штампа: рамка в 1,5 px, капитель с разрядкой, цвет краски. Сплошной — итог записан,
-   пунктирный — отправка отмечена, итог ещё не записан (состояние передано формой линии, а не только цветом) */
-.stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3em;
-  height: 1.35rem;
-  padding: 0 0.4rem;
-  border: 1.5px solid currentColor;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.stamp[data-pending] { border-style: dashed; }
-
-/* Ограничение контакта: штриховка как у погашенного талона — читается раньше подписи и не спорит с цветами поводов */
-.hatch {
-  background-image: repeating-linear-gradient(-45deg, var(--color-stone-100) 0 3px, #fff 3px 6px);
-}
-
-/* Нажатие видно сразу: цвет за 140 мс и лёгкое сжатие до 0.97 — интерфейс «услышал» клик.
-   При «меньше движения» остаётся только смена цвета */
-@utility press {
-  transition-property: color, background-color, border-color, transform;
-  transition-duration: 140ms;
-  transition-timing-function: var(--ease-out-quint);
-  &:active:not(:disabled) {
-    transform: scale(0.97);
+  .ui-button {
+    display: inline-flex;
+    min-height: 44px;
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    padding: 8px 15px;
+    text-align: center;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out), transform 110ms var(--ease-out);
   }
-  @media (prefers-reduced-motion: reduce) {
-    &:active:not(:disabled) {
-      transform: none;
-    }
+  .ui-button--primary { background: var(--primary); color: var(--primary-foreground); }
+  .ui-button--secondary { border-color: var(--control-border); background: var(--card); color: var(--foreground); }
+  .ui-button--danger { color: var(--danger-ink); }
+  .ui-button:disabled { cursor: not-allowed; background: var(--context-surface); border-color: var(--border); color: var(--muted-foreground); }
+  .ui-button:active:not(:disabled) { transform: translateY(1px); }
+  .ui-button-arrow { justify-content: space-between; }
+  .ui-button-arrow > span:last-child { display: grid; width: 26px; flex: none; place-items: center; }
+
+  .ui-input {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--control-border);
+    background: var(--card);
+    padding: 8px 11px;
+    color: var(--foreground);
+    font-size: .9375rem;
+    line-height: 1.45;
   }
+  .ui-input::placeholder { color: var(--muted-foreground); }
+  .ui-input:focus { border-color: var(--focus); }
+  .ui-input:focus-visible { outline-offset: 2px; }
+  .ui-avatar { background: var(--context-surface); color: var(--primary-hover); }
+  .ui-badge { border: 1px solid currentColor; line-height: 1.25; }
+  .ui-badge--neutral { background: var(--restricted-bg); color: var(--restricted-ink); }
+  .ui-badge--green { background: var(--positive-bg); color: var(--positive); }
+  .ui-badge--amber { background: var(--warning-bg); color: var(--warning-ink); }
+  .ui-badge--red, .ui-error { background: var(--danger-bg); color: var(--danger-ink); }
+  .ui-badge--brand { background: var(--selected); color: var(--primary-hover); }
+  .ui-error { border-color: var(--danger-ink); }
+  .ui-skeleton { background: var(--context-surface); border-block-start: 3px solid var(--border); }
 }
 
-/* Фокус с клавиатуры виден на любом фоне — и на кремовом, и в графитовом меню */
-:focus-visible {
-  outline: 2px solid var(--color-brand-500);
-  outline-offset: 2px;
+@media (hover: hover) and (pointer: fine) {
+  .ui-button--primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .ui-button--secondary:hover:not(:disabled) { border-color: var(--primary); background: var(--selected); }
+  .ui-button--danger:hover:not(:disabled) { background: var(--danger-bg); }
 }
 
-/* На чернильной навигации и тёмной плашке «следующий пациент» кольцо светлее: ≥ 3:1 к фону */
-.bg-shell :focus-visible, .bg-shell:focus-visible {
-  outline-color: var(--color-brand-300);
+
+@supports (appearance: base-select) {
+  select.ui-input, select.ui-input::picker(select) { appearance: base-select; }
+  select.ui-input::picker(select) {
+    inset-block-start: calc(anchor(bottom) + 3px);
+    max-width: min(460px, calc(100vw - 28px));
+    max-height: min(23rem, 55dvh);
+    overflow: auto;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 8px 20px #1927372d;
+  }
+  select.ui-input option { min-height: 36px; padding: 6px 11px; color: var(--foreground); white-space: normal; }
+  select.ui-input option:is(:checked, :focus-visible) { background: var(--selected); color: var(--primary-hover); }
+  @media (pointer: coarse) { select.ui-input option { min-height: 44px; } }
 }
 
-/* у текстовых полей своё кольцо фокуса — вторая обводка не нужна */
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: none;
+.crm-shell { min-height: 100dvh; }
+.crm-area, .crm-main, .crm-content { min-width: 0; }
+.crm-main { padding: clamp(18px, 2.4vw, 34px) clamp(14px, 3vw, 47px) 56px; }
+.crm-content { max-width: 1480px; margin-inline: auto; }
+.crm-sidebar { display: none; }
+.crm-sidebar, .crm-menu-dialog { --focus: var(--signal); color: var(--nav-text); background: var(--nav); }
+.crm-navigation { display: flex; min-height: 100%; flex-direction: column; }
+.crm-brand { display: inline-flex; min-width: 0; align-items: center; gap: 11px; }
+.crm-brand :is(img, svg) { width: 38px; height: 38px; }
+.crm-brand strong { display: block; font-size: 1.16rem; font-weight: 710; letter-spacing: .13em; line-height: 1; }
+.crm-brand small { display: block; margin-block-start: 5px; color: var(--nav-dim); font-size: .6875rem; line-height: 1.2; }
+.crm-sidebar .crm-brand, .crm-menu-dialog .crm-brand { align-self: stretch; margin: 0 0 22px; padding: 7px 10px 20px; border-block-end: 1px solid var(--nav-line); }
+.crm-nav-group + .crm-nav-group { margin-block-start: 19px; }
+.crm-nav-label { margin: 0 0 6px 11px; color: var(--nav-dim); font-size: .6875rem; font-weight: 610; letter-spacing: .07em; text-transform: uppercase; }
+.crm-nav-link { display: flex; min-height: 38px; align-items: center; gap: 10px; padding: 7px 12px; color: var(--nav-text); font-size: .84375rem; font-weight: 510; line-height: 1.25; }
+.crm-nav-link svg { width: 17px; height: 17px; flex: none; color: var(--nav-dim); }
+.crm-nav-link[aria-current="page"] { color: var(--signal); background: var(--nav-hover); box-shadow: inset 0 0 0 1px var(--nav-line); font-weight: 670; }
+.crm-nav-link[aria-current="page"] svg { color: currentColor; }
+.crm-nav-count { margin-inline-start: auto; min-width: 23px; padding: 2px 6px; background: var(--signal); color: var(--nav); font-size: .75rem; font-weight: 680; text-align: center; }
+.crm-user { display: flex; align-items: center; gap: 6px; margin-block-start: auto; padding: 10px 0 0 10px; border-block-start: 1px solid var(--nav-line); }
+.crm-navigation nav { margin-block-end: 22px; }
+.crm-user-detail { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.crm-user-name { color: var(--nav-text); font-size: .875rem; font-weight: 610; }
+.crm-user-role { color: var(--nav-dim); font-size: .75rem; }
+.crm-icon-button { display: inline-grid; min-width: 44px; height: 44px; flex: none; place-items: center; }
+.crm-icon-button svg { width: 19px; height: 19px; }
+
+.crm-toolbar { position: sticky; inset-block-start: 0; z-index: 20; background: var(--card); border-block-end: 1px solid var(--control-border); }
+.crm-command { display: flex; min-height: 58px; align-items: center; gap: 5px; padding-inline: clamp(12px, 3vw, 47px); }
+.crm-command .crm-brand { margin-inline-end: auto; }
+.crm-where { display: none; min-width: 0; align-items: center; gap: 9px; margin-inline-end: auto; color: var(--muted-foreground); font-size: .8125rem; }
+.crm-where strong { color: var(--foreground); font-weight: 620; }
+.crm-where svg { flex: none; color: var(--control-border); }
+.crm-menu-button, .crm-find { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; padding: 6px 10px; border: 1px solid transparent; color: var(--primary-hover); font-size: .8125rem; font-weight: 620; }
+.crm-menu-button svg, .crm-find svg { width: 18px; height: 18px; flex: none; }
+.crm-find-wrap { display: flex; align-items: center; outline: 1px solid var(--control-border); outline-offset: -1px; }
+.crm-find { min-width: 44px; }
+.crm-find-wrap kbd { color: var(--muted-foreground); font-family: inherit; padding-inline: 5px 11px; font-size: .75rem; font-weight: 540; }
+.crm-find > span, .crm-find-wrap kbd { display: none; }
+.crm-mobile-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: max(4px, env(safe-area-inset-left)); border-block-start: 1px solid var(--border); }
+.crm-mobile-quick a { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 5px; padding: 5px 3px 4px; border-block-end: 3px solid transparent; color: var(--muted-foreground); font-size: .75rem; font-weight: 590; line-height: 1.2; text-align: center; }
+.crm-mobile-quick a[aria-current="page"] { border-color: var(--primary); background: var(--selected); color: var(--primary-hover); }
+.crm-mobile-quick svg { width: 15px; height: 15px; flex: none; }
+.crm-mobile-quick .crm-nav-count { min-width: 18px; margin: 0; padding: 1px 3px; }
+
+.crm-menu-dialog { position: fixed; inset: 0 auto 0 0; width: min(335px, 92vw); height: 100dvh; max-height: none; padding: 14px; overflow: auto; overscroll-behavior: contain; }
+.crm-menu-dialog .crm-close { position: absolute; top: 10px; right: 12px; }
+.crm-menu-dialog .crm-nav-link { min-height: 44px; }
+.crm-menu-dialog::backdrop, .crm-search-dialog::backdrop { background: #192737aa; }
+body:has(.crm-menu-dialog[open], .crm-search-dialog[open]) { overflow: hidden; }
+.crm-skip { position: fixed; z-index: 30; top: 8px; left: 8px; translate: 0 -160%; background: var(--signal); color: var(--nav); padding: 12px 16px; }
+.crm-skip:focus { translate: 0; outline-color: var(--card); }
+
+.crm-search-dialog { position: fixed; inset: min(12dvh, 85px) 12px auto; margin: 0 auto; width: min(600px, calc(100% - 24px)); max-height: calc(100dvh - 105px); overflow: auto; border: 1px solid var(--control-border); border-block-start: 5px solid var(--primary); background: var(--card); color: var(--foreground); box-shadow: 0 24px 60px #19273744; }
+.crm-search-form { display: grid; gap: 12px; padding: 16px; }
+.crm-search-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.crm-search-results { min-height: 60px; padding: 0 16px; }
+.crm-search-results li { border-block-start: 1px solid var(--border); }
+.crm-search-results a { display: flex; min-height: 48px; align-items: center; gap: 10px; padding: 7px 1px; color: var(--primary-hover); font-size: .875rem; font-weight: 600; }
+.crm-search-results a span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.crm-search-results a small { color: var(--muted-foreground); font-weight: 500; }
+.crm-search-more { display: inline-flex; min-height: 44px; align-items: center; gap: 7px; margin: 8px 16px 12px; color: var(--primary-hover); font-size: .875rem; font-weight: 610; }
+
+@media (hover: hover) and (pointer: fine) {
+  .crm-nav-link:hover:not([aria-current="page"]), .crm-sidebar .crm-icon-button:hover, .crm-menu-dialog .crm-icon-button:hover { background: var(--nav-hover); }
+  .crm-find:hover, .crm-menu-button:hover, .crm-search-dialog .crm-icon-button:hover { background: var(--selected); }
+}
+@media (min-width: 540px) { .crm-find > span { display: inline; } }
+@media (min-width: 1024px) {
+  html { scroll-padding-block-start: 78px; }
+  .crm-shell { display: grid; grid-template-columns: 238px minmax(0, 1fr); align-items: start; }
+  .crm-sidebar { position: sticky; inset-block-start: 0; display: block; height: 100dvh; overflow: auto; padding: 15px 13px 15px; }
+  .crm-command .crm-brand, .crm-menu-button, .crm-mobile-quick { display: none; }
+  .crm-where { display: flex; }
+  .crm-find-wrap kbd { display: inline; }
+}
+@media (max-width: 360px) {
+  .crm-mobile-quick svg { display: none; }
+  .crm-mobile-quick .crm-nav-count { font-size: .6875rem; }
 }
 
-/* Меньше движения: слои (меню, уведомления) появляются только прозрачностью, без сдвига; повороты и сдвиги
-   не анимируются; переходы цвета остаются — они показывают смену состояния и не вызывают укачивания.
-   Остальные элементы не трогаем: им анимация и не назначена */
+.login-screen { display: grid; min-height: 100dvh; place-items: center; padding: 18px; background: var(--background); }
+.login-sheet { display: grid; width: min(100%, 980px); grid-template-columns: minmax(0, .78fr) minmax(0, 1fr); border: 1px solid var(--control-border); }
+.login-brand {
+  display: flex; min-width: 0; min-height: 515px; flex-direction: column; justify-content: space-between;
+  padding: clamp(26px, 4vw, 56px);
+  background: var(--nav); color: var(--nav-text);
+}
+.login-brand .crm-brand :is(img, svg) { width: 44px; height: 44px; }
+.login-brand .crm-brand strong { font-size: 1.3rem; }
+.login-product { max-width: 11ch; font-size: clamp(2.4rem, 4.1vw, 3.75rem); font-weight: 590; letter-spacing: -.045em; line-height: 1; }
+.login-product-emphasis { color: var(--nav-text); }
+.login-brand-note { max-width: 30ch; color: var(--nav-dim); font-size: 1rem; line-height: 1.45; }
+.login-access { display: grid; place-items: center; background: var(--card); padding: clamp(24px, 5vw, 80px); }
+.login-form { width: min(100%, 400px); }
+.login-form .ui-page-title { font-size: clamp(2rem, 3vw, 2.65rem); }
+.login-credentials { display: grid; gap: 17px; margin-block-start: 28px; }
+.login-password { position: relative; }
+.login-password input { padding-inline-end: 49px; }
+.login-password button { position: absolute; inset: 0 0 0 auto; color: var(--muted-foreground); }
+.login-password button:focus-visible { outline-offset: -4px; }
+.login-submit { width: 100%; min-height: 49px; margin-block-start: 5px; }
+
+@media (max-width: 767px) {
+  .login-screen { align-items: start; padding: 12px; }
+  .login-sheet { grid-template-columns: minmax(0, 1fr); }
+  .login-brand { min-height: 188px; gap: 14px; padding: 19px; }
+  .login-brand .crm-brand :is(img, svg) { width: 34px; height: 34px; }
+  .login-product { font-size: clamp(2.15rem, 7vw, 3.25rem); }
+  .login-brand-note { font-size: .85rem; }
+  .login-access { align-items: start; padding: 28px 20px 36px; }
+}
+
+.task-toggle { display: grid; width: 44px; height: 44px; flex: none; place-items: center; }
+.task-checkbox { display: grid; width: 21px; height: 21px; place-items: center; border: 1px solid var(--control-border); background: var(--card); color: var(--primary); }
+.task-checkbox svg { width: 15px; height: 15px; stroke-width: 2; }
+.task-checkbox--checked { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+.task-toggle[aria-disabled=true] { cursor: progress; }
+.task-toggle:active .task-checkbox { background: var(--selected); color: var(--primary); }
+@media (hover: hover) and (pointer: fine) {
+  .task-toggle:hover .task-checkbox:not(.task-checkbox--checked) { border-color: var(--primary); background: var(--selected); }
+  .login-password button:hover { color: var(--foreground); }
+}
+
+.crm-toast-stack { inset: auto 16px 16px auto; width: min(384px, calc(100vw - 32px)); }
+html:has(.crm-toast) { scroll-padding-block-end: 88px; }
+@media (max-width: 639px) {
+  .crm-toast-stack { inset: max(8px, env(safe-area-inset-top)) 12px auto auto; width: calc(100vw - 24px); }
+  html:has(.crm-toast) { scroll-padding-block-end: 0; }
+}
+.crm-toast { --focus: var(--signal); border: 1px solid var(--nav-line); background: var(--nav); color: var(--nav-text); box-shadow: 0 8px 24px #1927372d; }
+.crm-toast > svg { color: var(--signal); }
+.crm-toast[data-tone="error"] > svg { color: #f0bec9; }
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-layer-in, .animate-panel-in, .animate-stamp-in {
-    animation: fade-in 120ms ease-out;
-  }
-  .animate-pulse { animation: none; }
-  .transition-transform { transition-property: none; }
-  html { scroll-behavior: auto; }
+  *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .ui-button:active:not(:disabled) { transform: none; }
 }
-@keyframes fade-in {
-  from { opacity: 0; }
+
+/* Управляющие состояния из рабочих разделов. */
+.stamp { display:inline-flex; align-items:center; min-height:22px; border:1px solid currentColor; padding:2px 6px; font-size:.75rem; font-weight:650; }
+.stamp[data-pending] { border-style:dashed; }
+.hatch { background:var(--restricted-bg); }
+@utility press {
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), transform 110ms var(--ease-out);
+  &:active:not(:disabled) { transform: translateY(1px); }
+  @media (prefers-reduced-motion: reduce) { &:active:not(:disabled) { transform: none; } }
 }
+.ui-button--quiet { color:var(--primary-hover); }
+.ui-button--sm { min-height:36px; padding:6px 10px; }
+@media (pointer:coarse) { .ui-button--sm { min-height:44px; } }
+.crm-data-date { color:var(--muted-foreground); font-size:.75rem; white-space:nowrap; }
+.crm-nav-data-date { padding:8px 10px; color:var(--nav-dim); font-size:.75rem; }
+.crm-toolbar .crm-data-date { display:none; }
+@media (min-width:1024px) { .crm-toolbar .crm-data-date { display:inline; margin-inline-end:12px; } }

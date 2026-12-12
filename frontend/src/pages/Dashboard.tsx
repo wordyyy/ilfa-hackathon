@@ -1,170 +1,222 @@
 import { useQuery } from '@tanstack/react-query'
-import clsx from 'clsx'
-import { ArrowRight, CalendarCheck, HeartPulse, Users, Wallet } from 'lucide-react'
+import { ArrowUpRight, CalendarClock, CircleAlert, ClipboardCheck, ListRestart } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Card, CardHeader, ErrorBox, PageHeader, Skeleton, Stat } from '../components/ui'
-import { api } from '../lib/api'
-import { CHART } from '../lib/chart'
-import { date, money, moneyCompact, monthLabel, number, percent, plural } from '../lib/format'
+import { ReportBar, ReportHeader, ReportLink, ReportLoading } from '../components/report/Report'
+import { reportMoney, reportPercent } from '../components/report/reportFormat'
+import { ErrorBox, PageHeader } from '../components/ui'
+import { api, type Summary } from '../lib/api'
+import { useUser } from '../lib/auth'
+import { date, monthLabel, number, plural } from '../lib/format'
+import '../overview.css'
 
 export default function Dashboard() {
-  const { data, error, isLoading } = useQuery({ queryKey: ['summary'], queryFn: api.summary })
-
-  if (error) return <ErrorBox error={error} />
-  if (isLoading || !data) return <DashboardSkeleton />
-
-  const maxService = Math.max(...data.top_services.map((s) => s.revenue))
-  const chart = data.by_month.map((m) => ({ ...m, label: monthLabel(m.month) }))
+  const summary = useQuery({ queryKey: ['summary'], queryFn: api.summary })
+  const data = summary.data
+  const months = data?.by_month ?? []
 
   return (
-    <>
-      <PageHeader title="Обзор клиники" subtitle={`Работа команды — по отметкам в CRM; данные клиники — по визитам до ${date(data.as_of)} включительно`} />
+    <div className="clinic-report clinic-overview">
+      <PageHeader title="Обзор клиники" subtitle={months.length > 0 && data
+        ? `Визиты из выгрузок · ${monthLabel(months[0].month)} — ${date(data.as_of)}`
+        : 'Визиты из выгрузок и задачи команды'} />
 
-      <TeamWork />
-
-      <h2 className="mt-7 mb-3 text-[15px] font-semibold text-stone-900">Клиника за весь период</h2>
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Stat label="Выручка" value={moneyCompact(data.revenue)} hint="за весь период" icon={<Wallet className="size-4" />} />
-        <Stat label="Пациентов" value={number(data.patients)} hint="уникальных ФИО" icon={<Users className="size-4" />} />
-        <Stat label="Визитов" value={number(data.visits)} hint="карточек в базе" icon={<CalendarCheck className="size-4" />} />
-        <Stat
-          label="Сумма визитов на пациента"
-          value={money(data.revenue / Math.max(data.patients, 1))}
-          hint="средняя, за весь период"
-          icon={<HeartPulse className="size-4" />}
-        />
+      <div className="overview-workbench">
+        <div className="overview-actions">
+          <Operations />
+          <WeekResults />
+        </div>
+        <div className="overview-history">
+          {summary.error ? <ErrorBox error={summary.error} retry={() => void summary.refetch()} />
+            : !data ? <ReportLoading label="Загрузка показателей клиники" />
+              : <VisitReport data={data} />}
+        </div>
       </div>
 
-      <Card className="mt-4">
-        <CardHeader title="Выручка по месяцам" hint={`Сумма к оплате с учётом скидок, ₽ · по визитам до ${date(data.as_of)}`} />
-        <div className="h-72 px-3 pb-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chart} margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
-              <CartesianGrid stroke={CHART.grid} vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} tick={CHART.tick} />
-              <YAxis
-                tickFormatter={(v) => moneyCompact(v)}
-                tickLine={false}
-                axisLine={false}
-                width={72}
-                tick={CHART.tick}
-              />
-              <Tooltip
-                cursor={{ stroke: CHART.cursor }}
-                contentStyle={CHART.tooltip}
-                formatter={(v, name) => (name === 'revenue' ? [money(Number(v)), 'Выручка'] : [v, name])}
-                labelFormatter={(l) => l}
-              />
-              <Area type="linear" dataKey="revenue" stroke={CHART.series} strokeWidth={2} fill={CHART.seriesFill} isAnimationActive={false} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
+      <nav className="overview-drilldown" aria-label="Подробные отчёты">
+        <ReportLink to="/analytics">Повторные визиты</ReportLink>
+        <ReportLink to="/segments">Сегменты пациентов</ReportLink>
+        <ReportLink to="/economics">Экономика возврата</ReportLink>
+      </nav>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
-          <CardHeader title="Самые прибыльные услуги" hint="Топ-10 по выручке за весь период, ₽" />
-          <ul className="px-6 pb-5">
-            {data.top_services.map((s) => (
-              <li key={s.service} className="py-2.5">
-                <div className="flex items-baseline justify-between gap-4 text-sm">
-                  <span className="truncate text-stone-700" title={s.service}>{s.service}</span>
-                  <span className="tabular shrink-0 font-medium text-stone-900">{moneyCompact(s.revenue)}</span>
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden bg-stone-100">
-                  <div className="h-full bg-series" style={{ width: `${(s.revenue / maxService) * 100}%` }} />
-                </div>
+      {data && !summary.error && data.visits > 0 && <Rankings data={data} />}
+    </div>
+  )
+}
+
+function VisitReport({ data }: { data: Summary }) {
+  const recent = data.by_month.slice(-6)
+  const latest = recent.at(-1)
+  const max = Math.max(0, ...recent.map(({ revenue }) => Math.abs(revenue)))
+  const hasNegative = recent.some(({ revenue }) => revenue < 0)
+
+  return (
+    <section className="report-panel overview-period" aria-labelledby="overview-period-title">
+      <ReportHeader id="overview-period-title" title="Визиты и выручка">
+        Суммы услуг после скидок за весь период выгрузок
+      </ReportHeader>
+      {data.visits === 0 && <p className="report-empty">В выгрузках пока нет визитов. Выручка по месяцам появится после загрузки данных.</p>}
+      <dl className="report-metrics overview-metrics">
+        <div><dt>Выручка</dt><dd>{reportMoney(data.revenue)}</dd></div>
+        <div><dt>Визиты</dt><dd>{number(data.visits)}</dd></div>
+        <div><dt>Пациенты в базе</dt><dd>{number(data.patients)}</dd></div>
+        <div><dt>Выручка на пациента</dt><dd>{data.patients ? reportMoney(data.revenue / data.patients) : '—'}</dd></div>
+      </dl>
+      {latest && (
+        <>
+          <div className="overview-month-head">
+            <h3>Выручка по месяцам</h3>
+            <p>{recent.length > 1 ? `${monthLabel(recent[0].month)} — ` : ''}{monthLabel(latest.month)}</p>
+          </div>
+          <ul className="overview-month-chart" aria-label="Выручка по последним месяцам с визитами, ₽">
+            {recent.map(({ month, revenue }) => (
+              <li key={month}>
+                <span>{monthLabel(month)}</span>
+                <ReportBar value={revenue} max={max} signed={hasNegative} />
+                <strong>{reportMoney(revenue)}</strong>
               </li>
             ))}
           </ul>
-        </Card>
-
-        <Card className="xl:col-span-2">
-          <CardHeader title="Врачи" hint="Визитов и выручка за весь период, ₽" />
-          {/* фиксированная раскладка: длинные ФИО обрезаются многоточием, а не раздвигают страницу на телефоне */}
-          <table className="w-full table-fixed text-sm">
-            <tbody>
-              {data.doctors.slice(0, 10).map((d) => (
-                <tr key={d.doctor} className="border-t border-stone-100">
-                  <td className="truncate py-2.5 pl-6 text-stone-700" title={d.doctor}>{d.doctor}</td>
-                  <td className="tabular w-20 py-2.5 pl-3 text-right whitespace-nowrap text-stone-500">{number(d.visits)}</td>
-                  <td className="tabular w-32 py-2.5 pr-6 pl-3 text-right font-medium whitespace-nowrap text-stone-900">{moneyCompact(d.revenue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </div>
-    </>
+          <details className="overview-month-detail">
+            <summary>Помесячная таблица — визиты и выручка</summary>
+            <table className="report-table overview-small-table">
+              <thead><tr><th scope="col">Месяц</th><th scope="col">Визиты</th><th scope="col">Выручка</th></tr></thead>
+              <tbody>
+                {data.by_month.toReversed().map(({ month, visits, revenue }) => (
+                  <tr key={month}><th scope="row">{monthLabel(month)}</th><td>{number(visits)}</td><td>{reportMoney(revenue)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      )}
+    </section>
   )
 }
 
-function DashboardSkeleton() {
-  return (
-    <>
-      <Skeleton className="mb-6 h-8 w-64" />
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[118px]" />)}
-      </div>
-      <Skeleton className="mt-4 h-80" />
-    </>
-  )
-}
-
-/** Что изменилось за неделю, где нужна реакция и что открыть дальше — первым экраном у руководителя. */
-function TeamWork() {
-  const results = useQuery({ queryKey: ['results', 7], queryFn: () => api.results(7) })
-  const today = useQuery({ queryKey: ['today'], queryFn: api.today })
+function Operations() {
+  const query = useQuery({ queryKey: ['today'], queryFn: api.today })
   const segments = useQuery({ queryKey: ['segments'], queryFn: api.segments })
-  const review = segments.data?.segments.find((x) => x.code === 'needs_review')?.count
-  const r = results.data?.totals
-  const actions = [
-    { label: 'Просроченные задачи', value: today.data?.tasks_overdue, to: '/tasks', urgent: (today.data?.tasks_overdue ?? 0) > 0,
-      hint: 'пациенты ждут обещанного звонка' },
-    { label: 'Готовы к контакту', value: today.data?.ready, to: '/queue?ready=1', urgent: false, hint: 'есть повод, телефон и согласие' },
-    { label: 'Требуют сверки истории', value: review, to: '/queue?seg=needs_review', urgent: false, hint: 'отправка откроется после сверки визитов' },
-  ]
+  const day = query.data
+  const review = segments.data?.segments.find((segment) => segment.code === 'needs_review')?.count ?? 0
+  const taskLabel = (n: number) => plural(n, 'задача', 'задачи', 'задач')
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <Card>
-        <CardHeader title="Что изменилось за 7 дней" hint="По отметкам менеджеров: сегодня и шесть предыдущих дней"
-          action={<Link to="/results?days=7" className="shrink-0 text-[13px] font-medium text-brand-700 underline-offset-4 hover:underline">Результаты</Link>} />
-        {results.error ? <div className="px-5 pb-5"><ErrorBox error={results.error} onRetry={() => results.refetch()} /></div>
-          : !r ? <Skeleton className="mx-5 mb-5 h-20" /> : (
-            <dl className="grid grid-cols-2 border-t border-stone-200 sm:grid-cols-4">
-              {[
-                { label: 'Связались', value: number(r.contacted), hint: `${number(r.messages)} ${plural(r.messages, 'отметка', 'отметки', 'отметок')} отправки` },
-                { label: 'Записались', value: number(r.booked), hint: r.contacted ? `${percent(r.booked_rate, 1)} от связавшихся` : 'доля не считается: никто не связался' },
-                { label: 'Вернулись', value: number(r.returned), hint: 'визит после сообщения' },
-                { label: 'Выручка вернувшихся', value: money(r.revenue), hint: 'по загруженным визитам' },
-              ].map((c, i) => (
-                <div key={c.label} className={clsx('px-5 py-3', i % 2 === 1 && 'border-l border-stone-200', i >= 2 && 'max-sm:border-t sm:border-l', 'border-stone-200')}>
-                  <dt className="text-[12px] font-medium text-stone-500">{c.label}</dt>
-                  <dd className="tabular mt-0.5 truncate text-lg font-semibold text-stone-900">{c.value}</dd>
-                  <dd className="text-[12px] text-stone-500">{c.hint}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-      </Card>
-      <Card>
-        <CardHeader title="Где нужна реакция" hint="Что открыть дальше" />
-        <ul className="border-t border-stone-200">
-          {actions.map((a) => (
-            <li key={a.label} className="border-b border-stone-100 last:border-0">
-              <Link to={a.to} className="group flex items-center gap-3 px-5 py-2.5 hover:bg-stone-50">
-                <div className="min-w-0 flex-1">
-                  <div className={clsx('text-sm font-medium', a.urgent ? 'text-overdue' : 'text-stone-900')}>{a.label}</div>
-                  <div className="text-[12px] text-stone-500">{a.hint}</div>
-                </div>
-                <span className={clsx('tabular text-lg font-semibold', a.urgent ? 'text-overdue' : 'text-stone-900')}>{a.value === undefined ? '…' : number(a.value)}</span>
-                <ArrowRight className="size-4 text-stone-400 group-hover:text-brand-700" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
+    <section className="overview-operations" aria-labelledby="overview-operations-title">
+      <header className="report-panel-header">
+        <h2 id="overview-operations-title">На контроле</h2>
+        <p>{day ? `Рабочий день · ${date(day.date)}` : 'Рабочий день клиники'}</p>
+      </header>
+      {query.error ? (
+        <div className="overview-operations-state" role="alert">
+          <p>Не удалось загрузить задачи и очередь.</p>
+          <button type="button" onClick={() => void query.refetch()}>Повторить</button>
+        </div>
+      ) : !day && <p role="status" className="overview-operations-state">Загружаем задачи и очередь…</p>}
+      <ul className="overview-operation-list">
+        {day && !query.error && <>
+          <li>
+            <Link to="/tasks?due=overdue" className={day.tasks_overdue > 0 ? 'overview-operation-overdue' : undefined}>
+              <CircleAlert size={18} aria-hidden="true" />
+              <span><strong>Просрочено</strong><small>Открытые задачи с истёкшим сроком</small></span>
+              <b className="overview-operation-number" aria-label={`${number(day.tasks_overdue)} ${taskLabel(day.tasks_overdue)}`}>{number(day.tasks_overdue)}</b>
+              <ArrowUpRight size={17} aria-hidden="true" className="overview-operation-arrow" />
+            </Link>
+          </li>
+          <li>
+            <Link to="/tasks?due=today">
+              <CalendarClock size={18} aria-hidden="true" />
+              <span><strong>Задачи на сегодня</strong><small>Открытые задачи со сроком сегодня</small></span>
+              <b className="overview-operation-number" aria-label={`${number(day.tasks_today)} ${taskLabel(day.tasks_today)}`}>{number(day.tasks_today)}</b>
+              <ArrowUpRight size={17} aria-hidden="true" className="overview-operation-arrow" />
+            </Link>
+          </li>
+          <li>
+            <Link to="/queue?ready=1">
+              <ListRestart size={18} aria-hidden="true" />
+              <span><strong>Готовы к контакту</strong><small>Есть повод, телефон и согласие</small></span>
+              <b className="overview-operation-number" aria-label={`${number(day.ready)} ${plural(day.ready, 'пациент', 'пациента', 'пациентов')}`}>{number(day.ready)}</b>
+              <ArrowUpRight size={17} aria-hidden="true" className="overview-operation-arrow" />
+            </Link>
+          </li>
+        </>}
+        <li>
+          <Link to="/queue?seg=needs_review">
+            <ClipboardCheck size={18} aria-hidden="true" />
+            <span><strong>Требуют сверки истории</strong><small>Отправка доступна после сверки визитов</small></span>
+            <b className="overview-operation-number">{segments.error ? '—' : segments.data ? number(review) : '…'}</b>
+            <ArrowUpRight size={17} aria-hidden="true" className="overview-operation-arrow" />
+          </Link>
+        </li>
+      </ul>
+      {segments.error && (
+        <div className="overview-operations-state" role="alert">
+          <p>Не удалось загрузить число пациентов для сверки.</p>
+          <button type="button" onClick={() => void segments.refetch()}>Повторить</button>
+        </div>
+      )}
+
+      <div className="overview-operations-footer"><ReportLink to="/today">Открыть рабочий день</ReportLink></div>
+    </section>
+  )
+}
+
+function WeekResults() {
+  const query = useQuery({ queryKey: ['results', 7], queryFn: () => api.results(7) })
+  const totals = query.data?.totals
+
+  return (
+    <section className="report-panel overview-week" aria-labelledby="overview-week-title">
+      <ReportHeader id="overview-week-title" title="Возврат за 7 дней">По отметкам менеджеров и загруженным визитам</ReportHeader>
+      {query.error ? <div className="report-panel-footer"><ErrorBox error={query.error} retry={() => void query.refetch()} /></div>
+        : !totals ? <p className="report-empty" role="status">Загружаем результаты…</p> : (
+          <dl className="report-metrics">
+            <div>
+              <dt>Связались</dt><dd>{number(totals.contacted)}</dd>
+              <dd className="report-metric-note">{number(totals.messages)} {plural(totals.messages, 'отметка', 'отметки', 'отметок')} отправки</dd>
+            </div>
+            <div>
+              <dt>Записались</dt><dd>{number(totals.booked)}</dd>
+              <dd className="report-metric-note">{totals.contacted ? `${reportPercent(totals.booked_rate)} от связавшихся` : 'Доля появится после контакта'}</dd>
+            </div>
+            <div>
+              <dt>Вернулись</dt><dd>{number(totals.returned)}</dd>
+              <dd className="report-metric-note">Визит после сообщения</dd>
+            </div>
+            <div><dt>Выручка вернувшихся</dt><dd>{reportMoney(totals.revenue)}</dd></div>
+          </dl>
+        )}
+      <div className="report-panel-footer"><ReportLink to="/results?days=7">Открыть результаты возврата</ReportLink></div>
+    </section>
+  )
+}
+
+function Rankings({ data }: { data: Summary }) {
+  const user = useUser()
+  return (
+    <div className="overview-rankings">
+      <section className="report-panel" aria-labelledby="overview-services-title">
+        <ReportHeader id="overview-services-title" title="Услуги по выручке">До 10 услуг за весь период выгрузок</ReportHeader>
+        {data.top_services.length ? (
+          <table className="report-table overview-small-table">
+            <thead><tr><th scope="col">Услуга</th><th scope="col">Выручка</th></tr></thead>
+            <tbody>{data.top_services.map(({ service, revenue }) => (
+              <tr key={service}><th scope="row">{service}</th><td>{reportMoney(revenue)}</td></tr>
+            ))}</tbody>
+          </table>
+        ) : <p className="report-empty">В визитах нет данных об услугах.</p>}
+      </section>
+      <section className="report-panel" aria-labelledby="overview-doctors-title">
+        <ReportHeader id="overview-doctors-title" title="Врачи по выручке">До 10 врачей по услугам, где указан исполнитель</ReportHeader>
+        {data.doctors.length ? (
+          <table className="report-table overview-small-table">
+            <thead><tr><th scope="col">Врач</th><th scope="col">Визиты</th><th scope="col">Выручка</th></tr></thead>
+            <tbody>{data.doctors.slice(0, 10).map(({ doctor, visits, revenue }) => (
+              <tr key={doctor}><th scope="row">{doctor}</th><td>{number(visits)}</td><td>{reportMoney(revenue)}</td></tr>
+            ))}</tbody>
+          </table>
+        ) : <p className="report-empty">В услугах нет данных о врачах.</p>}
+        {user.role === 'admin' && <div className="report-panel-footer"><ReportLink to="/doctors">Открыть аналитику по врачам</ReportLink></div>}
+      </section>
     </div>
   )
 }

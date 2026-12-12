@@ -33,12 +33,21 @@ class TaskPatch(BaseModel):
 
 
 def task_dict(t: Task, patient: Patient, author: str | None, source: Communication | None = None) -> dict:
+    day = clinic_today()
+    source_info = None
+    contact = None
+    if source is not None:
+        details = {"outcome": source.outcome, "channel": source.channel}
+        source_info = {"date": source.created_at, **details}
+        contact = {"id": source.id, "created_at": source.created_at, **details}
     return {
         "id": t.id, "patient_id": t.patient_id, "patient_name": f"{patient.last_name} {patient.first_name}",
         "title": t.title, "due_date": t.due_date, "done": t.done, "done_at": t.done_at, "created_at": t.created_at,
-        "author": author, "overdue": not t.done and t.due_date < clinic_today(),
+        "author": author, "overdue": not t.done and t.due_date < day,
+        "due_today": not t.done and t.due_date == day,
         # задача поставлена итогом контакта — откуда она взялась
-        "source": {"date": source.created_at, "outcome": source.outcome, "channel": source.channel} if source else None,
+        "source": source_info,
+        "contact": contact,
     }
 
 

@@ -1,24 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import clsx from 'clsx'
-import { Check, ChevronDown, CircleCheck, Copy, ExternalLink, Lock, SearchCheck } from 'lucide-react'
+import { Check, ChevronDown, CircleCheck, Copy, ExternalLink, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, CONTACT_KEYS, type Channel, type PatientCard, type VisitEvidence } from '../../lib/api'
-import { copyNow, copyText, MAX_WEB, phoneLink } from '../../lib/messengers'
+import { api, CHANNEL_TITLES, CONTACT_KEYS, type Channel, type Communication, type PatientCard, type Recommendations, type VisitEvidence } from '../../lib/api'
 import { useUser } from '../../lib/auth'
 import { date, dateTime } from '../../lib/format'
-
+import { copyNow, copyText, MAX_WEB, phoneLink } from '../../lib/messengers'
 import { useToast } from '../../lib/toast'
-import { Button, ReasonMark, Segmented, Skeleton } from '../ui'
+import { Button, ReasonMark, Skeleton } from '../ui'
+import { ContactCard } from './ContactCard'
+import { ContactSummary } from './ContactSummary'
 import { NextPatient } from './NextPatient'
 import { Outcome } from './Outcome'
 
 const visitKey = (visit: VisitEvidence) => `${visit.visit_date ?? ''}/${visit.visit_number ?? ''}`
 const evidenceKey = (visit: VisitEvidence) => JSON.stringify([visitKey(visit), visit.service, visit.doctor, visit.due_date])
-
-function EvidenceDate({ iso }: { iso: string }) {
-  return <time dateTime={iso}>{date(`${iso}T00:00:00`)}</time>
-}
+const CHANNELS: Channel[] = ['manual', 'whatsapp', 'telegram_link', 'max_link']
 
 function EvidenceVisits({ evidence, visitIds }: { evidence?: VisitEvidence[]; visitIds: ReadonlyMap<string, number> }) {
   if (!evidence?.length) return null
@@ -27,66 +24,88 @@ function EvidenceVisits({ evidence, visitIds }: { evidence?: VisitEvidence[]; vi
     .map((visit) => [evidenceKey(visit), visit]))
   if (!visits.size) return null
   return (
-    <ul aria-label="Связанные визиты" className="mt-1 list-disc space-y-0.5 pl-4 text-xs">
-      {Array.from(visits, ([key, visit]) => {
-        const label = visit.visit_number ? `Визит № ${visit.visit_number}` : 'Визит'
-        const sourceId = visit.visit_number ? visitIds.get(visit.visit_number) : undefined
-        return (
-          <li key={key} className="wrap-anywhere">
-            {sourceId === undefined ? label : (
-              <a href={`#visit-${sourceId}`} className="font-medium underline underline-offset-2">{label}</a>
-            )}
-            {visit.visit_date && <> · <EvidenceDate iso={visit.visit_date} /></>}
-            {visit.service && <span className="block">{visit.service}</span>}
-            {visit.doctor && <span className="block">Исполнитель: {visit.doctor}</span>}
-            {visit.due_date && <span className="block">Срок: <EvidenceDate iso={visit.due_date} /></span>}
-          </li>
-        )
-      })}
-    </ul>
+    <details className="recall-evidence">
+      <summary>Связанные визиты <ChevronDown size={15} aria-hidden="true" /></summary>
+      <ul>
+        {Array.from(visits, ([key, visit]) => {
+          const label = visit.visit_number ? `Визит № ${visit.visit_number}` : 'Визит'
+          const sourceId = visit.visit_number ? visitIds.get(visit.visit_number) : undefined
+          return (
+            <li key={key}>
+              {sourceId === undefined ? label : (
+                <a href={`#visit-${sourceId}`} onClick={() => {
+                  const history = document.getElementById('patient-visits')
+                  if (history instanceof HTMLDetailsElement) history.open = true
+                }}>{label}</a>
+              )}
+              {visit.visit_date && <> · <time dateTime={visit.visit_date}>{date(visit.visit_date)}</time></>}
+              {visit.service && <span>{visit.service}</span>}
+              {visit.doctor && <span>Исполнитель: {visit.doctor}</span>}
+              {visit.due_date && <span>Срок: <time dateTime={visit.due_date}>{date(visit.due_date)}</time></span>}
+            </li>
+          )
+        })}
+      </ul>
+    </details>
   )
 }
 
-// Все каналы — сообщение пишет менеджер со своего аккаунта: CRM открывает чат, копирует текст и отмечает отправку
-const TABS: { code: Channel; title: string }[] = [
-  { code: 'manual', title: 'Вручную' }, { code: 'whatsapp', title: 'WhatsApp' },
-  { code: 'telegram_link', title: 'Telegram' }, { code: 'max_link', title: 'MAX' },
-]
+type Reason = Recommendations['segments'][number]
+function ReasonNote({ reason, visitIds }: { reason: Reason; visitIds: ReadonlyMap<string, number> }) {
+  return (
+    <div className="recall-reason-note">
+      <ReasonMark segment={reason.code} />
+      <h3>{reason.title}</h3>
+      <p>{reason.reason}</p>
+      {reason.sources?.includes('kev-4b') && (
+        <p className="recall-subtle">{reason.sources.includes('rules') ? 'Правила и Kev‑4B' : 'Kev‑4B'}</p>
+      )}
+      <EvidenceVisits evidence={reason.evidence} visitIds={visitIds} />
+    </div>
+  )
+}
+
+type SendDraft = {
+  template_id: number | null
+  segment: string | null
+  channel: Channel
+  text: string
+  copy: 'manual' | 'copied' | 'failed' | 'none'
+}
 
 export function OutreachPanel({ patient }: { patient: PatientCard }) {
   const qc = useQueryClient()
-  const user = useUser()
   const toast = useToast()
-  const recs = useQuery({ queryKey: ['recommendations', patient.id], queryFn: () => api.recommendations(patient.id) })
-  const comms = useQuery({ queryKey: ['communications', patient.id], queryFn: () => api.patientCommunications(patient.id) })
-  const [active, setActive] = useState(0)
-  const [text, setText] = useState('')
+  const user = useUser()
+  const communicationKey = ['communications', patient.id]
+  const recommendationsKey = ['recommendations', patient.id]
+  const recs = useQuery({ queryKey: recommendationsKey, queryFn: () => api.recommendations(patient.id) })
+  const comms = useQuery({ queryKey: communicationKey, queryFn: () => api.patientCommunications(patient.id) })
+  const [templateId, setTemplateId] = useState<number | 'own' | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [channel, setChannel] = useState<Channel>('manual')
-  const [showOthers, setShowOthers] = useState(false)
+  const sending = useRef(false)
+  const undoing = useRef(false)
+  const editor = useRef<HTMLTextAreaElement>(null)
   const needsReview = recs.data?.status === 'needs_review'
-  // Повод есть, а шаблона нет — менеджер пишет сам; контакт всё равно учитывается по поводу
-  const ownMessage = recs.data?.status === 'no_template'
-  // Шаблонов после обновления могло стать меньше — тогда возвращаемся к рекомендуемому
-  const shown = active < (recs.data?.recommendations.length ?? 0) ? active : 0
-  const current = needsReview ? undefined : recs.data?.recommendations[shown]
-  const refresh = () => CONTACT_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
+  const noTemplate = recs.data?.status === 'no_template'
+  const ownMessage = noTemplate || (recs.data?.status === 'ready' && templateId === 'own')
+  const recommendations = needsReview ? [] : recs.data?.recommendations ?? []
+  const current = ownMessage ? undefined : recommendations.find((item) => item.template_id === templateId) ?? recommendations[0]
+  const draftKey = current?.template_id ?? 'own'
+  const text = drafts[draftKey] ?? current?.text ?? ''
+  const segmentCode = current?.segment ?? (ownMessage ? recs.data?.primary_segment ?? null : null)
+  const refresh = () => CONTACT_KEYS.forEach((key) => { void qc.invalidateQueries({ queryKey: [key] }) })
+  const latest = comms.data?.find((item) => item.status === 'sent')
 
-  // Текст подставляется заново только при смене шаблона: правки менеджера не затираются при обновлении данных,
-  // и своё сообщение не заменяется шаблоном, который появился, пока менеджер писал
-  const [textFor, setTextFor] = useState<number | undefined>(undefined)
-  if (current?.template_id !== textFor) {
-    setTextFor(current?.template_id)
-    if (textFor !== undefined || !text.trim()) setText(current?.text ?? '')
-  }
-
-  // «Сверено»: визиты проверены в программе клиники — пациент возвращается в работу по остальной истории
   const resolve = useMutation({
     mutationFn: async (key: string) => {
       await api.resolveReview(patient.id, key)
       return api.recommendations(patient.id)
     },
-    onSuccess: (next) => {
-      qc.setQueryData(['recommendations', patient.id], next)
+    onSuccess: async (next) => {
+      await qc.cancelQueries({ queryKey: recommendationsKey })
+      qc.setQueryData(recommendationsKey, next)
       refresh()
       toast(next.status === 'needs_review'
         ? 'Сверка снята. В истории есть ещё одна запись, которую нужно сверить'
@@ -94,10 +113,10 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
           ? 'Сверка снята. Других поводов для связи в истории нет — пациент вышел из очереди'
           : 'Сверка снята — пациент вернулся в очередь')
     },
-    onError: (e) => {
-      toast(e.message)
-      refresh()  // сверка могла сняться, а не загрузиться только обновлённая карточка
-      qc.invalidateQueries({ queryKey: ['recommendations', patient.id] })
+    onError: (error) => {
+      toast(error.message, { tone: 'error' })
+      refresh()
+      void qc.invalidateQueries({ queryKey: recommendationsKey })
     },
   })
   const confirmResolve = () => {
@@ -106,62 +125,92 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     if (window.confirm('Визиты проверены в программе клиники и относятся к этому пациенту? Сверка снимется, '
       + 'и пациент вернётся в работу по остальной истории.')) resolve.mutate(key)
   }
+
   const undo = useMutation({
     mutationFn: (id: number) => api.undoCommunication(id),
-    onSuccess: () => { send.reset(); refresh(); toast('Отметка отменена') },
-    onError: (e) => toast(e.message),
-  })
-  const inFlight = useRef(false)  // второй клик до перерисовки (кнопка ещё не заблокирована) не должен дать вторую отметку
-  const send = useMutation({
-    mutationFn: async (preCopied?: boolean) => {
-      const copied = preCopied ?? (channel === 'manual' ? await copyText(text) : true)
-      const result = await api.sendCommunication(patient.id, {
-        template_id: current?.template_id ?? null,
-        segment: current?.segment ?? (ownMessage ? recs.data?.primary_segment ?? null : null), channel, text,
-      })
-      return { ...result, copied }
-    },
-    onSettled: () => { inFlight.current = false },
-    onSuccess: (c) => {
+    onSettled: () => { undoing.current = false },
+    onSuccess: async (_result, id) => {
+      await qc.cancelQueries({ queryKey: communicationKey })
+      qc.setQueryData<Communication[]>(communicationKey, (previous) => previous?.filter((item) => item.id !== id))
+      if (send.data?.kind === 'communication' && send.data.communication.id === id) send.reset()
       refresh()
-      if (c.duplicate) { toast('Эта отправка уже отмечена'); return }
-      if (c.status !== 'sent') return
-      const label = channel !== 'whatsapp' && c.copied ? 'Текст скопирован, отправка отмечена' : 'Отправка отмечена'
-      toast(label, { action: { label: 'Отменить', run: () => undo.mutate(c.id) } })
+      toast('Отметка отменена')
+    },
+    onError: (error) => toast(error.message, { tone: 'error' }),
+  })
+  const send = useMutation({
+    mutationFn: async ({ copy, ...draft }: SendDraft) => {
+      if (copy === 'manual' && !await copyText(draft.text)) return { kind: 'clipboard' } as const
+      const communication = await api.sendCommunication(patient.id, draft)
+      return { kind: 'communication', communication, copied: copy === 'manual' || copy === 'copied' } as const
+    },
+    onSettled: () => { sending.current = false },
+    onSuccess: async (result) => {
+      if (result.kind === 'clipboard') {
+        editor.current?.select()
+        return
+      }
+      const { communication } = result
+      if (communication.duplicate) {
+        refresh()
+        toast('Эта отправка уже отмечена')
+        return
+      }
+      await qc.cancelQueries({ queryKey: communicationKey })
+      qc.setQueryData<Communication[]>(communicationKey, (previous = []) => {
+        const existing = previous.some((item) => item.id === communication.id)
+        if (existing) return previous.map((item) => item.id === communication.id ? communication : item)
+        return [communication, ...previous]
+      })
+      refresh()
+      if (communication.status !== 'sent') return
+      toast(result.copied ? 'Текст скопирован, отправка отмечена' : 'Отправка отмечена', {
+        action: { label: 'Отменить', run: () => {
+          if (undoing.current) return
+          undoing.current = true
+          undo.mutate(communication.id)
+        } },
+      })
     },
   })
-  const changed = () => { if (send.data) send.reset() }  // новая правка — новая отправка
-  const submit = () => {
-    if (inFlight.current) return
-    inFlight.current = true
-    // Чат открываем прямо в обработчике клика: после ожидания браузер заблокирует новое окно
-    if (channel === 'whatsapp' && patient.phone) {
-      window.open(phoneLink('whatsapp', patient.phone, text), '_blank', 'noopener')
-      send.mutate(true)
-    } else if ((channel === 'telegram_link' || channel === 'max_link') && patient.phone) {
-      const copied = copyNow(text)  // до открытия окна: потом страница теряет фокус и буфер недоступен
-      window.open(channel === 'max_link' ? MAX_WEB : phoneLink('telegram', patient.phone), '_blank', 'noopener')
-      send.mutate(copied)
-    } else send.mutate(undefined)
-  }
-  const choose = (i: number) => { setActive(i); changed() }
   const blocker = !patient.marketing_consent
-    ? 'Нет согласия пациента на сообщения — отметьте его в контактах ниже.'
-    : !patient.phone ? 'Телефон не указан — добавьте его в контактах ниже.'
-    : null
+    ? 'Для отправки нужно согласие пациента.'
+    : !patient.phone ? 'Для отправки нужен телефон пациента.' : null
+  const sameDraft = send.variables?.template_id === (current?.template_id ?? null) && send.variables?.text === text.trim()
+    && send.variables?.segment === segmentCode && send.variables?.channel === channel
+  const result = sameDraft && send.data?.kind === 'communication' ? send.data.communication : undefined
+  const sent = result?.status === 'sent'
+  const copyFailed = sameDraft && send.data?.kind === 'clipboard'
+  const messengerCopyFailed = sameDraft && send.variables?.copy === 'failed' && !send.isPending
+  const sendAvailable = !!segmentCode && text.trim().length > 0 && text.trim().length <= 4000 && !blocker && !sent
+  const error = result?.status === 'failed' ? result.error ?? 'Не удалось отправить сообщение.' : sameDraft ? send.error?.message : null
+  const submit = (markOnly = false) => {
+    if (!(current || ownMessage) || sending.current || !sendAvailable || !patient.phone) return
+    sending.current = true
+    const message = text.trim()
+    let copy: SendDraft['copy'] = 'none'
+    // Ссылки открываются внутри клика, а копирование для Telegram и MAX — до потери фокуса.
+    if (channel === 'whatsapp') {
+      window.open(phoneLink('whatsapp', patient.phone, message), '_blank', 'noopener')
+    } else if (channel === 'telegram_link' || channel === 'max_link') {
+      copy = copyNow(message) ? 'copied' : 'failed'
+      window.open(channel === 'max_link' ? MAX_WEB : phoneLink('telegram', patient.phone), '_blank', 'noopener')
+    } else if (!markOnly) {
+      copy = 'manual'
+    }
+    send.mutate({ template_id: current?.template_id ?? null, segment: segmentCode, channel, text: message, copy })
+  }
   const hint = channel === 'telegram_link'
-    ? 'Текст скопируется, и откроется чат с пациентом в вашем Telegram — вставьте текст и отправьте.'
+    ? 'Откроется чат с пациентом в вашем Telegram. Вставьте скопированный текст и отправьте сообщение.'
     : channel === 'max_link'
-      ? `MAX не открывает чат по номеру: текст скопируется, откроется MAX — найдите пациента по номеру ${patient.phone ?? ''} и вставьте текст.`
+      ? 'Откроется MAX. Найдите пациента по номеру, вставьте скопированный текст и отправьте сообщение.'
       : null
-  const sent = send.data?.status === 'sent' ? send.data : null
-  // Итог ставится к последней отправке — и сразу после отметки, и вернувшись к пациенту позже (после звонка)
-  const latest = comms.data?.[0]
-  const awaitingOutcome = latest && latest.status === 'sent' && (!latest.outcome || latest.id === sent?.id) ? latest : null
-  const recommendations = recs.data?.recommendations ?? []
-  const others = recommendations.map((r, i) => ({ r, i })).filter(({ i }) => i !== 0)
+
   const visitIds = new Map(patient.visits.map(({ number, id }) => [String(number), id]))
-  const segmentEvidence = recs.data?.segments.flatMap((segment) => segment.evidence ?? []) ?? []
+  const segments = recs.data?.segments ?? []
+  const reason = segments.find((segment) => segment.code === segmentCode) ?? segments[0]
+  const otherReasons = segments.filter((segment) => segment.code !== reason?.code)
+  const segmentEvidence = segments.flatMap((segment) => segment.evidence ?? [])
   const reviewEvidence = recs.data?.review_evidence?.filter((visit) => !segmentEvidence.some((entry) =>
     visitKey(entry) === visitKey(visit)
     && (!visit.service || entry.service === visit.service)
@@ -169,145 +218,129 @@ export function OutreachPanel({ patient }: { patient: PatientCard }) {
     && (!visit.due_date || entry.due_date === visit.due_date)))
 
   return (
-    <section className="border-t border-context-line first:border-t-0">
-      <div className="px-5 pt-4">
-        <div>
-          <h2 className="text-[15px] leading-snug font-semibold tracking-[-0.01em] text-stone-900">Повод и сообщение</h2>
-          <p className="mt-0.5 text-[12.5px] text-stone-600">
-            {needsReview ? 'Писать пока нельзя — историю визитов нужно сверить'
-              : ownMessage ? 'Почему связаться, ваше сообщение и итог контакта'
-              : 'Почему связаться, готовый текст и итог контакта'}
-          </p>
-        </div>
-      </div>
-      <div className="space-y-4 p-5">
-        {recs.isLoading && <Skeleton className="h-40" />}
-        {recs.error && <p role="alert" className="text-[13px] text-rose-700">Не удалось загрузить рекомендацию: {recs.error.message}</p>}
-        {needsReview && (
-          <div className="flex gap-2 border border-dashed border-reason-review bg-white p-3 text-[13px] text-stone-900">
-            <SearchCheck className="mt-0.5 size-4 shrink-0 text-reason-review" aria-hidden="true" />
-            <div className="min-w-0 wrap-anywhere">
-              <div role="alert">
-                <p className="font-medium">Требуется сверка</p>
-                <p className="mt-0.5">{recs.data?.review_reason || 'Проверьте историю визитов перед обращением к пациенту.'}</p>
+    <section className="recall-workbench" aria-label="Работа с пациентом">
+      <aside className="recall-context" aria-label="Контекст контакта">
+        <section className="recall-context-reason" aria-labelledby="recall-reason-heading">
+          <h2 id="recall-reason-heading">Повод для связи</h2>
+          {recs.isLoading && <Skeleton className="h-16" />}
+          {recs.isError && !recs.data && <p role="alert" className="recall-error">
+            Не удалось загрузить рекомендации. <button className="recall-text-button" onClick={() => void recs.refetch()}>Повторить</button>
+          </p>}
+          {needsReview && (
+            <div className="recall-review">
+              <div role="status">
+                <strong><TriangleAlert size={16} aria-hidden="true" /> Требуется сверка</strong>
+                <p>{recs.data?.review_reason || 'Проверьте историю визитов перед обращением к пациенту.'}</p>
               </div>
               <EvidenceVisits evidence={reviewEvidence} visitIds={visitIds} />
-              <p className="mt-2 text-stone-700">
-                Мессенджеры и отметка отправки закрыты: писать пациенту по истории, которая может быть чужой или неполной, нельзя.
-                Проверьте эти визиты в программе клиники. Если всё сходится — отметьте «Сверено», и пациент вернётся в работу.
-              </p>
+              <p className="mt-2">Проверьте эти визиты в программе клиники. Если они относятся к этому пациенту, отметьте «Сверено».</p>
               {recs.data?.review_key && (
-                <Button variant="secondary" size="sm" className="mt-2.5" onClick={confirmResolve} disabled={resolve.isPending}>
-                  <CircleCheck className="size-4" aria-hidden="true" />
-                  {resolve.isPending ? 'Снимаем сверку…' : 'Сверено'}
+                <Button type="button" className="mt-2" variant="secondary" size="sm" onClick={confirmResolve} disabled={resolve.isPending}>
+                  <CircleCheck size={16} aria-hidden="true" /> {resolve.isPending ? 'Снимаем сверку…' : 'Сверено'}
                 </Button>
               )}
             </div>
+          )}
+          {!needsReview && recs.data?.last_resolution && (
+            <p className="recall-subtle mb-2">
+              Сверка снята <time dateTime={recs.data.last_resolution.created_at}>{dateTime(recs.data.last_resolution.created_at)}</time>
+              {recs.data.last_resolution.user_name && ` · ${recs.data.last_resolution.user_name}`}
+              {' · «'}{recs.data.last_resolution.reason}»
+            </p>
+          )}
+          {recs.data && !needsReview && !reason && <p className="recall-subtle">Сейчас нет повода для связи.</p>}
+          {reason && <ReasonNote reason={reason} visitIds={visitIds} />}
+          {otherReasons.length > 0 && (
+            <details className="recall-evidence recall-other-notes">
+              <summary>Другие поводы · {otherReasons.length} <ChevronDown size={15} aria-hidden="true" /></summary>
+              <div>{otherReasons.map((other) => <ReasonNote key={other.code} reason={other} visitIds={visitIds} />)}</div>
+            </details>
+          )}
+        </section>
+        <ContactSummary patientId={patient.id} />
+        <ContactCard patient={patient} />
+      </aside>
+
+      <div className="recall-workbench-main">
+        <section className="recall-composer" aria-labelledby="recall-composer-heading" aria-busy={send.isPending}>
+          <div className="recall-composer-heading">
+            <h2 id="recall-composer-heading">Сообщение</h2>
           </div>
-        )}
-        {!needsReview && recs.data?.last_resolution && (
-          <p className="flex gap-1.5 text-[12.5px] text-stone-600">
-            <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-stone-500" aria-hidden="true" />
-            <span className="min-w-0 wrap-anywhere">
-              Сверка снята <span className="tabular">{dateTime(recs.data.last_resolution.created_at)}</span>
-              {recs.data.last_resolution.user_name && <> · {recs.data.last_resolution.user_name}</>}
-              : «{recs.data.last_resolution.reason}»
-            </span>
-          </p>
-        )}
-        {!needsReview && recs.data?.segments.length === 0 && (
-          <p className="text-sm text-stone-600">По доступной истории нет повода для контакта.</p>
-        )}
-        {recs.data && recs.data.segments.length > 0 && (
-          <ul className="space-y-1.5">
-            {recs.data.segments.map((s, i) => (
-              <li key={s.code} className={clsx('text-[13px] leading-relaxed', i === 0 ? 'text-stone-800' : 'text-stone-500')}>
-                <div className="mb-1"><ReasonMark segment={s.code} /></div>
-                <span className={clsx('font-semibold', i === 0 ? 'text-stone-900' : 'text-stone-600')}>{s.title}</span> — {s.reason}
-                {s.sources?.includes('kev-4b') && (
-                  <span className="ml-2 text-xs text-stone-500">{s.sources.includes('rules') ? 'Правила и Kev‑4B' : 'Kev‑4B'}</span>
+          {recs.isLoading && <Skeleton className="h-44" />}
+          {recs.isError && !recs.data && <p className="recall-subtle">Сообщение доступно после загрузки рекомендации.</p>}
+          {needsReview && <p className="recall-subtle">Подготовка сообщения и отметка отправки доступны после сверки визитов.</p>}
+          {recs.data && !needsReview && !current && !ownMessage && <p className="recall-subtle">По доступной истории нет повода для контакта.</p>}
+          {noTemplate && (
+            <p className="recall-subtle">
+              Для этого повода напишите своё сообщение.
+              {user.role === 'admin' && <> <Link className="recall-inline-link" to="/templates" target="_blank" rel="noopener">Добавить шаблон</Link>.</>}
+            </p>
+          )}
+          {(current || ownMessage) && (
+            <>
+              <div className="recall-editor-options" data-channel-choice={(!noTemplate && recommendations.length > 0) || undefined}>
+                {!noTemplate && recommendations.length > 0 && (
+                  <label className="recall-field">
+                    <span>{current && current === recommendations[0] ? 'Рекомендуемый шаблон' : 'Шаблон'}</span>
+                    <select className="ui-input" value={current?.template_id ?? 'own'} disabled={send.isPending}
+                      onChange={(event) => setTemplateId(event.target.value === 'own' ? 'own' : Number(event.target.value))}>
+                      {recommendations.map((item) => <option key={item.template_id} value={item.template_id}>{item.title}</option>)}
+                      {drafts.own !== undefined && <option value="own">Ваше сообщение</option>}
+                    </select>
+                  </label>
                 )}
-                <EvidenceVisits evidence={s.evidence} visitIds={visitIds} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {!needsReview && recs.data && recs.data.segments.length > 0 && (
-          <>
-            {recommendations.length === 0 ? (
-              <p className="border-t border-stone-200 pt-3.5 text-[12.5px] leading-relaxed text-stone-600">
-                Готового шаблона для этого повода нет — напишите сообщение сами и выберите, куда отправить.
-                {user.role === 'admin' && <> Чтобы в следующий раз текст был готов, <Link to="/templates" target="_blank" rel="noopener" className="font-medium text-stone-800 underline underline-offset-2">добавьте шаблон</Link>.</>}
-              </p>
-            ) : (
-              <>
-                <div className="border-t border-stone-200 pt-3.5">
-                  <div className="text-[12px] font-medium tracking-[0.01em] text-stone-500">{shown === 0 ? 'Рекомендуемый шаблон' : 'Выбранный шаблон'}</div>
-                  <div className="mt-0.5 text-[13.5px] font-semibold text-stone-900">{current?.title}</div>
-                  {current?.reason && <div className="mt-0.5 text-[12px] text-stone-500">{current.reason}</div>}
-                </div>
-                {others.length > 0 && (
-                  <div>
-                    <button type="button" onClick={() => setShowOthers(!showOthers)} aria-expanded={showOthers}
-                      className="inline-flex min-h-8 cursor-pointer items-center gap-1 text-[12.5px] font-medium text-stone-600 hover:text-stone-900">
-                      Другие шаблоны · {others.length}
-                      <ChevronDown className={clsx('size-3.5 transition-transform duration-150', showOthers && 'rotate-180')} />
-                    </button>
-                    {showOthers && (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {[{ r: recommendations[0], i: 0 }, ...others].map(({ r, i }) => (
-                          <button key={r.template_id} onClick={() => choose(i)}
-                            aria-pressed={i === shown}
-                            className={clsx('press min-h-8 cursor-pointer border px-2.5 text-[12.5px] font-medium',
-                              i === shown ? 'border-graphite bg-graphite text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-400')}>
-                            {r.title}{i === 0 && ' (рекомендуем)'}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-            {(current || ownMessage) && (
-              <>
-                <label className="block">
-                  <span className="mb-1 block text-[12px] font-medium tracking-[0.01em] text-stone-600">
-                    {current ? 'Текст сообщения — можно поправить' : 'Ваше сообщение'}
-                  </span>
-                  <textarea value={text} onChange={(e) => { setText(e.target.value); changed() }} rows={8}
-                    placeholder={current ? undefined : `Здравствуйте, ${patient.first_name}! …`}
-                    className="block w-full resize-y border border-stone-300 bg-white p-3 text-[13.5px] leading-relaxed text-stone-800 outline-none transition-[border-color,box-shadow] duration-100 hover:border-stone-400 focus:border-brand-600 focus:ring-3 focus:ring-brand-500/15" />
+                <label className="recall-field">
+                  <span>Канал отправки</span>
+                  <select className="ui-input" value={channel} disabled={send.isPending} onChange={(event) => {
+                    const selected = CHANNELS.find((item) => item === event.target.value)
+                    if (selected) setChannel(selected)
+                  }}>
+                    {CHANNELS.map((item) => <option key={item} value={item}>{CHANNEL_TITLES[item]}</option>)}
+                  </select>
                 </label>
-                <Segmented label="Канал отправки" value={channel} onChange={(c) => { setChannel(c); changed() }}
-                  className="w-full" equal options={TABS.map(({ code, title }) => ({ value: code, label: title }))} />
-                {blocker && (
-                  <p className="hatch flex gap-2 px-2 py-1.5 text-[13px] font-medium text-stone-800 ring-1 ring-stone-300 ring-inset"><Lock className="mt-px size-4 shrink-0 text-restricted" aria-hidden="true" /> {blocker}</p>
-                )}
-                {!blocker && hint && <p className="text-[12.5px] leading-relaxed text-stone-600">{hint}</p>}
-                <Button className="w-full" disabled={!text.trim() || !!blocker || send.isPending || !!sent} onClick={submit}>
-                  {sent ? <><Check className="size-4" /> Отмечено</>
-                    : channel === 'manual' ? <><Copy className="size-4" /> Скопировать и отметить отправку</>
-                    : <><ExternalLink className="size-4" /> Открыть {TABS.find((t) => t.code === channel)?.title} и отметить</>}
+              </div>
+              {current?.reason && <p className="recall-subtle">{current.reason}</p>}
+              <label className="recall-field">
+                <span>{current ? 'Текст сообщения' : 'Ваше сообщение'}</span>
+                <textarea className="ui-input recall-message" ref={editor} value={text} rows={5} disabled={send.isPending}
+                  placeholder={current ? undefined : `Здравствуйте, ${patient.first_name}! …`}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    if (!current) setTemplateId('own')
+                    setDrafts((previous) => ({ ...previous, [draftKey]: value }))
+                  }} />
+              </label>
+              {text.trim().length > 4000 && <p className="recall-error">Допустимо до 4000 символов.</p>}
+              {blocker && <p className="recall-send-blocker" id="recall-send-blocker">
+                <TriangleAlert size={16} aria-hidden="true" /><span>{blocker} <a href="#patient-contacts" className="recall-inline-link">К контактам</a></span>
+              </p>}
+              {!blocker && hint && <p className="recall-subtle">{hint}</p>}
+              {copyFailed && <p role="alert" className="recall-error">Текст не скопировался. Скопируйте его из поля, затем отметьте отправку.</p>}
+              {messengerCopyFailed && <p role="alert" className="recall-error">Скопируйте текст из поля и вставьте его в мессенджер.</p>}
+              {error && <p role="alert" className="recall-error">Отметка не сохранилась. {error}</p>}
+              <div className="recall-composer-actions">
+                <Button type="button" disabled={!sendAvailable || send.isPending} onClick={() => submit()}
+                  aria-describedby={blocker ? 'recall-send-blocker' : undefined}>
+                  {send.isPending ? 'Записываем…' : sent ? <><Check size={17} aria-hidden="true" /> Отправка отмечена</>
+                    : channel === 'manual' ? <><Copy size={17} aria-hidden="true" /> Скопировать и отметить отправку</>
+                      : <><ExternalLink size={17} aria-hidden="true" /> Открыть {CHANNEL_TITLES[channel]} и отметить</>}
                 </Button>
-                {sent && channel !== 'whatsapp' && !sent.copied && (
-                  <p className="text-[13px] text-amber-900">Скопировать автоматически не удалось — выделите текст выше и скопируйте вручную.</p>
-                )}
-                {(send.data?.status === 'failed' || send.error) && (
-                  <p role="alert" className="border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-900">
-                    Отметка не сохранилась: {send.data?.error ?? send.error?.message}. Текст на месте — нажмите кнопку ещё раз.
-                  </p>
-                )}
-                {(sent || awaitingOutcome) && (
-                  <div className="space-y-3 border-t border-stone-200 pt-4">
-                    {awaitingOutcome && <Outcome key={awaitingOutcome.id} comm={awaitingOutcome} />}
-                    {sent && <NextPatient patientId={patient.id} variant="button" />}
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
+                {copyFailed && <Button type="button" variant="secondary" disabled={send.isPending || !sendAvailable} onClick={() => submit(true)}>
+                  Отметить ручную отправку
+                </Button>}
+              </div>
+            </>
+          )}
+        </section>
+        <section className="recall-outcome" aria-labelledby="recall-outcome-heading">
+          <div className="recall-outcome-heading">
+            <h2 id="recall-outcome-heading">Итог контакта</h2>
+            {sent && <NextPatient patientId={patient.id} variant="button" />}
+          </div>
+          {latest ? <Outcome key={latest.id} comm={latest} /> : !comms.isPending && !comms.isError && (
+            <p className="recall-subtle">Итог можно записать после отметки об отправке.</p>
+          )}
+        </section>
       </div>
     </section>
   )

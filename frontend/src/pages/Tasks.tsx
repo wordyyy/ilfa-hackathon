@@ -1,67 +1,82 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { CalendarClock, CalendarDays, Check, ClockAlert } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { TaskRow } from '../components/TaskRow'
-import { Link } from 'react-router-dom'
-import clsx from 'clsx'
-import { Card, ErrorBox, PageHeader, Segmented, Skeleton } from '../components/ui'
+import { ErrorBox, PageHeader, Skeleton } from '../components/ui'
 import { api, TASK_KEYS, type Task } from '../lib/api'
-import { inDays, plural } from '../lib/format'
+import { inDays, number } from '../lib/format'
+import '../shift.css'
+
+const GROUPS = [
+  { id: 'overdue', title: 'Просрочено', icon: ClockAlert },
+  { id: 'today', title: 'На сегодня', icon: CalendarClock },
+  { id: 'later', title: 'Позже', icon: CalendarDays },
+] as const
+
+function taskGroup(task: Task) {
+  if (task.overdue) return 'overdue'
+  return (task.due_today ?? (task.due_date === inDays(0))) ? 'today' : 'later'
+}
 
 export default function Tasks() {
   const qc = useQueryClient()
-  const [status, setStatus] = useState<'open' | 'done'>('open')
-  // дата «сегодня» берётся вместе со списком: вкладка, открытая с вечера, утром после обновления группирует верно
-  const { data: page, error, refetch } = useQuery({
-    queryKey: ['tasks', status, 'page'],  // префикс 'tasks' — список обновляется вместе с остальными задачами
-    queryFn: async () => ({ items: await api.tasks(status), today: inDays(0) }),
-  })
-  const data = page?.items
+  const [params] = useSearchParams()
+  const status = params.get('status') === 'done' ? 'done' : 'open'
+  const due = GROUPS.find((group) => group.id === params.get('due'))?.id
+  const list = useQuery({ queryKey: ['tasks', status], queryFn: () => api.tasks(status) })
   const toggle = useMutation({
-    mutationFn: (t: Task) => api.updateTask(t.id, !t.done),
-    onSuccess: () => TASK_KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] })),
+    mutationFn: (task: Task) => api.updateTask(task.id, !task.done),
+    onSuccess: () => Promise.all(TASK_KEYS.map((key) => qc.invalidateQueries({ queryKey: [key] }))),
   })
-  const today = page?.today ?? ''
-  const items = data ?? []
+  const items = list.data ?? []
+  const openGroups = GROUPS.map((group) => ({ ...group, items: items.filter((task) => taskGroup(task) === group.id) }))
   const groups = status === 'done'
-    ? [{ title: 'Выполненные', items }]
-    : [
-        { title: 'Просрочено', items: items.filter((t) => t.due_date < today) },
-        { title: 'Сегодня', items: items.filter((t) => t.due_date === today) },
-        { title: 'Позже', items: items.filter((t) => t.due_date > today) },
-      ]
+    ? [{ id: 'done', title: 'Выполненные', icon: Check, items }]
+    : openGroups.filter((group) => !due || group.id === due)
+  const visible = groups.filter((group) => group.items.length > 0)
 
   return (
     <>
-      <PageHeader title="Задачи" subtitle="Напоминания менеджеров по пациентам"
+      <PageHeader title="Задачи" subtitle="Обратные звонки и напоминания команды по пациентам"
         action={
-          <Segmented label="Какие задачи показать" value={status} onChange={setStatus}
-            options={[{ value: 'open', label: 'В работе' }, { value: 'done', label: 'Выполненные' }]} />
+          <nav aria-label="Состояние задач" className="task-view-switch">
+            <Link to="/tasks" className="task-view" aria-current={status === 'open' ? 'page' : undefined}>В работе</Link>
+            <Link to="/tasks?status=done" className="task-view" aria-current={status === 'done' ? 'page' : undefined}>Выполненные</Link>
+          </nav>
         } />
-      {error ? <ErrorBox error={error} onRetry={() => refetch()} /> : !data ? <Skeleton className="h-64" /> : items.length === 0 ? (
-        <Card className="px-6 py-10 text-center text-sm text-stone-600">
-          {status === 'open' ? (
-            <>
-              <p className="font-medium text-stone-900">Задач в работе нет</p>
-              <p className="mt-1">Задача появляется, когда в карточке пациента отмечают «Не дозвонился» или «Перезвонить», или добавляют её вручную.</p>
-              <Link to="/queue" className="mt-3 inline-block font-medium text-brand-700 underline underline-offset-4">Открыть очередь возврата</Link>
-            </>
-          ) : 'Выполненных задач пока нет.'}
-        </Card>
+      {status === 'open' && (
+        <nav className="task-page-filters" aria-label="Фильтр по сроку">
+          <Link to="/tasks" className="task-filter" aria-current={!due ? 'page' : undefined}>Все сроки</Link>
+          {openGroups.map((group) => (
+            <Link key={group.id} to={`/tasks?due=${group.id}`} className="task-filter" aria-current={due === group.id ? 'page' : undefined}>
+              {group.title}
+              {list.data && <span className="task-filter-count tabular">{number(group.items.length)}</span>}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {list.error && <ErrorBox error={list.error} retry={() => void list.refetch()} />}
+      {list.isPending && <div role="status" aria-label="Загружаем задачи"><Skeleton className="h-64" /></div>}
+      {list.data && (visible.length === 0 ? (
+        <p className="task-empty" role="status">
+          {status === 'done' ? 'Выполненных задач пока нет.' : due ? 'Задач с таким сроком нет.' : 'Открытых задач нет. Напоминание можно добавить в карточке пациента.'}
+        </p>
       ) : (
-        <div className="space-y-4">
-          {groups.filter((g) => g.items.length).map((g) => (
-            <Card key={g.title}>
-              <div className={clsx('flex items-baseline justify-between border-b border-stone-200 px-5 py-3', g.title === 'Просрочено' && 'bg-rose-50')}>
-                <h2 className={clsx('text-[15px] font-semibold', g.title === 'Просрочено' ? 'text-overdue' : 'text-stone-900')}>{g.title}</h2>
-                <span className="tabular text-[13px] text-stone-600">{g.items.length} {plural(g.items.length, 'задача', 'задачи', 'задач')}</span>
-              </div>
-              <div className="space-y-3.5 px-5 py-4">
-                {g.items.map((t) => <TaskRow key={t.id} task={t} today={today} showPatient onToggle={() => toggle.mutate(t)} />)}
-              </div>
-            </Card>
+        <div className="task-board">
+          {visible.map(({ id, title, icon: Icon, items: entries }) => (
+            <section key={id} className={`task-group task-group--${id}`} aria-labelledby={`task-group-${id}`}>
+              <h2 id={`task-group-${id}`}><Icon aria-hidden="true" /> {title} <span className="tabular">{number(entries.length)}</span></h2>
+              <ul>
+                {entries.map((task) => (
+                  <li key={task.id}>
+                    <TaskRow task={task} showPatient showContact onToggle={() => toggle.mutateAsync(task)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
         </div>
-      )}
+      ))}
     </>
   )
 }
